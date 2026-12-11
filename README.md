@@ -2,7 +2,7 @@
 
 Persistent multiplayer medieval fantasy strategy game (project goal).
 
-## Current build: Version 24
+## Current build: Version 25
 
 A playable local single-player prototype of Solgard. Includes the 912-hex Concept 13 world, settlement management, resource production, marching armies, barbarian raids, intrigue, the Royal Chronicle and configurable game rules.
 
