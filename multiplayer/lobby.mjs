@@ -1,0 +1,52 @@
+export const KINGDOMS=Object.freeze(['sol','alder','frost']);
+export const MAX_PLAYERS=3;
+export class LobbyError extends Error {
+  constructor(status,code,message){super(message);this.status=status;this.code=code;}
+}
+const fail=(status,code,message)=>{throw new LobbyError(status,code,message)};
+function nameOf(name){
+  if(typeof name!=='string')fail(400,'INVALID_NAME','Enter a player name.');
+  const n=name.trim();
+  if(n.length<1||n.length>32||/[\u0000-\u001f\u007f]/.test(n))fail(400,'INVALID_NAME','Use 1–32 printable characters.');
+  return n;
+}
+export function createLobby(id,playerId,name,tokenHash,now){
+  return {id,status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null};
+}
+export function member(lobby,hash){
+  const p=lobby.players.find(p=>p.tokenHash===hash);
+  if(!p)fail(401,'UNAUTHORIZED','Invalid or missing player session.');
+  return p;
+}
+export function joinLobby(lobby,playerId,name,tokenHash){
+  if(lobby.status!=='lobby')fail(409,'ALREADY_STARTED','This campaign has started. Reconnect using your existing session.');
+  if(lobby.players.length>=MAX_PLAYERS)fail(409,'LOBBY_FULL','All three player seats are taken.');
+  const n=nameOf(name);
+  if(lobby.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))fail(409,'NAME_TAKEN','Choose another player name.');
+  if(lobby.players.some(p=>p.id===playerId||p.tokenHash===tokenHash))fail(409,'SESSION_EXISTS','Session already exists.');
+  lobby.players.push({id:playerId,name:n,tokenHash,kingdom:null});
+  lobby.revision++;
+  return lobby;
+}
+export function claimKingdom(lobby,hash,kingdom){
+  const p=member(lobby,hash);
+  if(lobby.status!=='lobby')fail(409,'ALREADY_STARTED','Kingdom assignments are locked.');
+  if(kingdom!==null&&!KINGDOMS.includes(kingdom))fail(400,'INVALID_KINGDOM','Choose Solgard, Alderhold or Frostmere.');
+  if(kingdom&&lobby.players.some(q=>q.id!==p.id&&q.kingdom===kingdom))fail(409,'KINGDOM_TAKEN','Another player already controls this kingdom.');
+  if(p.kingdom!==kingdom){p.kingdom=kingdom;lobby.revision++;}
+  return lobby;
+}
+export function canStart(lobby){
+  return lobby.status==='lobby'&&lobby.players.length===MAX_PLAYERS&&KINGDOMS.every(k=>lobby.players.some(p=>p.kingdom===k));
+}
+export function validateStart(lobby,hash){
+  const p=member(lobby,hash);
+  if(p.id!==lobby.hostId)fail(403,'HOST_ONLY','Only the host can start the campaign.');
+  if(lobby.status!=='lobby')fail(409,'ALREADY_STARTED','The campaign has already started.');
+  if(!canStart(lobby))fail(409,'NOT_READY','All three players must choose different kingdoms.');
+  return true;
+}
+export function lobbyView(lobby,hash){
+  const me=member(lobby,hash);
+  return {id:lobby.id,status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt};
+}
