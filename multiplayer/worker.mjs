@@ -82,7 +82,7 @@ export default {
 export class Campaign extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
-    this.ctx=ctx;this.env=env;this.storage=ctx.storage;this.projections=new ProjectionCache();this.worldCache=null;this.alarmAt=null;
+    this.ctx=ctx;this.env=env;this.storage=ctx.storage;this.projections=new ProjectionCache();this.worldCache=null;this.lobbyCache=null;this.alarmAt=null;
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS lobby (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS world (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
@@ -125,8 +125,9 @@ export class Campaign extends DurableObject {
       return error(404,'NOT_FOUND','Unknown invitation action.');
     });
   }
-  load(){const row=[...this.sql.exec('SELECT state FROM lobby WHERE singleton=1')][0];return row?JSON.parse(row.state):null;}
-  save(lobby){this.sql.exec('INSERT INTO lobby(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(lobby));}
+  readLobby(){if(!this.lobbyCache){const row=[...this.sql.exec('SELECT state FROM lobby WHERE singleton=1')][0];if(row)this.lobbyCache=JSON.parse(row.state);}return this.lobbyCache;}
+  load(){const lobby=this.readLobby();return lobby?JSON.parse(JSON.stringify(lobby)):null;}
+  save(lobby){this.lobbyCache=null;this.sql.exec('INSERT INTO lobby(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(lobby));}
   readWorld(){
     if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=JSON.parse(row.state);this.worldCache={world,due:nextEvent(world)};}
     return this.worldCache;
@@ -157,7 +158,7 @@ export class Campaign extends DurableObject {
       if(request.method==='POST'&&['reserve-code','resolve-code','release-code'].includes(action))return await this.handleRegistry(action,request);
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
-        const lobby=this.load();
+        const lobby=this.readLobby();
         if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
         if(action==='lobby')return json(lobbyView(lobby,hash));
         const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');
