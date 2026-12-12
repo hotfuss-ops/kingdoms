@@ -35,20 +35,22 @@ function tick(w,t){
 const travel=h=>Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
 function pathData(path){let hours=0;const legs=path.slice(1).map(hex=>{const h=travel(X[hex]);hours+=h;return {hex,hours:h,arrivalHours:hours};}),points=path.map(h=>[X[h].x,X[h].y]);return {hours,hexes:path,legs,points};}
 export function logistics(w,k){return R.logisticsBase+R.logistics*(w.realms[k]?.research.logistics||0);}
-export function expeditionRoute(w,k,from,to){if(!S[from]||!S[to]||S[from].type==='land'||S[to].type==='land'||w.site[from].owner!==k||from===to)return null;const p=G.pathTo(G.paths(X,S[from].hex,logistics(w,k),id=>{const s=S[X[id].site];return s.id===to||s.type==='land'||w.site[s.id].owner===k;}),S[to].hex);return p?pathData(p):null;}
+export function expeditionRoute(w,k,from,to){if(!S[from]||!S[to]||S[from].type==='land'||S[to].type==='land'||w.site[from].owner!==k||from===to)return null;const p=G.pathTo(G.paths(X,S[from].hex,logistics(w,k)),S[to].hex);return p?pathData(p):null;}
 export function route(w,k,from,to,victim=null){
  if(!Object.hasOwn(S,from)||!Object.hasOwn(S,to))return null;const a=S[from].hex,b=S[to].hex,d=new Map([[a,0]]),prev=new Map(),pending=new Set([a]);
  while(pending.size){let last=[...pending].sort((x,y)=>d.get(x)-d.get(y))[0];pending.delete(last);if(last===b){const path=[last];while(prev.has(path[0]))path.unshift(prev.get(path[0]));return pathData(path);}
   for(const h of X[last].neighbors){const o=w.site[X[h].site].owner,prior=w.site[X[last].site].owner;if(victim?(o!==k&&o!==victim||prior===victim&&o!==victim):(h!==b&&o!==k))continue;let cost=d.get(last)+travel(X[h]);if(cost<(d.get(h)??Infinity)){d.set(h,cost);prev.set(h,last);pending.add(h);}}}return null;
 }
 function order(w,k,type,from,to,n,r,t,extra={}){w.orders.push({id:id(w),owner:k,type,from,to,n,start:t,end:t+r.hours*H,hexes:r.hexes,legs:r.legs,points:r.points,...extra});}
-function retreat(w,k,from,n){if(!n)return;const near=X[S[from].hex].neighbors.map(x=>S[X[x].site]).filter(s=>w.site[s.id].owner===k&&s.type!=='land'),dest=near.find(s=>s.type==='town')||near[0]||own(w,k).filter(s=>s.type!=='land').sort((a,b)=>Math.hypot(a.x-S[from].x,a.y-S[from].y)-Math.hypot(b.x-S[from].x,b.y-S[from].y)||a.id.localeCompare(b.id))[0];if(dest)w.site[dest.id].troops+=n;else if(player(k))w.realms[k].reserve+=n;}
+function retreat(w,k,from,n){if(!n)return;const near=X[S[from].hex].neighbors.map(x=>S[X[x].site]).filter(s=>w.site[s.id].owner===k&&s.type!=='land'),dest=near.find(s=>s.type==='town')||near[0]||own(w,k).filter(s=>s.type!=='land'&&s.id!==from).sort((a,b)=>Math.hypot(a.x-S[from].x,a.y-S[from].y)-Math.hypot(b.x-S[from].x,b.y-S[from].y)||a.id.localeCompare(b.id))[0];if(dest)w.site[dest.id].troops+=n;else if(player(k))w.realms[k].reserve+=n;}
 function sendBack(w,o,n){if(n)order(w,o.owner,'return',o.to,o.from,n,pathData(o.hexes.slice().reverse()),o.end,o.victim?{victim:o.victim}:{});}
 // Movement is scheduled once; only a capture affecting a remaining route triggers rerouting.
 function reachedIndex(o,t){let i=0;for(const leg of o.legs||[]){if(o.start+leg.arrivalHours*H>t)break;i++;}return Math.min(i,(o.hexes?.length||1)-1);}
 function permitted(w,o,i){const owner=w.site[X[o.hexes[i]].site].owner,last=i===o.hexes.length-1;
- if(o.type==='march'||o.type==='transfer')return last?(o.type==='march'||owner===o.owner):S[X[o.hexes[i]].site].type==='land'||owner===o.owner;
+ if(o.type==='march')return true; // Attack resolves against current owner at destination.
+ if(o.type==='transfer')return !last||owner===o.owner;
  if(o.type==='raid')return owner===o.owner||owner===o.victim;
+ if(o.type==='return'&&player(o.owner))return !last||owner===o.owner;
  if(o.type==='return')return owner===o.owner||!!o.victim&&owner===o.victim||i===0&&!last;
  return owner===o.owner;
 }
@@ -72,8 +74,8 @@ function revalidateCapture(w,hex,t){
 }
 function balance(w,k){if(!player(k))return null;const e=economy(w,k);return {gold:e.gold-e.upkeep,food:e.food-e.consume,timber:e.timber,innovations:e.innovations,footmen:e.footmen,population:e.pop};}
 function delta(before,after){return before&&after?Object.fromEntries(Object.keys(before).map(k=>[k,Math.round((after[k]-before[k])*100)/100])):{};}
-function worldNews(w,o,s,old){
- (w.worldEvents??=[]).unshift({id:id(w),msg:'World event · '+REGIONS[o.owner].name+' captured '+s.name+' from '+REGIONS[old].name+'.',t:o.end,category:'world',battle:null,link:{site:s.id}});
+function worldNews(w,o,s,old,count=1){
+ (w.worldEvents??=[]).unshift({id:id(w),msg:'World event · '+REGIONS[o.owner].name+' captured '+s.name+' from '+REGIONS[old].name+' · '+count+' hex'+(count===1?'':'es')+' claimed.',t:o.end,category:'world',battle:null,link:{site:s.id}});
  w.worldEvents.splice(100);
 }
 const strength=(w,k)=>player(k)?1+R.warfare*w.realms[k].research.warfare+(w.realms[k].council.seats.marshal?R.marshal:0):1;
@@ -84,7 +86,7 @@ function battle(w,o,raid){
  function loss(n,opp,yes,pow){if(n<=0||opp<=0)return 0;let low=clamp(R[yes?'winLow':'loseLow']+R[yes?'winPressure':'losePressure']*opp/(pow+opp),0,R.lossCap),high=clamp(low+R[yes?'winSpread':'loseSpread'],low,R.lossCap),l=Math.min(n-1,Math.round(n*low)),h=Math.min(n-1,Math.round(n*high));return l+Math.floor(rand(w)*(h-l+1));}
  const al=loss(a,def,won,power),dl=loss(d,power,!won,def),as=a-al,ds=d-dl;let loot=0;
  if(raid){t.troops=ds;if(won&&player(old)){loot=Math.min(w.realms[old].gold,Math.floor(as*R.raidGold));w.realms[old].gold-=loot;}sendBack(w,o,as);}
- else if(won){retreat(w,old,o.to,ds);const claimed=G.capturePlan(X,S,w.site,o.owner,s.id,o.owner+'0');for(const id of claimed){w.site[id].owner=o.owner;if(id!==s.id)w.site[id].troops=0;}t.troops=as;worldNews(w,o,s,old);for(const id of claimed)revalidateCapture(w,S[id].hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
+ else if(won){retreat(w,old,o.to,ds);const claimed=G.capturePlan(X,S,w.site,o.owner,s.id,o.owner+'0');for(const id of claimed){w.site[id].owner=o.owner;if(id!==s.id)w.site[id].troops=0;}t.troops=as;worldNews(w,o,s,old,claimed.length);for(const id of claimed)revalidateCapture(w,S[id].hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
  const result={site:s.id,attacker:REGIONS[o.owner].name,defender:REGIONS[old].name,a,d,al,dl,as,ds,p,won,oldOwner:old,newOwner:t.owner,raid,gain:raid?loot+' gold looted':won?'Territory captured':'Territory retained',delta:delta(beforeA,balance(w,o.owner)),retreat:'Surviving troops retreat or return',army:''};
  report(w,o.owner,(won?'Victory':'Defeat')+' · '+s.name,o.end,result,{site:s.id});report(w,old,(!won?'Victory':'Defeat')+' · '+s.name,o.end,{...result,won:!won,p:1-p,delta:delta(beforeD,balance(w,old))},{site:s.id});
 }
@@ -129,7 +131,7 @@ export function apply(w,k,kind,p,t){
  else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let cost=R.researchCost*(a.research[p.key]+1);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]++;}
  else if(kind==='COUNCIL'){let role=p.role,i=p.id;if(!C.includes(role)||!['','aldric','elara'].includes(i))fail('Invalid council appointment.');if(i&&A.includes(role)){let partner=a.council.partners[role];if(!partner||!size(w,partner)||partner===k||A.some(x=>x!==role&&a.council.seats[x]&&a.council.seats[x]!==i&&a.council.partners[x]===partner))fail('Select a distinct foreign trade partner.');}if(i){for(const x of C)if(a.council.seats[x]===i)delete a.council.seats[x];a.council.seats[role]=i;}else delete a.council.seats[role];}
  else if(kind==='PARTNER'){let role=p.role,partner=p.partner;if(!A.includes(role)||typeof partner!=='string')fail('Invalid trade appointment.');if(partner&&(!Object.hasOwn(REGIONS,partner)||partner===k||!size(w,partner)||A.some(x=>x!==role&&a.council.seats[x]&&a.council.partners[x]===partner)))fail('Invalid trade partner.');if(!partner&&a.council.seats[role])fail('Vacate ambassador first.');a.council.partners[role]=partner;}
- else if(kind==='ATTACK'||kind==='TRANSFER'){if(!Object.hasOwn(S,p.from)||!Object.hasOwn(S,p.to))fail('Unknown site.');let from=S[p.from],to=S[p.to],n=p.n;if(from.id===to.id||from.type==='land'||to.type==='land'||w.site[from.id].owner!==k||!Number.isSafeInteger(n)||n<1||n>w.site[from.id].troops)fail('Invalid troop order.');if(kind==='ATTACK'){if(w.site[to.id].owner===k||w.orders.some(o=>o.type==='march'&&o.owner===k&&o.to===to.id))fail('Invalid frontier target.');}else if(w.site[to.id].owner!==k)fail('Invalid reinforcement target.');let path=expeditionRoute(w,k,from.id,to.id);if(!path||!path.hours)fail('Location is outside logistics range or blocked by enemy locations.');w.site[from.id].troops-=n;order(w,k,kind==='ATTACK'?'march':'transfer',from.id,to.id,n,path,t);report(w,k,n+' footmen dispatched to '+to.name+'.',t,null,{order:w.orders.at(-1).id,site:to.id});}
+ else if(kind==='ATTACK'||kind==='TRANSFER'){if(!Object.hasOwn(S,p.from)||!Object.hasOwn(S,p.to))fail('Unknown site.');let from=S[p.from],to=S[p.to],n=p.n;if(from.id===to.id||from.type==='land'||to.type==='land'||w.site[from.id].owner!==k||!Number.isSafeInteger(n)||n<1||n>w.site[from.id].troops)fail('Invalid troop order.');if(kind==='ATTACK'){if(w.site[to.id].owner===k||w.orders.some(o=>o.type==='march'&&o.owner===k&&o.to===to.id))fail('Invalid frontier target.');}else if(w.site[to.id].owner!==k)fail('Invalid reinforcement target.');let path=expeditionRoute(w,k,from.id,to.id);if(!path||!path.hours)fail('Location is outside logistics range.');w.site[from.id].troops-=n;order(w,k,kind==='ATTACK'?'march':'transfer',from.id,to.id,n,path,t);report(w,k,n+' footmen dispatched to '+to.name+'.',t,null,{order:w.orders.at(-1).id,site:to.id});}
  else fail('Unsupported command.');detect(w,t);w.revision++;return {ok:true};
 }
 // Private hostile projection starts at detection, not the original departure point.
