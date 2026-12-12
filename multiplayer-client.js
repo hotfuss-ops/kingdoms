@@ -11,14 +11,15 @@
   const status=by('multiplayerStatus'), body=by('multiplayerBody');
   let sessions={};
   try {const saved=JSON.parse(localStorage.getItem(KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))sessions=saved;}catch{}
+  const validCode=code=>typeof code==='string'&&/^\d{5}$/.test(code);
   const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/i.test(id);
   const validSession=s=>s&&validId(s.id)&&typeof s.token==='string'&&/^[0-9a-f-]{72}$/i.test(s.token);
   function persist(){try{localStorage.setItem(KEY,JSON.stringify(sessions));return true;}catch{return false;}}
   function message(t){status.textContent=t||'';}
   function action(label,fn,disabled=false){const b=el('button',label,'action secondary');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
   function inviteId(input){
-    const s=input.trim();if(validId(s))return s.toLowerCase();
-    try {const id=new URL(s).searchParams.get('game');return validId(id)?id.toLowerCase():null;}catch{return null;}
+    const s=input.trim();if(validCode(s))return s;if(validId(s))return s.toLowerCase();
+    try {const id=new URL(s).searchParams.get('game');return validCode(id)?id:validId(id)?id.toLowerCase():null;}catch{return null;}
   }
   function invitation(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('game',id);return u.href;}
   async function request(path,{method='GET',token, data}={}){
@@ -44,18 +45,18 @@
     const name=el('input');name.required=true;name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';name.setAttribute('aria-label','Player name');
     form.append(el('label','Player name'),name);
     let code;
-    if(which==='join'){code=el('input');code.required=true;code.placeholder='Invitation link or campaign code';code.value=id;code.setAttribute('aria-label','Campaign code');form.append(el('label','Campaign code or invitation link'),code);}
+    if(which==='join'){code=el('input');code.required=true;code.placeholder='e.g. 48271 or invitation link';code.value=id;code.setAttribute('aria-label','Campaign code');form.append(el('label','5-digit invitation code or link'),code);}
     const submit=el('button',which==='host'?'Create lobby':'Join lobby','action');submit.type='submit';form.append(submit);
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(busy)return;
       const player=name.value.trim();if(!player||player.length>32){message('Enter a player name of 1–32 characters.');return;}
       const gameId=which==='join'?inviteId(code.value):null;
-      if(which==='join'&&!gameId){message('Enter a valid invitation link or campaign code.');return;}
+      if(which==='join'&&!gameId){message('Enter a five-digit code or a valid invitation link.');return;}
       if(gameId&&validSession(sessions[gameId])){await resume(gameId);return;}
       const g=generation;busy=true;submit.disabled=true;message('Connecting…');
       try{
-        const result=await request(which==='host'?'/api/games':'/api/games/'+gameId+'/join',{method:'POST',data:{name:player}});
-        const s={id:result.lobby.id,token:result.sessionToken,name:player};
+        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player}});
+        const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null};
         if(!validSession(s))throw Error('Invalid session returned by server.');
         sessions[s.id]=s;const saved=persist();
         if(g!==generation)return;
@@ -70,7 +71,7 @@
     if(!items.length){body.append(el('p','No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
       const row=el('div','','save-row'), detail=el('div','','save-detail');
-      detail.append(el('strong',s.name||'Campaign'),el('small',s.id));
+      detail.append(el('strong',s.name||'Campaign'),el('small',s.invitation?.code?'Campaign '+s.invitation.code:s.id));
       row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',()=>{if(confirm('Forget this local session? You will lose access to this player unless you have another saved session.')){delete sessions[s.id];persist();body.replaceChildren();renderSessions();}}));body.append(row);
     }
   }
@@ -85,6 +86,13 @@
     by('multiplayerTitle').textContent='Campaign lobby';body.replaceChildren();
     const me=view.players.find(p=>p.id===view.me);
     body.append(el('p',view.players.length+' / 3 players · '+(view.status==='lobby'?'Waiting in lobby':view.status),'muted'));
+    const info=view.invitation;
+    if(info&&validCode(info.code)&&info.expiresAt>Date.now()&&view.status==='lobby'){
+      const label=el('div','','invite-code');
+      const value=el('strong',info.code);value.style.fontSize='2.2rem';value.style.letterSpacing='.2em';value.style.display='block';
+      label.append(el('small','Invitation code'),value);
+      body.append(label,action('Copy code',async()=>{try{await navigator.clipboard.writeText(info.code);message('Code copied.');}catch{message('Share code '+info.code+' with your friends.');}}),el('p','Friends can enter this code in Join Game. Valid for 24 hours after creation.','menu-note'));
+    }
     const invite=el('input');invite.readOnly=true;invite.value=invitation(active.id);invite.setAttribute('aria-label','Invitation link');
     body.append(el('label','Share invitation link'),invite,action('Copy invitation',async()=>{try{await navigator.clipboard.writeText(invite.value);message('Invitation copied.');}catch{invite.select();message('Copy the selected invitation link.');}}));
     const seats=el('div','','menu-actions');
@@ -160,5 +168,6 @@
   }
   window.Multiplayer={show,back,leaveGame};
   const id=new URL(location.href).searchParams.get('game');
-  if(validId(id)){show(validSession(sessions[id.toLowerCase()])?'resume':'join',id.toLowerCase());if(validSession(sessions[id.toLowerCase()]))resume(id.toLowerCase());}
+  if(validCode(id))show('join',id);
+  else if(validId(id)){show(validSession(sessions[id.toLowerCase()])?'resume':'join',id.toLowerCase());if(validSession(sessions[id.toLowerCase()]))resume(id.toLowerCase());}
 })();
