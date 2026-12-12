@@ -10,8 +10,8 @@ function nameOf(name){
   if(n.length<1||n.length>32||/[\u0000-\u001f\u007f]/.test(n))fail(400,'INVALID_NAME','Use 1–32 printable characters.');
   return n;
 }
-export function createLobby(id,playerId,name,tokenHash,now){
-  return {id,status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null};
+export function createLobby(id,playerId,name,tokenHash,now,invitation=null){
+  return {id,status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
 }
 export function member(lobby,hash){
   const p=lobby.players.find(p=>p.tokenHash===hash);
@@ -48,5 +48,5 @@ export function validateStart(lobby,hash){
 }
 export function lobbyView(lobby,hash){
   const me=member(lobby,hash);
-  return {id:lobby.id,status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt};
+  return {id:lobby.id,status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null};
 }
