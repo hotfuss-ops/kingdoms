@@ -123,7 +123,7 @@
     const list=el('div','','menu-actions');for(const p of view.players)list.append(el('p',p.name+(p.id===view.hostId?' (host)':'')+' · '+(kingdoms[p.kingdom]||'Selecting kingdom')));
     body.append(el('h3','Players'),list);
     if(view.status==='running'){body.append(action('Enter campaign',()=>enterLive()));return;}
-    if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':'Start campaign — checking server',()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
+    if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':(checkedHealth?'Start campaign — server not enabled':'Start campaign — checking server'),()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
     body.append(el('p',gameplay?'Start with 1–3 players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){
@@ -170,11 +170,11 @@
       if(!busy&&!commandBusy&&!pollInFlight&&!document.hidden){pollInFlight=true;try{
         if(mode==='live'){
           const next=await request('/api/games/'+active.id+'/view',{token:active.token});
-          if(g!==generation||commandBusy)return;window.KingdomsLive.receive(next);const clock=by('campaignDay');if(clock)clock.title='Server connected';
+          if(g!==generation||commandBusy){if(g===generation)poll();return;}window.KingdomsLive.receive(next);const clock=by('campaignDay');if(clock)clock.title='Server connected';
         }else{
-          const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation||busy||next.revision<(view?.revision??0))return;
+          const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation||busy||next.revision<(view?.revision??0)){if(g===generation)poll();return;}
           const changed=!view||next.revision!==view.revision;view=next;
-          const before=gameplay;if(!gameplay)await checkHealth();if(g!==generation||busy||mode!=='lobby')return;
+          const before=gameplay;if(!gameplay)await checkHealth();if(g!==generation||busy||mode!=='lobby'){if(g===generation)poll();return;}
           if(changed||gameplay!==before)renderLobby();
           if(view.status==='running')await enterLive();
         }
