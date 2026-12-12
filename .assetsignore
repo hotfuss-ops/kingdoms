@@ -1,0 +1,12 @@
+# Only publish browser files and original approved artwork.
+/*
+!/index.html
+!/styles.css
+!/game.js
+!/savegames.js
+!/multiplayer-client.js
+!/assets/
+/assets/*
+!/assets/*.jpg
+!/assets/*.webp
+!/assets/*.png
