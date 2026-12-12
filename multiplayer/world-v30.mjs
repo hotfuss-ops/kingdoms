@@ -51,6 +51,7 @@ const barbarianNames=['Fen Raiders','Ashen Brotherhood','Saltfang Clan','Thorn R
 const initialPlayers=new Set(['sol','alder','frost']);
 for(let [i,k] of barbarianRegions.entries()){let candidates=hexes.filter(h=>h.region===k&&h.site===h.id),border=hexes.filter(h=>h.region===k&&h.neighbors.some(n=>initialPlayers.has(hexBy[n].region)));let score=h=>border.length?Math.min(...border.map(b=>Math.hypot(h.x-b.x,h.y-b.y))):Math.hypot(h.x-regions[k].hub[0],h.y-regions[k].hub[1]);let h=candidates.sort((a,b)=>score(a)-score(b))[0];if(h){let site=sites.find(x=>x.id===h.site);Object.assign(site,{type:'barbarian',name:barbarianNames[i],pop:R('barbPop'),def:R('barbWarriors')})}}
 const playerRealms=new Set(['sol','alder','frost']);const colors={sol:'#efc33c',alder:'#c95c57',frost:'#77abd6',mire:'#9a9a96',azure:'#9a9a96',gild:'#9a9a96',briar:'#9a9a96',red:'#9a9a96',karag:'#9a9a96',stone:'#9a9a96'};
+const siteBy=Object.fromEntries(sites.map(s=>[s.id,s]));const byId=id=>siteBy[id];
 for(const h of hexes){const site=byId(h.site);h.baseTravelHours=2;h.terrain=h.terrain||'grassland';h.road=false;h.travelModifiers=[];}
 export const RULES=Object.freeze(DEFAULT_RULES);
 export const SITES=Object.freeze(sites.map(s=>Object.freeze(s)));
