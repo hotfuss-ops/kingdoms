@@ -1,5 +1,5 @@
 {
-  "name": "kingdoms-server",
+  "name": "kingdoms",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-12",
   "durable_objects": {
@@ -20,5 +20,6 @@
   ],
   "vars": {
     "FRONTEND_ORIGIN": "https://hotfuss-ops.github.io"
-  }
+  },
+  "workers_dev": true
 }
