@@ -1,6 +1,9 @@
 import {DurableObject} from 'cloudflare:workers';
 import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member} from './lobby.mjs';
-import {createWorld,advance,apply,view,nextEvent} from './engine.mjs';
+import * as legacy from './engine.mjs';
+import * as modern from './engine-v36.mjs';
+const engine=w=>w.version===2?modern:legacy;
+const createWorld=modern.createWorld,advance=(w,...args)=>engine(w).advance(w,...args),apply=(w,...args)=>engine(w).apply(w,...args),view=(w,...args)=>engine(w).view(w,...args),nextEvent=w=>engine(w).nextEvent(w);
 import {ProjectionCache} from './sync.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,code,message)=>json({error:{code,message}},status);
@@ -39,7 +42,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:35,syncVersion:1});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:36,syncVersion:1,mapVersion:2});
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names before reserving an invitation.
