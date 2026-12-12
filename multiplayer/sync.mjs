@@ -1,0 +1,52 @@
+/* Per-player projections. Only rebuild a view after a real simulation event.
+   Tokens and projected IDs are opaque and scoped to a single kingdom.
+   Bounded in-memory history is disposable; a missing baseline forces a full sync. */
+const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+const listKeys=['orders','reports','worldEvents'];
+function listDiff(old=[],next=[]){
+ if(same(old,next))return null;
+ const prev=new Map(old.map(x=>[x.id,x])),curr=new Set(next.map(x=>x.id));
+ return {upsert:next.filter(x=>!same(prev.get(x.id),x)),remove:old.filter(x=>!curr.has(x.id)).map(x=>x.id),ids:next.map(x=>x.id)};
+}
+export function diffProjection(old,next){
+ const fields={},site={},lists={};
+ for(const [k,v] of Object.entries(next)){
+  if(k==='site'||listKeys.includes(k))continue;
+  if(!same(old[k],v))fields[k]=v;
+ }
+ for(const [k,v] of Object.entries(next.site))if(!same(old.site[k],v))site[k]=v;
+ for(const k of listKeys){const d=listDiff(old[k],next[k]);if(d)lists[k]=d;}
+ return {fields,site,lists};
+}
+export function mergeProjection(old,patch){
+ const next={...old,...patch.fields,site:{...old.site,...patch.site}};
+ for(const [k,v] of Object.entries(patch.lists)){
+  const map=new Map((old[k]||[]).map(x=>[x.id,x]));for(const id of v.remove)map.delete(id);for(const x of v.upsert)map.set(x.id,x);
+  next[k]=v.ids.map(id=>map.get(id));if(next[k].some(x=>!x))throw Error('Missing projection list item');
+ }
+ return next;
+}
+export class ProjectionCache {
+ constructor(makeId=()=>crypto.randomUUID()){this.realms=new Map();this.makeId=makeId;}
+ current(w,k,now,project){
+  let entry=this.realms.get(k);
+  if(entry&&entry.revision===w.revision)return entry;
+  const raw=project(w,k,now);
+  const {revision,serverNow,...state}=raw;
+  const ids=entry?.ids||new Map(),used=new Set();
+  const opaque=(type,id)=>{const key=type+':'+id;used.add(key);if(!ids.has(key))ids.set(key,this.makeId());return ids.get(key);};
+  state.orders=state.orders.map(o=>({...o,id:opaque('order',o.id)}));
+  for(const key of ['reports','worldEvents'])state[key]=(state[key]||[]).map(r=>({...r,id:opaque(key,r.id),link:r.link?{...r.link,...(r.link.order?{order:opaque('order',r.link.order)}:{})}:null}));
+  for(const key of ids.keys())if(!used.has(key))ids.delete(key);
+  if(entry&&same(entry.state,state)){entry.revision=w.revision;return entry;}
+  const token=this.makeId(),history=entry?[{token:entry.token,state:entry.state},...entry.history].slice(0,4):[];
+  entry={revision:w.revision,state,token,history,ids};this.realms.set(k,entry);return entry;
+ }
+ response(w,k,now,since,project){
+  const e=this.current(w,k,now,project);
+  if(since===e.token)return {sync:'unchanged',token:e.token,serverNow:now};
+  const base=e.history.find(x=>x.token===since);
+  if(base){const patch=diffProjection(base.state,e.state);const result={sync:'delta',base:since,token:e.token,serverNow:now,patch};if(JSON.stringify(result).length<JSON.stringify(e.state).length)return result;}
+  return {sync:'full',token:e.token,serverNow:now,state:e.state};
+ }
+}
