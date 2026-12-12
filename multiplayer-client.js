@@ -12,14 +12,13 @@
   let active=null, view=null, generation=0, busy=false, timer=null, mode='', gameplay=false, checkedHealth=false, commandBusy=false, pollInFlight=false;
   let synced=null,syncToken=null,syncEpoch=0,localRevision=0,failures=0,syncMono=0;
   // New unseen movements can appear at any time: never assume an empty map is safe.
-  const IDLE_POLL=60000, ALERT_POLL=20000;
+  const GAMEPLAY_POLL=15*60*1000;
   function livePollDelay(snapshot,elapsed=0,errors=0){
     if(errors)return Math.min(120000,15000*2**Math.min(errors-1,3));
     if(!snapshot)return 2000;
     const now=snapshot.serverNow+Math.max(0,elapsed);
     const orders=snapshot.orders||[];
-    const hostile=orders.some(o=>o.owner!==snapshot.realm&&o.end>now);
-    let delay=hostile?ALERT_POLL:IDLE_POLL;
+    let delay=GAMEPLAY_POLL;
     // Wake shortly after our known construction/movement completions or hourly tick.
     // Never use undisclosed enemy orders to set polling cadence.
     for(const due of [snapshot.nextTick,...orders.map(o=>o.end)])if(Number.isFinite(due)&&due>snapshot.serverNow)delay=Math.min(delay,Math.max(2000,due-now+1000));
