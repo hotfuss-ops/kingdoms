@@ -1,8 +1,11 @@
 /* Multiplayer lobby client. No local gameplay simulation is started here. */
 (() => {
   'use strict';
-  const API = 'https://kingdoms.swkraths89.workers.dev';
+  const WORKER = 'https://kingdoms.swkraths89.workers.dev';
+  const API = location.origin===WORKER?'':WORKER;
   const KEY = 'kingdoms-multiplayer-sessions-v1';
+  const JOIN_KEY='kingdoms-pending-join-v1';
+  const pendingJoins=new Map();
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere'};
   const by = id => document.getElementById(id);
   const el = (tag,text,cls) => {const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -15,7 +18,16 @@
   const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/i.test(id);
   const validSession=s=>s&&validId(s.id)&&typeof s.token==='string'&&/^[0-9a-f-]{72}$/i.test(s.token);
   function persist(){try{localStorage.setItem(KEY,JSON.stringify(sessions));return true;}catch{return false;}}
-  function message(t){status.textContent=t||'';}
+  function message(t){status.textContent=t||'';status.hidden=!t;}
+  function pendingJoin(key){
+    let saved=pendingJoins.get(key);
+    try{saved=saved||JSON.parse(localStorage.getItem(JOIN_KEY)||'{}')[key];}catch{}
+    if(!saved||!(/^[0-9a-f-]{72}$/i.test(saved.token))||Date.now()-saved.at>86400000){saved={token:crypto.randomUUID()+crypto.randomUUID(),at:Date.now()};}
+    pendingJoins.set(key,saved);
+    try{const all=JSON.parse(localStorage.getItem(JOIN_KEY)||'{}');for(const k of Object.keys(all))if(Date.now()-all[k].at>86400000)delete all[k];all[key]=saved;localStorage.setItem(JOIN_KEY,JSON.stringify(all));}catch{}
+    return saved.token;
+  }
+  function clearPending(key){pendingJoins.delete(key);try{const all=JSON.parse(localStorage.getItem(JOIN_KEY)||'{}');delete all[key];localStorage.setItem(JOIN_KEY,JSON.stringify(all));}catch{}}
   function action(label,fn,disabled=false){const b=el('button',label,'action secondary');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
   function inviteId(input){
     const s=input.trim();if(validCode(s))return s;if(validId(s))return s.toLowerCase();
@@ -31,40 +43,45 @@
       const result=await response.json().catch(()=>null);
       if(!response.ok||!result){const e=new Error(result?.error?.message||('Server returned HTTP '+response.status+'.'));e.code=result?.error?.code;e.status=response.status;throw e;}
       return result;
-    }finally{clearTimeout(timeout);}
+    }catch(e){if(e.name==='AbortError')throw Error('The server did not respond. Try again; your join request can be safely retried.');if(e instanceof TypeError)throw Error('Cannot reach the game server. Check your connection and try again.');throw e;}finally{clearTimeout(timeout);}
   }
   function stop(){generation++;clearTimeout(timer);timer=null;busy=false;commandBusy=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){stop();panel.hidden=true;mode='';menuPage('home');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
-  async function checkHealth(){try{const health=await request('/api/health');gameplay=health.gameplay===true;checkedHealth=true;}catch{gameplay=false;checkedHealth=false;}}
+  async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
   function show(which,id=''){
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
     if(which==='resume'){renderSessions();return;}
-    const form=el('form');form.className='menu-actions';
-    const name=el('input');name.required=true;name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';name.setAttribute('aria-label','Player name');
-    form.append(el('label','Player name'),name);
+    const form=el('form');form.className='menu-actions';form.noValidate=true;
+    const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';name.setAttribute('aria-label','Player name');
+    const nameLabel=el('label','Player name');nameLabel.htmlFor=name.id;form.append(nameLabel,name);
     let code;
-    if(which==='join'){code=el('input');code.required=true;code.placeholder='e.g. 48271 or invitation link';code.value=id;code.setAttribute('aria-label','Campaign code');form.append(el('label','5-digit invitation code or link'),code);}
-    const submit=el('button',which==='host'?'Create lobby':'Join lobby','action');submit.type='submit';form.append(submit);
-    form.addEventListener('submit',async e=>{
+    if(which==='join'){code=el('input');code.id='mpInviteCode';code.required=true;code.type='text';code.autocomplete='off';code.spellcheck=false;code.placeholder='e.g. 48271';code.value=id;code.setAttribute('aria-label','Campaign code');const codeLabel=el('label','5-digit invitation code or link');codeLabel.htmlFor=code.id;form.append(codeLabel,code);}
+    const submit=el('button',which==='host'?'Create lobby':'Join game','menu-button primary');submit.type='submit';form.append(submit);
+    const submitJoin=async e=>{
       e.preventDefault();if(busy)return;
       const player=name.value.trim();if(!player||player.length>32){message('Enter a player name of 1–32 characters.');return;}
       const gameId=which==='join'?inviteId(code.value):null;
       if(which==='join'&&!gameId){message('Enter a five-digit code or a valid invitation link.');return;}
       if(gameId&&validSession(sessions[gameId])){await resume(gameId);return;}
-      const g=generation;busy=true;submit.disabled=true;message('Connecting…');
+      if(validCode(gameId)){const saved=Object.values(sessions).find(s=>validSession(s)&&s.invitation?.code===gameId&&s.invitation.expiresAt>Date.now()&&s.name.toLowerCase()===player.toLowerCase());if(saved){await resume(saved.id);return;}}
+      const g=generation;busy=true;submit.disabled=true;submit.textContent=which==='host'?'Creating…':'Joining…';message(which==='host'?'Creating campaign…':'Joining campaign '+gameId+'…');
+      const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():null;
       try{
-        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player}});
+        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
         const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null};
         if(!validSession(s))throw Error('Invalid session returned by server.');
-        sessions[s.id]=s;const saved=persist();
+        sessions[s.id]=s;const saved=persist();if(attemptKey&&saved)clearPending(attemptKey);
         if(g!==generation)return;
-        active=s;view=result.lobby;mode='lobby';await checkHealth();if(g!==generation)return;renderLobby();message(saved?'':'Browser could not save your session. Keep this tab open.');poll();
+        active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Browser could not save your session. Keep this tab open.');
+        await checkHealth();if(g!==generation)return;renderLobby();if(view.status==='running')await enterLive();poll();
       }catch(e){if(g===generation)message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);}
-      finally{if(g===generation){busy=false;submit.disabled=false;}}
-    });
+      finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
+    };
+    form.addEventListener('submit',submitJoin);
     body.append(form);
+    if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim())form.requestSubmit();});}
   }
   function renderSessions(){
     const items=Object.values(sessions).filter(validSession);
@@ -77,7 +94,7 @@
   }
   async function resume(id){
     if(busy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
-    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';await checkHealth();if(g!==generation)return;renderLobby();message('');if(view.status==='running')await enterLive();poll();}
+    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';renderLobby();message('Reconnected.');await checkHealth();if(g!==generation)return;renderLobby();if(view.status==='running')await enterLive();poll();}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
   }
@@ -106,8 +123,8 @@
     const list=el('div','','menu-actions');for(const p of view.players)list.append(el('p',p.name+(p.id===view.hostId?' (host)':'')+' · '+(kingdoms[p.kingdom]||'Selecting kingdom')));
     body.append(el('h3','Players'),list);
     if(view.status==='running'){body.append(action('Enter campaign',()=>enterLive()));return;}
-    if(view.me===view.hostId)body.append(action(gameplay?'Start campaign':'Start campaign — server not enabled',()=>command('start',{}),!gameplay||!view.canStart));
-    body.append(el('p',gameplay?'All three players must claim a different kingdom. The host can then start the persistent campaign.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
+    if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':'Start campaign — checking server',()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
+    body.append(el('p',gameplay?'Start with 1–3 players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){
     if(!active||busy)return;const g=generation,s=active;busy=true;message('');
