@@ -6,7 +6,7 @@
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere'};
   const by = id => document.getElementById(id);
   const el = (tag,text,cls) => {const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
-  let active=null, view=null, generation=0, busy=false, timer=null, mode='';
+  let active=null, view=null, generation=0, busy=false, timer=null, mode='', gameplay=false, checkedHealth=false, commandBusy=false;
   const panel=by('menuMultiplayer'), home=by('menuHome'), cont=by('menuContinue');
   const status=by('multiplayerStatus'), body=by('multiplayerBody');
   let sessions={};
@@ -32,8 +32,10 @@
       return result;
     }finally{clearTimeout(timeout);}
   }
-  function stop(){generation++;clearTimeout(timer);timer=null;busy=false;active=null;view=null;}
+  function stop(){generation++;clearTimeout(timer);timer=null;busy=false;commandBusy=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){stop();panel.hidden=true;mode='';menuPage('home');}
+  function leaveGame(){stop();panel.hidden=true;mode='';}
+  async function checkHealth(){try{const health=await request('/api/health');gameplay=health.gameplay===true;checkedHealth=true;}catch{gameplay=false;checkedHealth=false;}}
   function show(which,id=''){
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
@@ -57,7 +59,7 @@
         if(!validSession(s))throw Error('Invalid session returned by server.');
         sessions[s.id]=s;const saved=persist();
         if(g!==generation)return;
-        active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?'':'Browser could not save your session. Keep this tab open.');poll();
+        active=s;view=result.lobby;mode='lobby';await checkHealth();if(g!==generation)return;renderLobby();message(saved?'':'Browser could not save your session. Keep this tab open.');poll();
       }catch(e){if(g===generation)message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);}
       finally{if(g===generation){busy=false;submit.disabled=false;}}
     });
@@ -74,7 +76,7 @@
   }
   async function resume(id){
     if(busy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
-    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';renderLobby();message('');poll();}
+    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';await checkHealth();if(g!==generation)return;renderLobby();message('');if(view.status==='running')await enterLive();poll();}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
   }
@@ -95,27 +97,68 @@
     if(me?.kingdom&&view.status==='lobby')body.append(action('Release kingdom',()=>command('claim',{kingdom:null})));
     const list=el('div','','menu-actions');for(const p of view.players)list.append(el('p',p.name+(p.id===view.hostId?' (host)':'')+' · '+(kingdoms[p.kingdom]||'Selecting kingdom')));
     body.append(el('h3','Players'),list);
-    // Keep the game-start gate closed until the authoritative engine is implemented.
-    if(view.me===view.hostId)body.append(action('Start campaign — engine pending',()=>{},true));
-    body.append(el('p','Lobby is live. Shared gameplay is not enabled yet. You can reconnect to this campaign from the main menu.','menu-note'));
+    if(view.status==='running'){body.append(action('Enter campaign',()=>enterLive()));return;}
+    if(view.me===view.hostId)body.append(action(gameplay?'Start campaign':'Start campaign — server not enabled',()=>command('start',{}),!gameplay||!view.canStart));
+    body.append(el('p',gameplay?'All three players must claim a different kingdom. The host can then start the persistent campaign.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){
     if(!active||busy)return;const g=generation,s=active;busy=true;message('');
-    try{const next=await request('/api/games/'+s.id+'/'+kind,{method:'POST',token:s.token,data});if(g===generation){view=next;renderLobby();}}
+    try{const next=await request('/api/games/'+s.id+'/'+kind,{method:'POST',token:s.token,data});if(g===generation){view=next;renderLobby();if(view.status==='running')await enterLive();}}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
+  }
+  async function enterLive(){
+    if(!active||mode==='live'||mode==='entering')return;
+    const g=generation,s=active;mode='entering';message('Loading campaign…');
+    try{
+      const snapshot=await request('/api/games/'+s.id+'/view',{token:s.token});
+      if(g!==generation)return;
+      if(!window.KingdomsLive)throw Error('Refresh the game to load the latest version.');
+      window.KingdomsLive.enter(snapshot,dispatch);mode='live';message('');poll();
+    }catch(e){if(g===generation){mode='lobby';renderLobby();message(e.message);}}
+  }
+  async function dispatch(kind,payload){
+    if(mode!=='live'||!active)throw Error('Campaign not connected.');
+    if(commandBusy)throw Error('An order is already being processed.');
+    const g=generation,s=active,old=s.pending;
+    commandBusy=true;
+    const equal=old&&JSON.stringify([old.kind,old.payload])===JSON.stringify([kind,payload]);
+    const cmd=old||{commandId:crypto.randomUUID(),kind,payload};
+    s.pending=cmd;persist();
+    try{
+      let result;
+      for(let attempt=0;attempt<2;attempt++){
+        try{result=await request('/api/games/'+s.id+'/actions',{method:'POST',token:s.token,data:cmd});break;}
+        catch(e){if(attempt||e.status&&e.status!==503)throw e;}
+      }
+      if(!result)throw Error('Command outcome unknown. Retry to recover the result.');
+      delete s.pending;persist();
+      if(g!==generation)throw Error('Campaign disconnected.');
+      if(old&&!equal){if(result.state)window.KingdomsLive.receive(result.state);throw Error('Previous order reconciled. Review the current state and repeat your new order.');}
+      return result;
+    }finally{if(g===generation)commandBusy=false;}
   }
   function poll(){
     clearTimeout(timer);const g=generation;
     timer=setTimeout(async()=>{
-      if(g!==generation||!active||mode!=='lobby')return;
-      if(!busy&&!document.hidden){busy=true;try{const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation)return;if(!view||next.revision!==view.revision){view=next;renderLobby();}}
-      catch(e){if(g===generation)message('Refresh failed: '+e.message);}
+      if(g!==generation||!active||!['lobby','live'].includes(mode))return;
+      if(!busy&&!commandBusy&&!document.hidden){busy=true;try{
+        if(mode==='live'){
+          const next=await request('/api/games/'+active.id+'/view',{token:active.token});
+          if(g!==generation)return;window.KingdomsLive.receive(next);
+        }else{
+          const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation)return;
+          const changed=!view||next.revision!==view.revision;view=next;
+          const before=gameplay;if(!gameplay)await checkHealth();if(g!==generation)return;
+          if(changed||gameplay!==before)renderLobby();
+          if(view.status==='running')await enterLive();
+        }
+      }catch(e){if(g===generation&&mode==='lobby')message('Refresh failed: '+e.message);}
       finally{if(g===generation)busy=false;}}
       if(g===generation)poll();
     },5000);
   }
-  window.Multiplayer={show,back};
+  window.Multiplayer={show,back,leaveGame};
   const id=new URL(location.href).searchParams.get('game');
-  if(validId(id))show('join',id.toLowerCase());
+  if(validId(id)){show(validSession(sessions[id.toLowerCase()])?'resume':'join',id.toLowerCase());if(validSession(sessions[id.toLowerCase()]))resume(id.toLowerCase());}
 })();
