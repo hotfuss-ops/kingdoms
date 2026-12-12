@@ -79,3 +79,5 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .import-row:focus-within .file-label{outline:2px solid #d5b87c}
 .test-save-actions{display:flex;gap:5px;flex-wrap:wrap}.test-menu-button{font-size:11px;padding:4px 7px}
 @media(max-width:480px){.main-menu{padding:12px}.menu-panel{padding:22px 15px}.menu-button{padding:12px;font-size:15px}.menu-button span{font-size:10px}.save-row{gap:4px}.save-detail{flex-basis:100%}.menu-version{position:static;text-align:center;margin-top:10px}}
+
+#multiplayerStatus{color:#f4d492;font-size:14px;font-weight:600;line-height:1.45;margin:12px 0;padding:9px;border:1px solid #82704c;border-radius:4px;overflow-wrap:anywhere}#multiplayerBody form{margin-top:12px}#multiplayerBody form input{width:100%;min-height:44px;font-size:16px;box-sizing:border-box}#multiplayerBody .menu-button{width:100%;margin-top:8px}#multiplayerBody .invite-code{margin:12px 0}
