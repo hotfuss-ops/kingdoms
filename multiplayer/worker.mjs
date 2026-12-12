@@ -38,7 +38,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:34});
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names before reserving an invitation.
@@ -49,7 +49,7 @@ export default {
         else{
           const invitation=await reserved.json();
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
-          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation}),headers:request.headers}));
+          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation}),headers:{'Content-Type':'application/json'}}));
           if(!response.ok)await registryRequest(env,'release-code',{id,code:invitation.code}).catch(()=>{});
         }
       }else if(/^\/api\/join\/\d{5}$/.test(path)&&request.method==='POST'){
@@ -61,7 +61,7 @@ export default {
         else{
           const {id}=await resolved.json();
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
-          response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:request.headers,body:JSON.stringify({name:body.name,code})}));
+          response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:body.name,code,joinToken:body.joinToken})}));
         }
       }else{
         const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions))?$/i);
@@ -147,7 +147,9 @@ export class Campaign extends DurableObject {
       if(request.method!=='POST'||!['create','join','claim','start','actions'].includes(action))return error(405,'METHOD','Method not allowed.');
       const body=await payload(request);
       if(action==='create'||action==='join'){
-        const token=newToken(),hash=await hashToken(token),playerId=crypto.randomUUID();
+        const supplied=action==='join'?body.joinToken:undefined;
+        if(supplied!==undefined&&(typeof supplied!=='string'||!/^[0-9a-f-]{72}$/i.test(supplied)))throw new LobbyError(400,'INVALID_SESSION','Invalid join session.');
+        const token=supplied||newToken(),hash=await hashToken(token),playerId=crypto.randomUUID();
         const view=this.storage.transactionSync(()=>{
           let lobby=this.load();
           if(action==='create'){
@@ -156,6 +158,8 @@ export class Campaign extends DurableObject {
           }else{
             if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
             if(body.code!==undefined&&(!lobby.invitation||lobby.invitation.code!==body.code||lobby.invitation.expiresAt<=Date.now()))throw new LobbyError(404,'INVALID_CODE','Invitation code not found or expired.');
+            // A retry after a lost response must return the original seat, not consume another.
+            if(supplied&&lobby.players.some(p=>p.tokenHash===hash))return lobbyView(lobby,hash);
             joinLobby(lobby,playerId,body.name,hash);
           }
           this.save(lobby);
