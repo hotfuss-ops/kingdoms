@@ -104,10 +104,10 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .strategy-layout .layout{position:relative;display:block;width:100%;height:100%;min-height:0;overflow:hidden}
 .strategy-layout #persistentMap{position:absolute;inset:0;overflow:hidden;background:#6997a7}
 .strategy-layout #persistentMap .map-view{display:flex;flex-direction:column;height:100%;min-height:0}
-.strategy-layout #persistentMap .map-frame{flex:1;min-height:0;overflow:hidden;margin-bottom:27px}
+.strategy-layout #persistentMap .map-frame{flex:1;min-height:0;overflow:hidden}
 .strategy-layout #persistentMap .mapwrap{height:100%;max-height:none;width:100%;border:0;scrollbar-width:none;overscroll-behavior:contain}
 .strategy-layout #persistentMap .mapwrap::-webkit-scrollbar{display:none}
-.strategy-layout #persistentMap .resourcelegend{position:absolute;bottom:0;left:0;right:0;z-index:2;background:#202622ed;padding:3px 6px;max-height:70px;overflow:auto;pointer-events:auto}
+.strategy-layout #persistentMap .resourcelegend{position:relative;flex:0 0 auto;z-index:2;background:#202622ed;padding:3px 6px;max-height:70px;overflow:auto;pointer-events:auto}
 .strategy-layout #leftDrawer{position:absolute;z-index:8;top:8px;left:8px;bottom:34px;width:40%;max-width:780px;min-width:0;display:flex;flex-direction:column;background:#202622f7;border:1px solid #82704c;border-radius:6px;box-shadow:0 5px 24px #0009;overflow:hidden}
 .strategy-layout #drawerHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid #756344;background:#2c3129;flex:none}
 .strategy-layout #drawerHeader h2{color:var(--gold);font-size:19px}
@@ -132,3 +132,5 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .strategy-layout .hex.realm-selected.selected{stroke:#fff;stroke-width:5}.strategy-layout .hex.realm-selected.tile-highlight{stroke:#fff5a2;stroke-width:4;fill-opacity:.7}
 @media(max-width:1000px){.strategy-layout #leftDrawer{width:48%}.strategy-layout #chronicleOverlay{width:218px}.strategy-layout #content .innovation-grid{min-width:320px}}
 @media(max-width:650px){.strategy-layout #leftDrawer{width:min(88%,480px);top:4px;left:4px}.strategy-layout #chronicleOverlay{right:4px;width:190px;top:4px;z-index:6}.strategy-layout #chronicleOverlay .chronicle-name{font-size:16px}.strategy-layout .header-main .brand h1{font-size:17px}.strategy-layout #persistentZoom input{width:58px}.strategy-layout #content .realm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#gameShell:not(.strategy-layout) .chronicle-toggle{padding-bottom:18px;border-bottom:1px solid #a87c4b}.strategy-layout #chronicleOverlay.rolled .chronicle-title::after{display:none}.strategy-layout #chronicleOverlay.rolled .scroll-paper{padding-top:10px;padding-bottom:10px}.strategy-layout #persistentMap .map-frame .map-popup{z-index:5}
