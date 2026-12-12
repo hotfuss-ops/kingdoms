@@ -1,7 +1,7 @@
 # Kingdoms multiplayer — implementation plan and lobby foundation
 
 ## Status
-Single authoritative GitHub repository. The current v29 website is untouched. This directory is a server-side component, not a second version of the game. The lobby API supports create, join, exclusive kingdom selection and returning-player sessions. The start endpoint deliberately returns ENGINE_PENDING until the complete realm-aware simulation is connected; never present this as playable multiplayer. No Cloudflare deployment has been performed.
+Single authoritative GitHub repository. The current v30 website has a main menu and local named Test Mode saves. Multiplayer controls are marked pending until the server and engine are ready. This directory is a server-side component, not a second version of the game. The lobby API supports create, join, exclusive kingdom selection and returning-player sessions. The start endpoint deliberately returns ENGINE_PENDING until the complete realm-aware simulation is connected; never present this as playable multiplayer. No Cloudflare deployment has been performed.
 
 ## Recommended architecture
 Use a Cloudflare Worker as the public API and one SQLite-backed Durable Object per campaign. Each instance holds the entire world, processes commands serially/transactionally, and schedules its next due event with an alarm. Existing GitHub Pages remains the static browser client. No extra Supabase or Railway service is required for this three-player prototype. A later same-origin deployment can serve the same frontend assets; no duplicated game engine or artwork.
@@ -45,3 +45,9 @@ Acceptance gates before enabling start:
 4. Attacks resolve against correct defending realm, reports to both, fog of war excludes hidden data from responses.
 5. Every player offline for multiple ticks, server restart, alarm retry, catch-up: no duplicate income/completion, exact world time.
 6. All existing v29 map, council and Chronicle UI retained and player-relative. Desktop/mobile browser tests and deployment verified. Only then enable Start.
+
+## V30 save and testing policy
+- Test Mode is the existing solo simulation, with fast-forward, test raids, editable Admin and reset. The main menu opens before simulation starts. Local campaign time is frozen at the saved world timestamp when leaving for the menu or closing/reloading; resume reanchors the local clock without adding offline hours. Each named save includes state, rules, formulas and virtual time. Autosave on state changes, every 30 seconds, and on page exit; Save as creates an independent slot; JSON export/import is local Test Mode only. Existing v29 localStorage is copied once and retained.
+- Multiplayer Continue means rejoin the persistent campaign using the saved game ID and private session. The server continuously persists its canonical world. No player can upload a local save into a multiplayer campaign, rewind it or restore a snapshot unilaterally. A future host-only archive/fork would require explicit separate rules and must not overwrite live progress.
+- No fast-forward, future preview, reset, test invasion, or editable runtime rules in multiplayer. The multiplayer command API must reject them server-side; hiding the controls is insufficient. No speculative simulation is included in this patch.
+- Host and Join are explicitly marked pending in the main menu. The server lobby code is present but undeployed, and the shared engine/start gate remains unchanged.
