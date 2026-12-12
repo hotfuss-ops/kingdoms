@@ -193,7 +193,7 @@
       connection(true);
       if(old&&!equal){if(result.state)window.KingdomsLive.receive(result.state);throw Error('Previous order reconciled. Review the current state and repeat your new order.');}
       return result;
-    }finally{if(g===generation)commandBusy=false;}
+    }catch(e){if(g===generation&&!e.status)connection(false);throw e;}finally{if(g===generation)commandBusy=false;}
   }
   function poll(delay=null){
     clearTimeout(timer);const g=generation;
