@@ -287,3 +287,128 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
  .strategy-layout .header-main .brand h1{font-size:14px}
  .strategy-layout .header-lower nav button{min-height:22px;padding:2px 6px}
 }
+
+.chronicle-short{display:none}
+
+/* V37.3 — extra-dense mobile map-first layout, based on the portrait screenshot.
+   A drawer is a small independently scrollable window, not a full-height sidebar. */
+@media(max-width:1000px){
+ .strategy-layout{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ .strategy-layout #leftDrawer{width:40%;height:80%;bottom:auto;top:3px;left:3px;border-radius:4px}
+ .strategy-layout #drawerHeader{padding:2px 4px;gap:3px}
+ .strategy-layout #drawerHeader h2{font-size:11px;line-height:1.15}
+ .strategy-layout #drawerHeader button{font-size:13px;min-width:24px;min-height:24px;padding:0 4px}
+ .strategy-layout #content{font-size:9px;line-height:1.22;padding:3px;touch-action:pan-y}
+ .strategy-layout #content h2{font-size:13px}
+ .strategy-layout #content h3{font-size:11px;line-height:1.15}
+ .strategy-layout #content h4{font-size:10px}
+ .strategy-layout #content p,.strategy-layout #content .row p{font-size:8px;line-height:1.25;margin-top:1px}
+ .strategy-layout #content small,.strategy-layout #content label,.strategy-layout #content .muted{font-size:8px;line-height:1.2}
+ .strategy-layout #content .eyebrow{font-size:7px;letter-spacing:.3px}
+ .strategy-layout #content .panel{margin-top:3px;border-radius:3px}
+ .strategy-layout #content .pad{padding:4px}
+ .strategy-layout #content .hero{min-height:38px;padding:4px}
+ .strategy-layout #content .hero h2{font-size:14px}
+ .strategy-layout #content .row{padding:3px 0;gap:3px}
+ .strategy-layout #content .action{font-size:8px;padding:2px 4px;min-height:22px;line-height:1.15}
+ .strategy-layout #content input,.strategy-layout #content select{font-size:9px;min-height:23px;padding:2px 3px;margin-top:2px}
+ .strategy-layout #content .table{font-size:8px;line-height:1.2}
+ .strategy-layout #content .table th,.strategy-layout #content .table td{padding:2px;overflow-wrap:anywhere}
+ .strategy-layout #content .stats,.strategy-layout #content .realm-strip{margin:3px 0 4px;padding:2px 0;gap:2px}
+ .strategy-layout #content .stat,.strategy-layout #content .hud-metric{gap:2px;padding:2px;min-width:0}
+ .strategy-layout #content .stat b,.strategy-layout #content .metric-values b{font-size:10px}
+ .strategy-layout #content .stat small,.strategy-layout #content .metric-values small{font-size:7.5px;line-height:1.2}
+ .strategy-layout #content .metric-icon{width:13px;height:13px}
+ .strategy-layout #content .kingdom-military{margin-bottom:4px}
+ .strategy-layout #content .kingdom-settlements>h3{margin-bottom:3px}
+ .strategy-layout #content .military-line{gap:2px;margin-top:2px}
+ .strategy-layout #content .military-line .hud-metric{padding:2px 3px}
+ .strategy-layout #content .citylist{gap:2px}
+ .strategy-layout #content .citycard>summary{padding:3px;gap:1px 3px}
+ .strategy-layout #content .citysum{gap:3px}
+ .strategy-layout #content .citybadge,.strategy-layout #content .citybadge .settlement-art{width:22px;height:22px}
+ .strategy-layout #content .cityname{font-size:10px}
+ .strategy-layout #content .citysub,.strategy-layout #content .city-yield,.strategy-layout #content .prodchip{font-size:8px}
+ .strategy-layout #content .city-yields{gap:1px 4px;padding:0}
+ .strategy-layout #content .city-yield .metric-icon{width:11px;height:11px}
+ .strategy-layout #content .city-right{gap:2px}
+ .strategy-layout #content .city-chevron{font-size:12px}
+ .strategy-layout #content .army-strip{gap:1px;padding:2px 0;margin:0 0 2px}
+ .strategy-layout #content .army-stat{min-width:0;flex:1 1 30%;padding:2px;gap:2px}
+ .strategy-layout #content .army-stat b{font-size:11px}
+ .strategy-layout #content .army-stat-label,.strategy-layout #content .army-stat small{font-size:7.5px}
+ .strategy-layout #content .army-stat .metric-icon{width:13px;height:13px}
+ .strategy-layout #content .transfer-fields{gap:3px;margin:3px 0}
+ .strategy-layout #content .transfer-preview{font-size:8px;gap:3px;margin:3px 0}
+ .strategy-layout #content .innovation-grid{min-width:152px;grid-template-columns:minmax(40px,1fr) 17px minmax(43px,1.2fr) minmax(33px,.6fr);gap:0 2px}
+ .strategy-layout #content .innovation-grid>div{padding:3px 0}
+ .strategy-layout #content .innovation-grid .innovation-head,.strategy-layout #content .innovation-name{font-size:8px;gap:2px}
+ .strategy-layout #content .innovation-icon,.strategy-layout #content .innovation-icon svg{width:11px;height:11px}
+ .strategy-layout #content .innovation-impact strong,.strategy-layout #content .innovation-upgrade{font-size:8px}
+ .strategy-layout #content .innovation-upgrade{padding:2px 1px}
+ .strategy-layout #content .innovation-impact small,.strategy-layout #content .innovation-upgrade small{font-size:7px}
+ .strategy-layout #content .intel-line{grid-template-columns:16px minmax(0,1.2fr) minmax(0,.5fr) minmax(0,.8fr) minmax(0,.7fr) 22px;gap:2px}
+ .strategy-layout #content .intel-army,.strategy-layout #content .intel-army svg{width:16px;height:20px}
+ .strategy-layout #content .intel-cell strong{font-size:8px;overflow-wrap:anywhere;white-space:normal}
+ .strategy-layout #content .intel-cell small{font-size:7px}
+ .strategy-layout #content .intel-toggle{width:22px;height:24px}
+ .strategy-layout #content .intel-toggle svg{width:13px;height:13px}
+ .strategy-layout #content .intel-order{padding:3px 0}
+ .strategy-layout #content .council-room-head,.strategy-layout #content .council-instruction{padding:3px 4px;font-size:8px}
+ .strategy-layout #content .council-mobile-seats{gap:2px;padding:3px}
+ .strategy-layout #content .council-seat-mobile{font-size:8px;padding:3px 1px;min-height:22px}
+ .strategy-layout #content .admin-grid{grid-template-columns:minmax(0,1fr) minmax(42px,65px);gap:3px;margin:4px 0}
+ .strategy-layout #content .admin-actions{gap:3px;margin:3px 0}
+ .strategy-layout #content .formula-label{margin:4px 0 2px}
+ .strategy-layout #content .formula-input{font-size:8px}
+ .strategy-layout #persistentMap .resourcelegend .chip{font-size:7.5px;padding:1px 3px}
+ .strategy-layout #persistentMap .map-popup{width:155px;padding:4px 5px;font-size:9px}
+ .strategy-layout #persistentMap .map-popup-header h3{font-size:11px}
+ .strategy-layout #persistentMap .map-popup .popup-action{font-size:8px;padding:2px 4px;min-height:23px}
+ .strategy-layout #persistentMap .map-popup label,.strategy-layout #persistentMap .map-popup .popup-note{font-size:8px}
+ .strategy-layout #persistentMap .map-popup .metric-icon{width:12px;height:12px}
+ .strategy-layout header.topchrome{padding:2px 3px;gap:1px}
+ .strategy-layout .header-main .brand h1{font-size:12px}
+ .strategy-layout .header-main .crest{font-size:13px;padding:1px 3px}
+ .strategy-layout .header-main .eyebrow{font-size:5.5px;letter-spacing:.3px}
+ .strategy-layout .header-main .hud-metric{padding:1px 2px;gap:2px}
+ .strategy-layout .header-main .metric-icon{width:11px;height:11px}
+ .strategy-layout .header-main .metric-values b{font-size:9px}
+ .strategy-layout .header-main .metric-values small{font-size:7px}
+ .strategy-layout .header-lower nav button{font-size:8px;padding:2px 5px;min-height:23px}
+ .strategy-layout #persistentZoom input{width:38px}
+ .strategy-layout #persistentZoom .action,.strategy-layout #layoutSwitch,.strategy-layout .test-save-actions .action,.strategy-layout .test-menu-button,.strategy-layout .testbar.compact .action{font-size:8px;padding:1px 3px;min-height:23px}
+ .strategy-layout .world-box .worldtime{font-size:8px}
+ .strategy-layout .world-box .eyebrow,.strategy-layout .world-box small{font-size:6.5px}
+ .strategy-layout #chronicleOverlay{width:116px;top:3px;right:3px;bottom:20px}
+ .strategy-layout #chronicleOverlay .royal-scroll{padding:9px 3px 10px;font-size:9px;line-height:1.2}
+ .strategy-layout #chronicleOverlay .royal-scroll::before,.strategy-layout #chronicleOverlay .royal-scroll::after{height:10px;left:1px;right:1px}
+ .strategy-layout #chronicleOverlay .scroll-paper{padding:4px}
+ .strategy-layout #chronicleOverlay .chronicle-toggle{gap:2px;padding:2px 0 3px;min-height:23px}
+ .strategy-layout #chronicleOverlay .chronicle-name{font-size:10px}
+ .strategy-layout #chronicleOverlay .chronicle-kicker{font-size:5.5px;letter-spacing:0}
+ .strategy-layout #chronicleOverlay .chronicle-seal{width:15px;height:15px;font-size:10px}
+ .strategy-layout #chronicleRoll{font-size:12px}
+ .strategy-layout #chronicleOverlay .chronicle-heading{gap:2px;margin:4px 0 2px}
+ .strategy-layout #chronicleOverlay .chronicle-heading h4{font-size:9px}
+ .strategy-layout #chronicleOverlay .badge{font-size:7px;padding:1px 2px}
+ .strategy-layout #chronicleOverlay .row,.strategy-layout #chronicleOverlay .queue{padding:3px 0;gap:2px}
+ .strategy-layout #chronicleOverlay .row strong,.strategy-layout #chronicleOverlay .queue strong{font-size:8.5px;line-height:1.2}
+ .strategy-layout #chronicleOverlay .row p,.strategy-layout #chronicleOverlay small,.strategy-layout #chronicleOverlay .muted,.strategy-layout #chronicleOverlay .time{font-size:7.5px;line-height:1.2}
+ .strategy-layout #chronicleOverlay .eyebrow{font-size:7px;letter-spacing:0}
+ .strategy-layout #chronicleOverlay .chronicle-dispatch{margin-top:4px}
+ .strategy-layout #chronicleOverlay .chronicle-footer{font-size:7px;margin-top:4px}
+ .strategy-layout #chronicleOverlay.rolled{width:64px;bottom:auto}
+ .strategy-layout #chronicleOverlay.rolled .royal-scroll{padding:0;filter:none}
+ .strategy-layout #chronicleOverlay.rolled .royal-scroll::before,.strategy-layout #chronicleOverlay.rolled .royal-scroll::after{display:none}
+ .strategy-layout #chronicleOverlay.rolled .scroll-paper{padding:2px;clip-path:none;border-radius:4px}
+ .strategy-layout #chronicleOverlay.rolled .chronicle-toggle{padding:1px 2px;border:0;min-height:23px;justify-content:center;gap:3px}
+ .strategy-layout #chronicleOverlay.rolled .chronicle-kicker,.strategy-layout #chronicleOverlay.rolled .chronicle-seal,.strategy-layout #chronicleOverlay.rolled .chronicle-name{display:none}
+ .strategy-layout #chronicleOverlay.rolled .chronicle-short{display:inline;font:normal 8px Georgia,serif;color:#52341f}
+}
+@media(max-width:650px) and (orientation:portrait){
+ .strategy-layout #leftDrawer{width:54%;height:55%;max-height:calc(100% - 23px);bottom:auto}
+ .strategy-layout #chronicleOverlay{width:108px}
+ .strategy-layout #chronicleOverlay.rolled{width:62px}
+ .strategy-layout #content .realm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
