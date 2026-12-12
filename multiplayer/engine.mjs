@@ -67,7 +67,7 @@ export function apply(w,k,kind,p,t){
 }
 export function view(w,k,now){
  if(!player(k))fail('Invalid kingdom.');let a=w.realms[k],d=(R.baseDetection+R.intelligence*a.research.intelligence+towns(w,k).reduce((n,s)=>n+output('spies',w.site[s.id].b.spies)*R.spiesOutput,0))*(1+(a.council.seats.spymaster?R.spymaster:0));
- const site=Object.fromEntries(SITES.map(s=>{let v=w.site[s.id];return [s.id,v.owner===k?copy(v):{owner:v.owner,pop:v.pop}];}));
+ const site=Object.fromEntries(SITES.map(s=>{let v=w.site[s.id];return [s.id,v.owner===k?copy(v):{owner:v.owner,pop:v.pop,...(!player(v.owner)?{publicTroops:v.troops}:{})}];}));
  const orders=w.orders.filter(o=>{if(o.owner===k)return true;if(o.type==='build'||o.type==='raid'&&o.victim!==k)return false;let border=o.legs?.find(l=>w.site[X[l.hex].site].owner===k);return !!border&&now>=Math.max(o.start,o.start+border.arrivalHours*H-d*H);}).map(copy);
  return {version:w.version,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:a.food,timber:a.timber,innovations:a.innovations},research:copy(a.research),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),income:economy(w,k)};
 }
