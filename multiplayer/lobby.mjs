@@ -37,13 +37,13 @@ export function claimKingdom(lobby,hash,kingdom){
   return lobby;
 }
 export function canStart(lobby){
-  return lobby.status==='lobby'&&lobby.players.length===MAX_PLAYERS&&KINGDOMS.every(k=>lobby.players.some(p=>p.kingdom===k));
+  return lobby.status==='lobby'&&lobby.players.length>=1&&lobby.players.length<=MAX_PLAYERS&&lobby.players.every(p=>KINGDOMS.includes(p.kingdom))&&new Set(lobby.players.map(p=>p.kingdom)).size===lobby.players.length;
 }
 export function validateStart(lobby,hash){
   const p=member(lobby,hash);
   if(p.id!==lobby.hostId)fail(403,'HOST_ONLY','Only the host can start the campaign.');
   if(lobby.status!=='lobby')fail(409,'ALREADY_STARTED','The campaign has already started.');
-  if(!canStart(lobby))fail(409,'NOT_READY','All three players must choose different kingdoms.');
+  if(!canStart(lobby))fail(409,'NOT_READY','Every joined player must choose a different kingdom.');
   return true;
 }
 export function lobbyView(lobby,hash){
