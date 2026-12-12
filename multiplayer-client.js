@@ -9,7 +9,7 @@
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere'};
   const by = id => document.getElementById(id);
   const el = (tag,text,cls) => {const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
-  let active=null, view=null, generation=0, busy=false, timer=null, mode='', gameplay=false, checkedHealth=false, commandBusy=false;
+  let active=null, view=null, generation=0, busy=false, timer=null, mode='', gameplay=false, checkedHealth=false, commandBusy=false, pollInFlight=false;
   const panel=by('menuMultiplayer'), home=by('menuHome'), cont=by('menuContinue');
   const status=by('multiplayerStatus'), body=by('multiplayerBody');
   let sessions={};
@@ -45,7 +45,7 @@
       return result;
     }catch(e){if(e.name==='AbortError')throw Error('The server did not respond. Try again; your join request can be safely retried.');if(e instanceof TypeError)throw Error('Cannot reach the game server. Check your connection and try again.');throw e;}finally{clearTimeout(timeout);}
   }
-  function stop(){generation++;clearTimeout(timer);timer=null;busy=false;commandBusy=false;active=null;view=null;gameplay=false;checkedHealth=false;}
+  function stop(){generation++;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){stop();panel.hidden=true;mode='';menuPage('home');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
@@ -75,13 +75,13 @@
         sessions[s.id]=s;const saved=persist();if(attemptKey&&saved)clearPending(attemptKey);
         if(g!==generation)return;
         active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Browser could not save your session. Keep this tab open.');
-        await checkHealth();if(g!==generation)return;renderLobby();if(view.status==='running')await enterLive();poll();
+        busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
       }catch(e){if(g===generation)message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);}
       finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
     };
     form.addEventListener('submit',submitJoin);
     body.append(form);
-    if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim())form.requestSubmit();});}
+    if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim()){if(form.requestSubmit)form.requestSubmit();else submitJoin({preventDefault(){}});}});}
   }
   function renderSessions(){
     const items=Object.values(sessions).filter(validSession);
@@ -94,7 +94,7 @@
   }
   async function resume(id){
     if(busy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
-    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';renderLobby();message('Reconnected.');await checkHealth();if(g!==generation)return;renderLobby();if(view.status==='running')await enterLive();poll();}
+    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';renderLobby();message('Reconnected.');busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
   }
@@ -127,8 +127,8 @@
     body.append(el('p',gameplay?'Start with 1–3 players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){
-    if(!active||busy)return;const g=generation,s=active;busy=true;message('');
-    try{const next=await request('/api/games/'+s.id+'/'+kind,{method:'POST',token:s.token,data});if(g===generation){view=next;renderLobby();if(view.status==='running')await enterLive();}}
+    if(!active)return;if(busy){message('An order is already being processed. Try again shortly.');return;}const g=generation,s=active;busy=true;message(kind==='start'?'Starting campaign…':'Updating kingdom selection…');
+    try{const next=await request('/api/games/'+s.id+'/'+kind,{method:'POST',token:s.token,data});if(g===generation){view=next;renderLobby();message(kind==='start'?'Campaign started.':data.kingdom?'Kingdom selected.':'Kingdom released.');if(view.status==='running')await enterLive();}}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
   }
@@ -167,19 +167,19 @@
     clearTimeout(timer);const g=generation;
     timer=setTimeout(async()=>{
       if(g!==generation||!active||!['lobby','live'].includes(mode))return;
-      if(!busy&&!commandBusy&&!document.hidden){busy=true;try{
+      if(!busy&&!commandBusy&&!pollInFlight&&!document.hidden){pollInFlight=true;try{
         if(mode==='live'){
           const next=await request('/api/games/'+active.id+'/view',{token:active.token});
-          if(g!==generation)return;window.KingdomsLive.receive(next);const clock=by('campaignDay');if(clock)clock.title='Server connected';
+          if(g!==generation||commandBusy)return;window.KingdomsLive.receive(next);const clock=by('campaignDay');if(clock)clock.title='Server connected';
         }else{
-          const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation)return;
+          const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation||busy||next.revision<(view?.revision??0))return;
           const changed=!view||next.revision!==view.revision;view=next;
-          const before=gameplay;if(!gameplay)await checkHealth();if(g!==generation)return;
+          const before=gameplay;if(!gameplay)await checkHealth();if(g!==generation||busy||mode!=='lobby')return;
           if(changed||gameplay!==before)renderLobby();
           if(view.status==='running')await enterLive();
         }
       }catch(e){if(g===generation){if(mode==='lobby')message('Refresh failed: '+e.message);else{const clock=by('campaignDay');if(clock)clock.title='Connection interrupted; orders require the server';}}}
-      finally{if(g===generation)busy=false;}}
+      finally{if(g===generation)pollInFlight=false;}}
       if(g===generation)poll();
     },mode==='live'?10000:5000);
   }
