@@ -3,7 +3,13 @@ import {createLobby,joinLobby,claimKingdom,validateStart,lobbyView,canStart} fro
 const l=createLobby('room','p1','Host','hash1',100);
 assert.equal(l.players.length,1);
 assert.throws(()=>validateStart(l,'hash1'),{code:'NOT_READY'});
+claimKingdom(l,'hash1','sol');
+assert.equal(canStart(l),true);
+assert.equal(validateStart(l,'hash1'),true);
 joinLobby(l,'p2','Second','hash2');
+assert.equal(canStart(l),false);
+claimKingdom(l,'hash2','alder');
+assert.equal(validateStart(l,'hash1'),true);
 joinLobby(l,'p3','Third','hash3');
 assert.throws(()=>joinLobby(l,'p4','Fourth','hash4'),{code:'LOBBY_FULL'});
 claimKingdom(l,'hash1','sol');
