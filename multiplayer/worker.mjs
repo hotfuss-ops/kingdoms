@@ -4,6 +4,12 @@ import {createWorld,advance,apply,view,nextEvent} from './engine.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,code,message)=>json({error:{code,message}},status);
 const newToken=()=>crypto.randomUUID()+crypto.randomUUID();
+const CODE_LIFETIME=24*3600000;
+const codePattern=/^\d{5}$/;
+function registry(env){return env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('invitation-registry-v1'));}
+async function registryRequest(env,action,data){
+  return registry(env).fetch(new Request('https://campaign.internal/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}));
+}
 async function hashToken(token){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -32,11 +38,31 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1'});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true});
       else if(path==='/api/games'&&request.method==='POST'){
+        const body=await payload(request);
+        // Reject malformed names before reserving an invitation.
+        if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(body.name.trim()))throw new LobbyError(400,'INVALID_NAME','Use 1–32 printable characters.');
         const id=crypto.randomUUID().replaceAll('-','');
-        const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
-        response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:request.body,headers:request.headers}));
+        const reserved=await registryRequest(env,'reserve-code',{id});
+        if(!reserved.ok)response=reserved;
+        else{
+          const invitation=await reserved.json();
+          const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
+          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation}),headers:request.headers}));
+          if(!response.ok)await registryRequest(env,'release-code',{id,code:invitation.code}).catch(()=>{});
+        }
+      }else if(/^\/api\/join\/\d{5}$/.test(path)&&request.method==='POST'){
+        const code=path.split('/').at(-1), body=await payload(request);
+        if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(body.name.trim()))throw new LobbyError(400,'INVALID_NAME','Use 1–32 printable characters.');
+        const ipHash=await hashToken(request.headers.get('CF-Connecting-IP')||'unknown');
+        const resolved=await registryRequest(env,'resolve-code',{code,ipHash});
+        if(!resolved.ok)response=resolved;
+        else{
+          const {id}=await resolved.json();
+          const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
+          response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:request.headers,body:JSON.stringify({name:body.name,code})}));
+        }
       }else{
         const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions))?$/i);
         if(!match)response=error(404,'NOT_FOUND','Unknown endpoint.');
@@ -61,6 +87,43 @@ export class Campaign extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS world (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS commands (member TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(member,id))');
   }
+  async handleRegistry(action,request){
+    const body=await payload(request),now=Date.now();
+    // Only the Worker can route requests here; public endpoints cannot address this object.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS invite_codes (code TEXT PRIMARY KEY, game_id TEXT NOT NULL, expires INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS invite_attempts (ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)');
+    return this.storage.transactionSync(()=>{
+      if(action==='reserve-code'){
+        if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
+        this.sql.exec('DELETE FROM invite_codes WHERE expires<=?',now);
+        // Choose a random start and probe without ever overwriting another active lobby.
+        const start=crypto.getRandomValues(new Uint32Array(1))[0]%100000;
+        for(let i=0;i<100000;i++){
+          const code=String((start+i)%100000).padStart(5,'0');
+          if([...this.sql.exec('SELECT code FROM invite_codes WHERE code=?',code)].length)continue;
+          const expiresAt=now+CODE_LIFETIME;
+          this.sql.exec('INSERT INTO invite_codes(code,game_id,expires) VALUES(?,?,?)',code,body.id,expiresAt);
+          return json({code,expiresAt});
+        }
+        return error(503,'CODES_FULL','No invitation codes available. Try again later.');
+      }
+      if(action==='release-code'){
+        this.sql.exec('DELETE FROM invite_codes WHERE code=? AND game_id=?',body.code,body.id);
+        return json({ok:true});
+      }
+      if(action==='resolve-code'){
+        if(!codePattern.test(body.code||'')||!/^([a-f0-9]{64})$/.test(body.ipHash||''))return error(400,'INVALID_CODE','Enter a five-digit invitation code.');
+        this.sql.exec('DELETE FROM invite_attempts WHERE window_start<=?',now-3600000);
+        const row=[...this.sql.exec('SELECT window_start,count FROM invite_attempts WHERE ip=?',body.ipHash)][0];
+        if(row&&row.count>=30)return error(429,'TOO_MANY_ATTEMPTS','Too many join attempts. Try again later or use an invitation link.');
+        this.sql.exec('INSERT INTO invite_attempts(ip,window_start,count) VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET count=excluded.count',body.ipHash,row?.window_start??now,(row?.count??0)+1);
+        const match=[...this.sql.exec('SELECT game_id,expires FROM invite_codes WHERE code=?',body.code)][0];
+        if(!match||match.expires<=now)return error(404,'INVALID_CODE','Invitation code not found or expired. Ask the host for the invitation link.');
+        return json({id:match.game_id});
+      }
+      return error(404,'NOT_FOUND','Unknown invitation action.');
+    });
+  }
   load(){const row=[...this.sql.exec('SELECT state FROM lobby WHERE singleton=1')][0];return row?JSON.parse(row.state):null;}
   save(lobby){this.sql.exec('INSERT INTO lobby(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(lobby));}
   loadWorld(){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];return row?JSON.parse(row.state):null;}
@@ -71,6 +134,7 @@ export class Campaign extends DurableObject {
   async handle(request){
     try{
       const [,action,id]=new URL(request.url).pathname.split('/');
+      if(request.method==='POST'&&['reserve-code','resolve-code','release-code'].includes(action))return await this.handleRegistry(action,request);
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
         const lobby=this.load();
@@ -88,9 +152,10 @@ export class Campaign extends DurableObject {
           let lobby=this.load();
           if(action==='create'){
             if(lobby)throw new LobbyError(409,'EXISTS','Game already exists.');
-            lobby=createLobby(id,playerId,body.name,hash,Date.now());
+            lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null);
           }else{
             if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
+            if(body.code!==undefined&&(!lobby.invitation||lobby.invitation.code!==body.code||lobby.invitation.expiresAt<=Date.now()))throw new LobbyError(404,'INVALID_CODE','Invitation code not found or expired.');
             joinLobby(lobby,playerId,body.name,hash);
           }
           this.save(lobby);
