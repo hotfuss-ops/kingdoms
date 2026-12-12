@@ -19,7 +19,15 @@
     }
   ],
   "vars": {
-    "FRONTEND_ORIGIN": "https://hotfuss-ops.github.io"
+    "FRONTEND_ORIGIN": "https://hotfuss-ops.github.io",
+    "GAMEPLAY_ENABLED": "true"
   },
-  "workers_dev": true
+  "workers_dev": true,
+  "assets": {
+    "directory": "..",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  }
 }
