@@ -145,7 +145,7 @@
       if(!busy&&!commandBusy&&!document.hidden){busy=true;try{
         if(mode==='live'){
           const next=await request('/api/games/'+active.id+'/view',{token:active.token});
-          if(g!==generation)return;window.KingdomsLive.receive(next);
+          if(g!==generation)return;window.KingdomsLive.receive(next);const clock=by('campaignDay');if(clock)clock.title='Server connected';
         }else{
           const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation)return;
           const changed=!view||next.revision!==view.revision;view=next;
@@ -153,10 +153,10 @@
           if(changed||gameplay!==before)renderLobby();
           if(view.status==='running')await enterLive();
         }
-      }catch(e){if(g===generation&&mode==='lobby')message('Refresh failed: '+e.message);}
+      }catch(e){if(g===generation){if(mode==='lobby')message('Refresh failed: '+e.message);else{const clock=by('campaignDay');if(clock)clock.title='Connection interrupted; orders require the server';}}}
       finally{if(g===generation)busy=false;}}
       if(g===generation)poll();
-    },5000);
+    },mode==='live'?10000:5000);
   }
   window.Multiplayer={show,back,leaveGame};
   const id=new URL(location.href).searchParams.get('game');
