@@ -53,7 +53,9 @@ for(let [i,k] of barbarianRegions.entries()){let candidates=hexes.filter(h=>h.re
 const playerRealms=new Set(['sol','alder','frost']);const colors={sol:'#efc33c',alder:'#c95c57',frost:'#77abd6',mire:'#9a9a96',azure:'#9a9a96',gild:'#9a9a96',briar:'#9a9a96',red:'#9a9a96',karag:'#9a9a96',stone:'#9a9a96'};
 const siteBy=Object.fromEntries(sites.map(s=>[s.id,s]));const byId=id=>siteBy[id];
 for(const h of hexes){const site=byId(h.site);h.baseTravelHours=2;h.terrain=h.terrain||'grassland';h.road=false;h.travelModifiers=[];}
-export const RULES=Object.freeze(DEFAULT_RULES);
+import '../map-v36.js';
+globalThis.KingdomsV36.goldSites(sites);
+export const RULES=Object.freeze(globalThis.KingdomsV36.goldRules(DEFAULT_RULES));
 export const SITES=Object.freeze(sites.map(s=>Object.freeze(s)));
 export const HEXES=Object.freeze(hexes.map(h=>Object.freeze(h)));
 export const REALMS=Object.freeze([...playerRealms]);
