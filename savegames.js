@@ -9,7 +9,7 @@ const TestSaves=(()=>{
  function create(name,state,rules,formulas,worldAt,id=newId()){
   return {format:'kingdoms-test-save',version:1,id,name:String(name||'Test campaign').trim().slice(0,64)||'Test campaign',savedAt:Date.now(),worldAt,state:clone(state),rules:clone(rules),formulas:clone(formulas)};
  }
- function check(v,siteIds,realmIds,buildingKeys,ruleKeys,formulaKeys){
+ function check(v,siteIds,realmIds,buildingKeys,ruleKeys,formulaKeys,defaults={}){
   if(!object(v)||v.format!=='kingdoms-test-save'||v.version!==1||!validId(v.id)||typeof v.name!=='string'||v.name.length>64||!finite(v.worldAt)||!finite(v.savedAt)||!object(v.state)||!object(v.rules)||!object(v.formulas))throw Error('Not a compatible Kingdoms Test Mode save.');
   const s=v.state;
   if(!['start','offset','nextTick','gold','food','innovations'].every(k=>finite(s[k]))||s.start<0||s.nextTick<0||v.worldAt<s.start||s.nextTick<v.worldAt-3600000||s.nextTick>v.worldAt+3600000||!object(s.site)||!Array.isArray(s.orders)||!Array.isArray(s.reports)||!object(s.research)||!object(s.council)||!object(s.council.seats)||!object(s.council.partners)||!object(s.retreats))throw Error('The saved world is incomplete or invalid.');
@@ -17,7 +17,7 @@ const TestSaves=(()=>{
   if(Object.keys(s.site).length!==siteIds.length||!siteIds.every(id=>{const a=s.site[id];return object(a)&&realmSet.has(a.owner)&&['pop','def','troops'].every(k=>finite(a[k])&&a[k]>=0)&&object(a.b)&&buildingKeys.every(k=>finite(a.b[k])&&a.b[k]>=0&&Number.isInteger(a.b[k]));}))throw Error('The save uses an incompatible world map.');
   if(!s.orders.every(o=>object(o)&&typeof o.id==='string'&&['build','march','return','transfer','enemy','raidReturn'].includes(o.type)&&siteSet.has(o.to)&&(o.type==='build'?buildingKeys.includes(o.building):siteSet.has(o.from)&&finite(o.n)&&o.n>=0&&Array.isArray(o.hexes)&&Array.isArray(o.legs))&&finite(o.start)&&finite(o.end)&&o.end>=o.start))throw Error('Invalid saved orders.');
   if(!s.reports.every(r=>object(r)&&typeof r.msg==='string'&&finite(r.t)))throw Error('Invalid saved reports.');
-  if((Object.hasOwn(s,'timber')&&!finite(s.timber))||!ruleKeys.every(k=>finite(globalThis.KingdomsV36.populationRules(v.rules)[k]))||!formulaKeys.every(k=>typeof v.formulas[k]==='string'&&v.formulas[k].length<=500))throw Error('Incompatible game rules.');
+  if((Object.hasOwn(s,'timber')&&!finite(s.timber))||!ruleKeys.every(k=>finite(globalThis.KingdomsV36.populationRules(v.rules)[k]??(/^seed(?:Pop|Army)_/.test(k)?defaults[k]:undefined)))||!formulaKeys.every(k=>typeof v.formulas[k]==='string'&&v.formulas[k].length<=500))throw Error('Incompatible game rules.');
   function safe(x,depth=0){
    if(depth>32)return false;
    if(typeof x==='string')return x.length<=20000&&!/[<>"'\x60&]/.test(x);
