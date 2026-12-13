@@ -42,7 +42,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:36,syncVersion:1,mapVersion:2});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:40,syncVersion:1,mapVersion:2,economyVersion:40});
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names before reserving an invitation.
