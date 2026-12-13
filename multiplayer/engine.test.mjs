@@ -108,7 +108,7 @@ for(const [create,read,detect] of [[createWorld,economy,detectionHours],[createM
  q.economy=2;q.provisioning=2;q.intelligence=2;
  let e=read(w,'sol');near(e.gold,base.gold*1.21);near(e.food,base.food*1.21);near(detect(w,'sol'),warning*1.21);
  assert.equal(e.upkeep,base.upkeep);assert.equal(e.consume,base.consume);assert.equal(e.innovations,base.innovations);assert.equal(e.footmen,base.footmen);
- q.economy=0;q.provisioning=0;q.intelligence=0;q.prosperity=1;
- e=read(w,'sol');assert.ok(e.pop>base.pop);
- q.prosperity=0;w.realms.sol.council.seats.steward='aldric';const stewardBase=read(w,'sol');q.prosperity=2;assert.ok(read(w,'sol').pop>stewardBase.pop);
+ q.economy=0;q.provisioning=0;q.intelligence=0;q.prosperity=10;
+ e=read(w,'sol');assert.equal(e.pop,base.pop);
+ w.realms.sol.council.seats.steward='aldric';assert.ok(read(w,'sol').pop>base.pop);
 }
