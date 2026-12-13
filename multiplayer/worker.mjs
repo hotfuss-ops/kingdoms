@@ -2,6 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member} from './lobby.mjs';
 import * as legacy from './engine.mjs';
 import * as modern from './engine-v36.mjs';
+import {SITES as legacySites} from './world-v30.mjs';
 const engine=w=>w.version===2?modern:legacy;
 const createWorld=modern.createWorld,advance=(w,...args)=>engine(w).advance(w,...args),apply=(w,...args)=>engine(w).apply(w,...args),view=(w,...args)=>engine(w).view(w,...args),nextEvent=w=>engine(w).nextEvent(w);
 import {ProjectionCache} from './sync.mjs';
@@ -42,7 +43,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:41,syncVersion:1,mapVersion:2,economyVersion:41});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:43,syncVersion:1,mapVersion:2,economyVersion:43});
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names before reserving an invitation.
@@ -132,7 +133,7 @@ export class Campaign extends DurableObject {
   load(){const lobby=this.readLobby();return lobby?JSON.parse(JSON.stringify(lobby)):null;}
   save(lobby){this.lobbyCache=null;this.sql.exec('INSERT INTO lobby(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(lobby));}
   readWorld(){
-    if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=globalThis.KingdomsV36.foodWorld(globalThis.KingdomsV36.goldWorld(JSON.parse(row.state)));this.worldCache={world,due:nextEvent(world)};}
+    if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=globalThis.KingdomsV36.foodWorld(globalThis.KingdomsV36.goldWorld(JSON.parse(row.state)));globalThis.KingdomsV36.migrateSettlements(world,world.version===2?globalThis.KingdomsV36.sites:legacySites,true);this.worldCache={world,due:nextEvent(world)};}
     return this.worldCache;
   }
   loadWorld(){const cached=this.readWorld();return cached?JSON.parse(JSON.stringify(cached.world)):null;}
@@ -167,7 +168,7 @@ export class Campaign extends DurableObject {
         const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');
         const cached=this.readWorld();if(!cached)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');
         const now=Math.max(Date.now(),cached.world.processedThrough);
-        let world=cached.world;if(url.searchParams.get('economyVersion')!=='41')return error(426,'CLIENT_UPDATE','Refresh the website for the V41 food and growth model.');if(world.version===2&&url.searchParams.get('mapVersion')!=='2')return error(426,'CLIENT_UPDATE','Refresh the website to load V36 before entering this campaign.');
+        let world=cached.world;if(url.searchParams.get('economyVersion')!=='43')return error(426,'CLIENT_UPDATE','Refresh the website for the V43 settlement model.');if(world.version===2&&url.searchParams.get('mapVersion')!=='2')return error(426,'CLIENT_UPDATE','Refresh the website to load V36 before entering this campaign.');
         // Quiet polls do not traverse the map, advance orders, or read/write SQLite.
         if(cached.due<=now){
           world=this.storage.transactionSync(()=>{const w=this.loadWorld(),a=advance(w,now);if(a.steps)this.saveWorld(w);return a.caughtUp?w:null;});
@@ -203,7 +204,7 @@ export class Campaign extends DurableObject {
         if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','Gameplay is disabled.');
         if(typeof body.commandId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(body.commandId)||typeof body.kind!=='string')throw new LobbyError(400,'INVALID_COMMAND','Invalid command identifier or kind.');
         const requestKey=JSON.stringify([body.kind,body.payload]);
-        const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==41)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V41 food and growth model.');if(w.version===2&&body.mapVersion!==2)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load V36.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{outcome={ok:true,...apply(draft,p.kingdom,body.kind,body.payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
+        const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==43)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V43 settlement model.');if(w.version===2&&body.mapVersion!==2)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load V36.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{outcome={ok:true,...apply(draft,p.kingdom,body.kind,body.payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
       }
       if(action==='start'&&this.env.GAMEPLAY_ENABLED==='true'){const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');validateStart(lobby,hash);await this.storage.setAlarm(Date.now()+1000);this.alarmAt=null;}
       const lobbyResult=this.storage.transactionSync(()=>{
