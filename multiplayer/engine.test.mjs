@@ -6,13 +6,13 @@ assert.equal(Object.keys(world.site).length,912);
 for(const realm of REALMS){
  const towns=SITES.filter(s=>s.type==='town'&&world.site[s.id].owner===realm);
  assert.equal(towns.length,3);
- assert.equal(towns.reduce((n,s)=>n+world.site[s.id].pop,0),2500);
- assert.equal(world.realms[realm].gold,2480);
+ assert.equal(towns.reduce((n,s)=>n+world.site[s.id].pop,0),5000);
+ assert.equal(world.realms[realm].gold,3220);
  assert.ok(economy(world,realm).food>=0);
 }
 apply(world,'sol','BUILD',{siteId:'sol0',building:'granary'},0);
-assert.equal(world.realms.sol.gold,2380);
-assert.equal(world.realms.alder.gold,2480);
+assert.equal(world.realms.sol.gold,2920);
+assert.equal(world.realms.alder.gold,3220);
 assert.throws(()=>apply(world,'alder','BUILD',{siteId:'sol0',building:'granary'},0));
 assert.throws(()=>apply(world,'sol','FAST_FORWARD',{hours:24},0));
 assert.throws(()=>apply(world,'sol','BUILD',{siteId:'sol0',building:'academy'},0));
@@ -41,3 +41,21 @@ advance(w,o.end);
 assert.ok(!w.orders.some(x=>x.id===o.id));
 assert.ok(w.site[dest.id].troops>=10);
 console.log('Multiplayer engine regression tests passed');
+
+import {createWorld as createModern,advance as advanceModern,economy as economyModern,H as modernHour} from './engine-v36.mjs';
+import {SITES as MODERN_SITES,REALMS as MODERN_REALMS} from './world-v36.mjs';
+const growthModel=globalThis.KingdomsV36;
+for(const [food,expected] of [[0,0],[5,3],[10,5],[11,6],[15,8],[20,10]])assert.equal(growthModel.populationGain(100,growthModel.foodGrowthRate(food,10,.05)),expected);
+for(const seed of [1,12345,987654]){
+ const w=createModern(0,seed);
+ for(const k of MODERN_REALMS){
+  const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k),before=towns.reduce((n,s)=>n+w.site[s.id].pop,0),income=economyModern(w,k);
+  assert.equal(before,5000);assert.equal(income.food,550);assert.equal(income.consume,500);assert.equal(income.armyFood,0);
+  assert.ok(income.pop>=275&&income.pop<=277);
+  for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,.055));
+  w.realms[k].food=100000;
+ }
+ advanceModern(w,modernHour);
+ for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,550);assert.ok(income.pop>=275&&income.pop<=277);}
+}
+console.log('V41 food and growth regression tests passed');
