@@ -1,7 +1,7 @@
 import {RULES as R,SITES,HEXES,REALMS,REGIONS} from './world-v30.mjs';
 export const H=3600000;
 const S=Object.fromEntries(SITES.map(s=>[s.id,s])),X=Object.fromEntries(HEXES.map(h=>[h.id,h]));
-const B=['barracks','academy','granary','spies','tradepost'],Q=['warfare','economy','prosperity','provisioning','intelligence'],A=['amb1','amb2','amb3'],C=['marshal','treasurer','steward','provisioner','loremaster','spymaster',...A];
+const B=['barracks','academy','granary','spies','tradepost'],Q=['warfare','economy','provisioning','intelligence','logistics'],A=['amb1','amb2','amb3'],C=['marshal','treasurer','steward','provisioner','loremaster','spymaster',...A];
 const player=k=>REALMS.includes(k),own=(w,k)=>SITES.filter(s=>w.site[s.id].owner===k),towns=(w,k)=>own(w,k).filter(s=>s.type==='town'),tier=p=>p<=R.tier1?1:p<=R.tier2?2:p<=R.tier3?3:p<=R.tier4?4:5,size=(w,k)=>towns(w,k).reduce((n,s)=>n+tier(w.site[s.id].pop),0),pop=(w,k)=>towns(w,k).reduce((n,s)=>n+w.site[s.id].pop,0);
 const copy=x=>JSON.parse(JSON.stringify(x)),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fail=m=>{throw Error(m);};
 function rand(w){let x=w.random>>>0;x^=x<<13;x^=x>>>17;x^=x<<5;w.random=x>>>0;return w.random/4294967296;}
@@ -24,9 +24,9 @@ export function economy(w,k){
  const civilianFood=population*R.civilFood,armyFood=0,royalGold=population*R.taxRate+(c.treasurer?R.treasurer:0),royalFood=R.baseFood+(c.provisioner?R.provisioner:0),councilInnovation=c.loremaster?R.loremaster:0;
  const e={gold:royalGold+trade,royalGold,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,richMines:0};
  for(const s of list){let b=w.site[s.id].b;if(s.type==='mine'){e.gold+=s.richMine?R.richMine:R.mine;e.mines++;if(s.richMine)e.richMines++;}if(s.type==='harbor'){e.gold+=R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost);e.food+=output('granary',b.granary);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);for(const x of B)e.upkeep+=b[x]*R[x+'Upkeep'];}}
- const goldBase=e.gold,foodBase=e.food,growthMultiplier=researchMultiplier(q.prosperity);
+ const goldBase=e.gold,foodBase=e.food;
  e.gold*=researchMultiplier(q.economy);e.food*=researchMultiplier(q.provisioning);e.goldResearch=e.gold-goldBase;e.foodResearch=e.food-foodBase;
- e.growth=globalThis.KingdomsV36.growthByTown(ts.map(s=>[s.id,w.site[s.id].pop]),e.food,e.consume,R.populationGrowth*growthMultiplier,24*budget*growthMultiplier);e.pop=Object.values(e.growth).reduce((a,b)=>a+b,0);return e;
+ e.growth=globalThis.KingdomsV36.growthByTown(ts.map(s=>[s.id,w.site[s.id].pop]),e.food,e.consume,R.populationGrowth,24*budget);e.pop=Object.values(e.growth).reduce((a,b)=>a+b,0);return e;
 }
 function tick(w,t){
  const grow=t>=w.start+24*H&&Math.floor((t-w.start)/(24*H))>Math.floor((t-H-w.start)/(24*H));
@@ -35,15 +35,16 @@ function tick(w,t){
  for(const s of SITES.filter(s=>s.type==='barbarian')){const v=w.site[s.id];if(v.owner!==s.r)continue;v.popCarry+=R.barbBaseGrowth*R.barbGrowth;let p=Math.floor(v.popCarry);v.pop+=p;v.popCarry-=p;v.recruitCarry+=R.barracksOutput*R.barbRecruit;let n=Math.floor(v.recruitCarry);v.troops+=n;v.recruitCarry-=n;}
 }
 const travel=h=>Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
-function pathData(path){let hours=0;const legs=path.slice(1).map(hex=>{const h=travel(X[hex]);hours+=h;return {hex,hours:h,arrivalHours:hours};}),points=path.map(h=>[X[h].x,X[h].y]);return {hours,hexes:path,legs,points};}
+const travelSpeed=(w,k)=>player(k)?researchMultiplier(w.realms[k].research.logistics):1;
+function pathData(path,speed=1){let hours=0;const legs=path.slice(1).map(hex=>{const h=Math.max(1,Math.round(travel(X[hex])*H/speed))/H;hours+=h;return {hex,hours:h,arrivalHours:hours};}),points=path.map(h=>[X[h].x,X[h].y]);return {hours,hexes:path,legs,points};}
 export function route(w,k,from,to,victim=null){
  if(!Object.hasOwn(S,from)||!Object.hasOwn(S,to))return null;const a=S[from].hex,b=S[to].hex,d=new Map([[a,0]]),prev=new Map(),pending=new Set([a]);
- while(pending.size){let last=[...pending].sort((x,y)=>d.get(x)-d.get(y))[0];pending.delete(last);if(last===b){const path=[last];while(prev.has(path[0]))path.unshift(prev.get(path[0]));return pathData(path);}
+ while(pending.size){let last=[...pending].sort((x,y)=>d.get(x)-d.get(y))[0];pending.delete(last);if(last===b){const path=[last];while(prev.has(path[0]))path.unshift(prev.get(path[0]));return pathData(path,travelSpeed(w,k));}
   for(const h of X[last].neighbors){const o=w.site[X[h].site].owner,prior=w.site[X[last].site].owner;if(victim?(o!==k&&o!==victim||prior===victim&&o!==victim):(h!==b&&o!==k))continue;let cost=d.get(last)+travel(X[h]);if(cost<(d.get(h)??Infinity)){d.set(h,cost);prev.set(h,last);pending.add(h);}}}return null;
 }
-function order(w,k,type,from,to,n,r,t,extra={}){w.orders.push({id:id(w),owner:k,type,from,to,n,start:t,end:t+r.hours*H,hexes:r.hexes,legs:r.legs,points:r.points,...extra});}
+function order(w,k,type,from,to,n,r,t,extra={}){w.orders.push({id:id(w),owner:k,type,from,to,n,start:t,end:t+Math.round(r.hours*H),hexes:r.hexes,legs:r.legs,points:r.points,...extra});}
 function retreat(w,k,from,n){if(!n)return;const near=X[S[from].hex].neighbors.map(x=>S[X[x].site]).filter(s=>w.site[s.id].owner===k),dest=near.find(s=>s.type==='town')||near[0];if(dest)w.site[dest.id].troops+=n;else if(player(k))w.realms[k].reserve+=n;}
-function sendBack(w,o,n){if(n)order(w,o.owner,'return',o.to,o.from,n,pathData(o.hexes.slice().reverse()),o.end,o.victim?{victim:o.victim}:{});}
+function sendBack(w,o,n){if(n)order(w,o.owner,'return',o.to,o.from,n,pathData(o.hexes.slice().reverse(),travelSpeed(w,o.owner)),o.end,o.victim?{victim:o.victim}:{});}
 // Movement is scheduled once; only a capture affecting a remaining route triggers rerouting.
 function reachedIndex(o,t){let i=0;for(const leg of o.legs||[]){if(o.start+leg.arrivalHours*H>t)break;i++;}return Math.min(i,(o.hexes?.length||1)-1);}
 function permitted(w,o,i){const owner=w.site[X[o.hexes[i]].site].owner,last=i===o.hexes.length-1;
@@ -126,7 +127,7 @@ export function advance(w,now,limit=500){
 export function apply(w,k,kind,p,t){
  if(!player(k)||!p||typeof p!=='object'||Array.isArray(p)||t!==w.processedThrough||nextEvent(w)<=t)fail('Campaign is not ready.');const a=w.realms[k];
  if(kind==='BUILD'){if(!Object.hasOwn(S,p.siteId))fail('Unknown site.');let s=S[p.siteId],v=w.site[s.id],b=p.building;if(s.type!=='town'||v.owner!==k||!B.includes(b))fail('Invalid construction.');if(v.b[b]>=tier(v.pop)+1||w.orders.some(o=>o.type==='build'&&o.to===s.id))fail('Town busy or maximum level.');if(a.gold<R.buildGold)fail('Insufficient resources.');a.gold-=R.buildGold;let minutes=Math.max(1,Math.round(R.buildMinutes+R.buildQuadratic*v.b[b]**2));w.orders.push({id:id(w),owner:k,type:'build',to:s.id,building:b,start:t,end:t+minutes*60000});}
- else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key],cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]++;}
+ else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;}
  else if(kind==='COUNCIL'){let role=p.role,i=p.id;if(!C.includes(role)||!['','aldric','elara'].includes(i))fail('Invalid council appointment.');if(i&&A.includes(role)){let partner=a.council.partners[role];if(!partner||!size(w,partner)||partner===k||A.some(x=>x!==role&&a.council.seats[x]&&a.council.seats[x]!==i&&a.council.partners[x]===partner))fail('Select a distinct foreign trade partner.');}if(i){for(const x of C)if(a.council.seats[x]===i)delete a.council.seats[x];a.council.seats[role]=i;}else delete a.council.seats[role];}
  else if(kind==='PARTNER'){let role=p.role,partner=p.partner;if(!A.includes(role)||typeof partner!=='string')fail('Invalid trade appointment.');if(partner&&(!Object.hasOwn(REGIONS,partner)||partner===k||!size(w,partner)||A.some(x=>x!==role&&a.council.seats[x]&&a.council.partners[x]===partner)))fail('Invalid trade partner.');if(!partner&&a.council.seats[role])fail('Vacate ambassador first.');a.council.partners[role]=partner;}
  else if(kind==='ATTACK'||kind==='TRANSFER'){if(!Object.hasOwn(S,p.from)||!Object.hasOwn(S,p.to))fail('Unknown site.');let from=S[p.from],to=S[p.to],n=p.n;if(from.id===to.id||from.type!=='town'||w.site[from.id].owner!==k||!Number.isSafeInteger(n)||n<1||n>w.site[from.id].troops)fail('Invalid troop order.');if(kind==='ATTACK'){if(w.site[to.id].owner===k||!X[to.hex].neighbors.some(h=>w.site[X[h].site].owner===k)||w.orders.some(o=>o.type==='march'&&o.owner===k&&o.to===to.id))fail('Invalid frontier target.');}else if(to.type!=='town'||w.site[to.id].owner!==k)fail('Invalid reinforcement target.');let path=route(w,k,from.id,to.id);if(!path||!path.hours)fail('No permitted route.');w.site[from.id].troops-=n;order(w,k,kind==='ATTACK'?'march':'transfer',from.id,to.id,n,path,t);report(w,k,n+' footmen dispatched to '+to.name+'.',t,null,{order:w.orders.at(-1).id,site:to.id});}
@@ -145,5 +146,5 @@ export function view(w,k,now){
  if(!player(k))fail('Invalid kingdom.');const a=w.realms[k],d=detectionHours(w,k);
  const site=Object.fromEntries(SITES.map(s=>{const v=w.site[s.id];return [s.id,v.owner===k?{owner:v.owner,pop:v.pop,troops:v.troops,b:copy(v.b)}:{owner:v.owner,pop:v.pop,...(!player(v.owner)?{publicTroops:v.troops}:{})}];}));
  const orders=w.orders.flatMap(o=>{if(o.owner===k)return [copy(o)];const at=w.intel?.[k]?.[o.id];if(at===undefined||o.end<=now)return [];const v=spottedOrder(o,at);return v?[v]:[];});
- return {version:w.version,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:copy(a.research),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d};
+ return {version:w.version,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d};
 }
