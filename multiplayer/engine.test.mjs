@@ -42,7 +42,7 @@ assert.ok(!w.orders.some(x=>x.id===o.id));
 assert.ok(w.site[dest.id].troops>=10);
 console.log('Multiplayer engine regression tests passed');
 
-import {createWorld as createModern,advance as advanceModern,economy as economyModern,H as modernHour} from './engine-v36.mjs';
+import {createWorld as createModern,advance as advanceModern,apply as applyModern,economy as economyModern,H as modernHour} from './engine-v36.mjs';
 import {SITES as MODERN_SITES,REALMS as MODERN_REALMS} from './world-v36.mjs';
 const growthModel=globalThis.KingdomsV36;
 for(const [food,expected] of [[0,0],[5,3],[10,5],[11,6],[15,8],[20,10]])assert.equal(growthModel.populationGain(100,growthModel.foodGrowthRate(food,10,.05)),expected);
@@ -56,6 +56,20 @@ for(const seed of [1,12345,987654]){
   w.realms[k].food=100000;
  }
  advanceModern(w,modernHour);
- for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,550);assert.ok(income.pop>=275&&income.pop<=277);}
+ for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,550);assert.ok(income.pop>=275&&income.pop<=277);const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
+ advanceModern(w,23*modernHour);
+ for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
+ advanceModern(w,24*modernHour);
+ for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k);const p=towns.reduce((n,s)=>n+w.site[s.id].pop,0);assert.ok(p>=5275&&p<=5277);}
 }
 console.log('V41 food and growth regression tests passed');
+
+for(const [create,act] of [[createWorld,apply],[createModern,applyModern]]){
+ for(const [population,cap] of [[100,2],[500,3],[800,4],[1200,5],[2000,6]]){
+  const w=create(0,123);const city=w.site.sol0;city.pop=population;city.b.barracks=cap-1;
+  act(w,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
+  const x=create(0,123);x.site.sol0.pop=population;x.site.sol0.b.barracks=cap;
+  assert.throws(()=>act(x,'sol','BUILD',{siteId:'sol0',building:'barracks'},0),/maximum level/);
+ }
+}
+console.log('Daily settlement growth and city building caps regression tests passed');
