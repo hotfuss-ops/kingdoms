@@ -65,7 +65,7 @@ for(const seed of [1,12345,987654]){
 console.log('V41 food and growth regression tests passed');
 
 for(const [create,act] of [[createWorld,apply],[createModern,applyModern]]){
- for(const [population,cap] of [[100,2],[500,3],[800,4],[1200,5],[2000,6]]){
+ for(const [population,cap] of [[100,2],[1000,3],[2000,4],[5000,5],[10000,6]]){
   const w=create(0,123);const city=w.site.sol0;city.pop=population;city.b.barracks=cap-1;
   act(w,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
   const x=create(0,123);x.site.sol0.pop=population;x.site.sol0.b.barracks=cap;
