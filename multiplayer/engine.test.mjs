@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createWorld,advance,apply,view,economy,H,route} from './engine.mjs';
+import {createWorld,advance,apply,view,economy,H,route,detectionHours} from './engine.mjs';
 import {SITES,REALMS} from './world-v30.mjs';
 const world=createWorld(0,1234);
 assert.equal(Object.keys(world.site).length,912);
@@ -42,7 +42,7 @@ assert.ok(!w.orders.some(x=>x.id===o.id));
 assert.ok(w.site[dest.id].troops>=10);
 console.log('Multiplayer engine regression tests passed');
 
-import {createWorld as createModern,advance as advanceModern,apply as applyModern,economy as economyModern,H as modernHour} from './engine-v36.mjs';
+import {createWorld as createModern,advance as advanceModern,apply as applyModern,economy as economyModern,H as modernHour,detectionHours as detectionModern} from './engine-v36.mjs';
 import {SITES as MODERN_SITES,REALMS as MODERN_REALMS} from './world-v36.mjs';
 const growthModel=globalThis.KingdomsV36;
 for(const [food,expected] of [[0,0],[5,3],[10,5],[11,6],[15,8],[20,10]])assert.equal(growthModel.populationGain(100,growthModel.foodGrowthRate(food,10,.05)),expected);
@@ -98,4 +98,17 @@ for(const [create,command] of [[createWorld,apply],[createModern,applyModern]]){
   assert.equal(realm.innovations,0);
  }
  assert.equal(realm.research.economy,10);
+}
+
+// Compounded research output: both engines, including council and building sources.
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);
+for(const [create,read,detect] of [[createWorld,economy,detectionHours],[createModern,economyModern,detectionModern]]){
+ const w=create(0,1234),q=w.realms.sol.research;
+ const base=read(w,'sol'),warning=detect(w,'sol');
+ q.economy=2;q.provisioning=2;q.intelligence=2;
+ let e=read(w,'sol');near(e.gold,base.gold*1.21);near(e.food,base.food*1.21);near(detect(w,'sol'),warning*1.21);
+ assert.equal(e.upkeep,base.upkeep);assert.equal(e.consume,base.consume);assert.equal(e.innovations,base.innovations);assert.equal(e.footmen,base.footmen);
+ q.economy=0;q.provisioning=0;q.intelligence=0;q.prosperity=1;
+ e=read(w,'sol');assert.ok(e.pop>base.pop);
+ q.prosperity=0;w.realms.sol.council.seats.steward='aldric';const stewardBase=read(w,'sol');q.prosperity=2;assert.ok(read(w,'sol').pop>stewardBase.pop);
 }
