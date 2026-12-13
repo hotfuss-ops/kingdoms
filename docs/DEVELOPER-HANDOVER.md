@@ -10,12 +10,12 @@ Updated 2026-12-13. Source baseline: [0b2c5123](https://github.com/hotfuss-ops/k
 ## Simulation and economy (V43, both server engines unless noted)
 H=3,600,000 ms; economy ticks hourly. advance(w,now,limit=500) processes due ticks, order arrivals, raid slots and detection events. Server owns time and random state (xorshift32). Gold floors at zero; innovations accumulate. Food is a production/demand comparison, never a stored or consumed resource; food compatibility field is zero. Timber is removed as a resource.
 - Settlement tiers: Village 0–999, Town 1000–1999, City 2000–4999, Great City 5000–9999, Metropolis >=10000; fortification 1–5. Building cap = tier+1 (2–6), not the retained unused maxBuildingLevel=5 rule. Total size = sum of owned town tiers.
-- Gold/h = population × .01 + 10 × economy level + 20 if treasurer + 5 per standard mine/harbor + 20 per rich mine + trade post output + ambassador trade. Net subtracts upkeep. Trade per occupied ambassador = floor(3 × sqrt(own total size × partner total size)); distinct foreign partners.
-- Food production/h = 50 + 25 × provisioning level + 50 if provisioner + 100 per pasture + granary output. Demand = population × .1 (not rounded); troops have zero demand. No stock or subtraction. Coverage = max(0,production)/demand when demand positive, else 1.
-- Population grows at first hourly tick at/after each 24-hour anniversary of campaign start, not at civil midnight and not every hour. Shared growthByTown: daily rate = max(0,.05 + 24 × prosperityBudget / totalPopulation) × coverage (zero bonus term if no population); server budget=floor(5 × prosperity level + 5 if steward). Each settlement gain = max(1,ceil(population × rate − 1e-9)) if product positive, else zero. Solo uses editable rules and council budget without explicit floor. No negative growth from a deficit. Example fresh modern realm: production 550, demand 500, rate 5.5%, daily gains 138+83+55=276.
+- Gold/h = (population × .01 + 20 if treasurer + 5 per standard mine/harbor + 20 per rich mine + trade post output + ambassador trade) × 1.10^economy level. Net subtracts unchanged upkeep. Trade per occupied ambassador = floor(3 × sqrt(own total size × partner total size)); distinct foreign partners.
+- Food production/h = (50 + 50 if provisioner + 100 per pasture + granary output) × 1.10^provisioning level. Demand = population × .1 (not rounded); troops have zero demand. No stock or subtraction. Coverage = max(0,production)/demand when demand positive, else 1.
+- Population grows at first hourly tick at/after each 24-hour anniversary of campaign start, not at civil midnight and not every hour. Shared growthByTown: daily rate = max(0,.05 + 24 × stewardBudget / totalPopulation) × 1.10^prosperity level × coverage (zero budget term if no population); server stewardBudget=floor(5 if steward). Each settlement gain = max(1,ceil(population × rate − 1e-9)) if product positive, else zero. Solo uses editable rules and council budget without explicit floor. No negative growth from a deficit. Example fresh modern realm: production 550, demand 500, rate 5.5%, daily gains 138+83+55=276.
 - New player realms start with 5000 citizens, capital 2500, second 1500, third 1000 (50/30/20, floor first two, remainder third). Nine neutral regions each have three civilian settlements seeded 850/500/150, plus separate barbarian camp. Existing land IDs promoted deterministically, no new hexes. Neutral civilian growth once per campaign day = ceil(pop × .05 × .9), same positive minimum/epsilon rule; fixed 10% food deficit until captured. First-day gains 39/23/7 respectively. Captured settlements use owning player economy. Existing settlement populations are preserved, except zero-pop promoted land sites receive seed population.
 - Buildings: barracks 5 recruits/h, academy 8 innovation/h, granary 100 food/h, spies guild .5 detection hours, trade post 5 gold/h at level 1. Upkeep per level respectively 4,5,3,4,3 gold/h. Total output at level L = sum for i=1..L of base/(1+.17×(i−1)^2), rounded per increment except spies. Upgrades cost 300 gold only; time max(1,round(300+51×(target level−1)^2)) minutes; tier+1 cap; one active construction per town. Recruitment uses fractional carry hourly.
-- Research costs floor(40 × (current level+1) × 1.17^current level) innovation points (V43.1; first upgrade unchanged, subsequent upgrades rise progressively). Warfare +.1 strength multiplier per level, economy +10 gold/h, prosperity +5 hourly growth bonus budget (converted to daily), provisioning +25 food/h, intelligence +.25 detection hours, logistics +1 hex (modern). Marshal adds .2 strength; spymaster multiplies detection by 1.2. Council roles marshal, treasurer, steward, provisioner, loremaster, spymaster, amb1–3; two assignable followers aldric/elara, each occupies at most one seat.
+- Research costs floor(40 × (current level+1) × 1.17^current level) innovation points (V43.1; first upgrade unchanged, subsequent upgrades rise progressively). V43.2: every innovation multiplies its affected positive base by 1.10 per level (compounds). Warfare multiplies troop strength including marshal; Economy gross gold before upkeep; Prosperity the daily growth rate including Steward budget; Provisioning total food production; Intelligence total detection including guilds and Spymaster; Logistics (modern) floor(10 × 1.10^level) whole hexes. Fortification, upkeep, food demand, academy output and recruitment are not directly changed. Zero underlying output stays zero. Marshal adds .2 strength before Warfare; spymaster multiplies detection by 1.2. Test Mode has one editable researchBonus rate, default .10; older flat modifiers are retired. Council roles marshal, treasurer, steward, provisioner, loremaster, spymaster, amb1–3; two assignable followers aldric/elara, each occupies at most one seat.
 - Start gold 3220, innovations 0; granary 1 each player town, capital barracks/academy 1. Modern each realm has two rich mines and two pastures. See createWorld for garrisons. Solo rivals have simplified economy without full research/council simulation; multiplayer unclaimed realms receive ordinary economic growth without autonomous player orders.
 
 ## Movement, territory, combat and intelligence
@@ -69,11 +69,7 @@ The following is the effective rule dictionary after source migrations and seedi
   "tradepostUpkeep": 3,
   "tradepostOutput": 5,
   "researchCost": 40,
-  "warfare": 0.1,
-  "economy": 10,
-  "prosperity": 5,
-  "provisioning": 25,
-  "intelligence": 0.25,
+  "researchBonus": 0.1,
   "marshal": 0.2,
   "treasurer": 20,
   "steward": 5,
@@ -151,7 +147,6 @@ The following is the effective rule dictionary after source migrations and seedi
   "seedArmy_alder4": 60,
   "seedArmy_h32_-15": 60,
   "logisticsBase": 10,
-  "logistics": 1,
   "seedArmy_alder2": 60,
   "seedArmy_frost2": 60,
   "richMine": 20,
