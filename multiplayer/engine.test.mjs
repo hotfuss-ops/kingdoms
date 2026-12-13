@@ -73,3 +73,16 @@ for(const [create,act] of [[createWorld,apply],[createModern,applyModern]]){
  }
 }
 console.log('Daily settlement growth and city building caps regression tests passed');
+
+for(const [create,advanceGame,gameSites,realms,hour] of [[createWorld,advance,SITES,REALMS,H],[createModern,advanceModern,MODERN_SITES,MODERN_REALMS,modernHour]]){
+ const w=create(0,1234),regions=[...new Set(gameSites.map(s=>s.r))],populations=k=>gameSites.filter(s=>s.r===k&&s.type==='town').map(s=>w.site[s.id].pop).sort((a,b)=>a-b);
+ for(const k of regions)assert.deepEqual(populations(k),realms.includes(k)?[1000,1500,2500]:[150,500,850]);
+ advanceGame(w,23*hour);
+ for(const k of regions.filter(k=>!realms.includes(k)))assert.deepEqual(populations(k),[150,500,850]);
+ advanceGame(w,24*hour);
+ for(const k of regions.filter(k=>!realms.includes(k)))assert.deepEqual(populations(k),[157,523,889]);
+ const captured=gameSites.find(s=>s.type==='town'&&!realms.includes(s.r)),x=create(0,1234);
+ x.site[captured.id].owner='sol';const p=x.site[captured.id].pop;const inc=(create===createWorld?economy:economyModern)(x,'sol').growth[captured.id];advanceGame(x,24*hour);assert.equal(x.site[captured.id].pop,p+inc);
+}
+for(const [p0,expected] of [[100,85],[200,73],[1000,43],[1500,36],[2500,26]]){let p=p0,d=0;while(p<10000){p+=growthModel.populationGain(p,.055);d++;}assert.equal(d,expected);}
+console.log('V43 fixed settlement seeds, neutral daily growth, conquest and progression tests passed');
