@@ -55,7 +55,7 @@ const siteBy=Object.fromEntries(sites.map(s=>[s.id,s]));const byId=id=>siteBy[id
 for(const h of hexes){const site=byId(h.site);h.baseTravelHours=2;h.terrain=h.terrain||'grassland';h.road=false;h.travelModifiers=[];}
 import '../map-v36.js';
 globalThis.KingdomsV36.goldSites(sites);
-export const RULES=Object.freeze(globalThis.KingdomsV36.goldRules(DEFAULT_RULES));
+export const RULES=Object.freeze(globalThis.KingdomsV36.populationRules(DEFAULT_RULES));
 export const SITES=Object.freeze(sites.map(s=>Object.freeze(s)));
 export const HEXES=Object.freeze(hexes.map(h=>Object.freeze(h)));
 export const REALMS=Object.freeze([...playerRealms]);
