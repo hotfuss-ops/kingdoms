@@ -23,13 +23,43 @@ function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.f
 function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a);goldReports(a.reports);}return w;}
 
  // V41 food is a production/demand comparison, never a stored resource.
- function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;return r;}
+ function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}r.neutralFoodDeficit??=.1;return r;}
  function foodGrowthRate(production,demand,base=.05){return Math.max(0,base)*(demand>0?Math.max(0,production)/demand:1);}
  function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
  function growthByTown(entries,production,demand,base=.05,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
  function foodLocal(s){s.food=0;delete s.foreignFood;return s;}
  function foodWorld(w){for(const a of Object.values(w.realms||{}))a.food=0;return w;}
-goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld};
+
+ // V43: deterministic settlement progression, stable map IDs, and neutral daily growth.
+ const playerKeys=['sol','alder','frost'];
+ function playerPopulationSeeds(sites,total,realms=playerKeys){
+  const result={};for(const k of realms){const towns=sites.filter(s=>s.r===k&&s.type==='town'),cap=towns.find(s=>s.id===k+'0'),others=towns.filter(s=>s!==cap).sort((a,b)=>a.id.localeCompare(b.id));if(!cap||others.length!==2)throw Error('Expected three player settlements in '+k);const a=Math.floor(total*.5),b=Math.floor(total*.3);result[cap.id]=a;result[others[0].id]=b;result[others[1].id]=total-a-b;}return result;
+ }
+ const neutralNames={mire:['Mossbrook'],azure:['Starwell'],gild:['Copperford'],briar:['Rosebank','Foxglade'],red:['Redwater'],karag:['Stonehearth'],stone:['Millford','Hillmarket'],thorn:['Oakcross','Thistlebrook'],white:['Whiteford','Snowbrook']};
+ function seedSettlements(sites,hexes,regions,rules){
+  const byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
+  const pp=playerPopulationSeeds(sites,rules.startPopulation??5000);
+  for(const s of sites)if(Object.hasOwn(pp,s.id))s.pop=pp[s.id];
+  for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
+   const towns=sites.filter(s=>s.r===k&&s.type==='town').sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id));let added=0;
+   while(towns.length<3){
+    const candidates=sites.filter(s=>s.r===k&&s.type==='land');
+    const score=s=>{const nearest=Math.min(...towns.map(t=>Math.hypot(s.x-t.x,s.y-t.y)));const h=byHex[s.hex],same=h?.neighbors.filter(n=>byHex[n]?.region===k).length||0;return Math.min(nearest,240)+same*8-(['mountain','coast'].includes(h?.terrain)?80:0)-Math.hypot(s.x-regions[k].hub[0],s.y-regions[k].hub[1])*.15;};
+    candidates.sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id));const s=candidates[0];if(!s)throw Error('No empty land for neutral settlement in '+k);
+    const name=neutralNames[k]?.[added++]||regions[k].name+' Village '+(towns.length+1);Object.assign(s,{type:'town',name,pop:150,def:35,promotedVillage:true});towns.push(s);
+   }
+   const allocation=towns.length===3?[850,500,150]:towns.map((s,i)=>i===0?1500-150*(towns.length-1):150);
+   towns.forEach((s,i)=>{s.pop=allocation[i];rules['seedPop_'+s.id]=s.pop;rules['seedArmy_'+s.id]??=s.def;});
+  }
+  return sites;
+ }
+ function neutralGain(pop,base=.05,deficit=.1){return populationGain(pop,base*Math.max(0,1-deficit));}
+ function migrateSettlements(w,sites,server=false){
+  if(w.settlementVersion===43)return w;
+  for(const s of sites){if(!s.promotedVillage)continue;const a=w.site?.[s.id];if(!a||a.pop!==0)continue;a.pop=s.pop;if(!playerKeys.includes(a.owner)){if(server)a.troops=Math.max(a.troops||0,s.def);else a.def=Math.max(a.def||0,s.def);}}
+  w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
+ }
+goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements};
 
 })();
