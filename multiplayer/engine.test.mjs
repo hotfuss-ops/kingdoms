@@ -86,3 +86,16 @@ for(const [create,advanceGame,gameSites,realms,hour] of [[createWorld,advance,SI
 }
 for(const [p0,expected] of [[100,85],[200,73],[1000,43],[1500,36],[2500,26]]){let p=p0,d=0;while(p<10000){p+=growthModel.populationGain(p,.055);d++;}assert.equal(d,expected);}
 console.log('V43 fixed settlement seeds, neutral daily growth, conquest and progression tests passed');
+
+// Both authoritative multiplayer engines charge the same progressive research costs.
+for(const [create,command] of [[createWorld,apply],[createModern,applyModern]]){
+ const w=create(0,1234),realm=w.realms.sol;
+ for(const cost of [40,93,164,256,374,526,718,960,1264,1643]){
+  realm.innovations=cost-1;
+  assert.throws(()=>command(w,'sol','RESEARCH',{key:'economy'},0));
+  realm.innovations=cost;
+  command(w,'sol','RESEARCH',{key:'economy'},0);
+  assert.equal(realm.innovations,0);
+ }
+ assert.equal(realm.research.economy,10);
+}
