@@ -11,9 +11,8 @@ function output(k,l){let n=0;for(let i=1;i<=l;i++){let x=R[k+'Output']/(1+R.outp
 function raidSlot(w,t){let interval=R.raidInterval*H,base=Math.floor(t/interval)*interval,slot=base+Math.floor(rand(w)*R.raidInterval)*H;return slot>t?slot:base+interval+Math.floor(rand(w)*R.raidInterval)*H;}
 export function createWorld(now,seed){
  if(!Number.isSafeInteger(now)||now<0)fail('Invalid server clock');
- const w={version:1,start:now,processedThrough:now,nextTick:Math.floor(now/H)*H+H,revision:0,sequence:0,random:(seed>>>0)||1,site:{},realms:{},orders:[],raids:{},intel:{},worldEvents:[]},pops={};
- for(const k of REALMS){const list=SITES.filter(s=>s.r===k&&s.type==='town'),others=list.filter(s=>s.id!==k+'0'),total=R.startPopulation,cap=Math.max(Math.ceil((total+2)/3),Math.min(total-2,Math.floor(total*(.45+rand(w)*.1)))),rest=total-cap,low=Math.max(1,rest-cap+1),high=Math.min(cap-1,rest-1),first=low+Math.floor(rand(w)*Math.max(1,high-low+1));
-  pops[k+'0']=cap;pops[others[0].id]=first;pops[others[1].id]=rest-first;
+ const w={version:1,start:now,processedThrough:now,nextTick:Math.floor(now/H)*H+H,revision:0,sequence:0,random:(seed>>>0)||1,site:{},realms:{},orders:[],raids:{},intel:{},worldEvents:[],settlementVersion:43},pops=globalThis.KingdomsV36.playerPopulationSeeds(SITES,R.startPopulation,REALMS);
+ for(const k of REALMS){
   w.realms[k]={gold:R.startGold,food:0,innovations:R.startInnovations,research:Object.fromEntries(Q.map(x=>[x,0])),council:{seats:{},partners:{}},reserve:0,reports:[]};}
  for(const s of SITES){const p=player(s.r),t=s.type==='town';w.site[s.id]={owner:s.r,pop:s.type==='barbarian'?R.barbPop:t?(pops[s.id]??R['seedPop_'+s.id]??s.pop):s.pop,troops:s.type==='barbarian'?R.barbWarriors:t?(R['seedArmy_'+s.id]??s.def):s.type==='land'?0:p?s.def:R.seedSiteDefense,recruitCarry:0,popCarry:0,b:{barracks:p&&s.id===s.r+'0'?R.startBarracks:0,academy:p&&s.id===s.r+'0'?R.startAcademy:0,granary:p&&t?R.startGranary:0,spies:0,tradepost:0}};if(s.type==='barbarian')w.raids[s.id]=raidSlot(w,now);}
  return w;
@@ -29,6 +28,7 @@ export function economy(w,k){
 function tick(w,t){
  const grow=t>=w.start+24*H&&Math.floor((t-w.start)/(24*H))>Math.floor((t-H-w.start)/(24*H));
  for(const [k,e] of REALMS.map(k=>[k,economy(w,k)])){const a=w.realms[k];a.gold=Math.max(0,a.gold+e.gold-e.upkeep);a.food=0;a.innovations+=e.innovations;for(const s of towns(w,k)){let v=w.site[s.id];if(grow)v.pop+=e.growth[s.id];v.recruitCarry+=output('barracks',v.b.barracks);let n=Math.floor(v.recruitCarry+1e-9);v.troops+=n;v.recruitCarry-=n;}}
+ if(grow)for(const s of SITES){const v=w.site[s.id];if(s.type==='town'&&!player(v.owner))v.pop+=globalThis.KingdomsV36.neutralGain(v.pop,R.populationGrowth,R.neutralFoodDeficit);}
  for(const s of SITES.filter(s=>s.type==='barbarian')){const v=w.site[s.id];if(v.owner!==s.r)continue;v.popCarry+=R.barbBaseGrowth*R.barbGrowth;let p=Math.floor(v.popCarry);v.pop+=p;v.popCarry-=p;v.recruitCarry+=R.barracksOutput*R.barbRecruit;let n=Math.floor(v.recruitCarry);v.troops+=n;v.recruitCarry-=n;}
 }
 const travel=h=>Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
