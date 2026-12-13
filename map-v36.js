@@ -21,7 +21,15 @@ function goldBalance(a){if(a&&Object.hasOwn(a,'timber')){a.gold=(a.gold||0)+a.ti
 function goldReports(reports){for(const r of reports||[]){const d=r.battle?.delta;if(d&&Object.hasOwn(d,'timber')){d.gold=(d.gold||0)+d.timber;delete d.timber;}}}
 function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.foreignTimber){s.foreignGold??={};for(const [k,v] of Object.entries(s.foreignTimber))s.foreignGold[k]=(s.foreignGold[k]??startingGold)+v;delete s.foreignTimber;}else if(!s.goldEconomy&&s.foreignGold){for(const k of Object.keys(s.foreignGold))s.foreignGold[k]+=startingTimber;}goldReports(s.reports);s.goldEconomy=true;return s;}
 function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a);goldReports(a.reports);}return w;}
-goldSites(MAP.sites);MAP.rules=goldRules(MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports};
+
+ // V41 food is a production/demand comparison, never a stored resource.
+ function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;return r;}
+ function foodGrowthRate(production,demand,base=.05){return Math.max(0,base)*(demand>0?Math.max(0,production)/demand:1);}
+ function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
+ function growthByTown(entries,production,demand,base=.05,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
+ function foodLocal(s){s.food=0;delete s.foreignFood;return s;}
+ function foodWorld(w){for(const a of Object.values(w.realms||{}))a.food=0;return w;}
+goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld};
 
 })();
