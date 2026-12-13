@@ -8,6 +8,7 @@ const copy=x=>JSON.parse(JSON.stringify(x)),clamp=(n,a,b)=>Math.max(a,Math.min(b
 function rand(w){let x=w.random>>>0;x^=x<<13;x^=x>>>17;x^=x<<5;w.random=x>>>0;return w.random/4294967296;}
 function id(w){return String(++w.sequence);}
 function report(w,k,msg,t,battle=null,link=null){if(player(k)){w.realms[k].reports.unshift({id:id(w),msg,t,battle,link});w.realms[k].reports.splice(200);}}
+const researchMultiplier=level=>(1+(R.researchBonus??.1))**(level||0);
 function output(k,l){let n=0;for(let i=1;i<=l;i++){let x=R[k+'Output']/(1+R.outputRetention*(i-1)**2);n+=k==='spies'?x:Math.round(x);}return n;}
 function raidSlot(w,t){let interval=R.raidInterval*H,base=Math.floor(t/interval)*interval,slot=base+Math.floor(rand(w)*R.raidInterval)*H;return slot>t?slot:base+interval+Math.floor(rand(w)*R.raidInterval)*H;}
 export function createWorld(now,seed){
@@ -19,12 +20,14 @@ export function createWorld(now,seed){
  return w;
 }
 export function economy(w,k){
- const a=w.realms[k],q=a.research,c=a.council.seats,list=own(w,k),ts=list.filter(s=>s.type==='town'),total=size(w,k),population=pop(w,k),budget=Math.floor(R.prosperity*q.prosperity+(c.steward?R.steward:0)),growth={};let trade=0;
+ const a=w.realms[k],q=a.research,c=a.council.seats,list=own(w,k),ts=list.filter(s=>s.type==='town'),total=size(w,k),population=pop(w,k),budget=Math.floor(c.steward?R.steward:0),growth={};let trade=0;
  for(const role of A)if(c[role])trade+=Math.floor(R.tradeFactor*Math.sqrt(total*size(w,a.council.partners[role])));
- const civilianFood=population*R.civilFood,armyFood=0,royalGold=population*R.taxRate+R.economy*q.economy+(c.treasurer?R.treasurer:0),royalFood=R.baseFood+R.provisioning*q.provisioning+(c.provisioner?R.provisioner:0),councilInnovation=c.loremaster?R.loremaster:0;
+ const civilianFood=population*R.civilFood,armyFood=0,royalGold=population*R.taxRate+(c.treasurer?R.treasurer:0),royalFood=R.baseFood+(c.provisioner?R.provisioner:0),councilInnovation=c.loremaster?R.loremaster:0;
  const e={gold:royalGold+trade,royalGold,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,richMines:0};
  for(const s of list){let b=w.site[s.id].b;if(s.type==='mine'){e.gold+=s.richMine?R.richMine:R.mine;e.mines++;if(s.richMine)e.richMines++;}if(s.type==='harbor'){e.gold+=R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost);e.food+=output('granary',b.granary);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);for(const x of B)e.upkeep+=b[x]*R[x+'Upkeep'];}}
- e.growth=globalThis.KingdomsV36.growthByTown(ts.map(s=>[s.id,w.site[s.id].pop]),e.food,e.consume,R.populationGrowth,24*budget);e.pop=Object.values(e.growth).reduce((a,b)=>a+b,0);return e;
+ const goldBase=e.gold,foodBase=e.food,growthMultiplier=researchMultiplier(q.prosperity);
+ e.gold*=researchMultiplier(q.economy);e.food*=researchMultiplier(q.provisioning);e.goldResearch=e.gold-goldBase;e.foodResearch=e.food-foodBase;
+ e.growth=globalThis.KingdomsV36.growthByTown(ts.map(s=>[s.id,w.site[s.id].pop]),e.food,e.consume,R.populationGrowth*growthMultiplier,24*budget*growthMultiplier);e.pop=Object.values(e.growth).reduce((a,b)=>a+b,0);return e;
 }
 function tick(w,t){
  const grow=t>=w.start+24*H&&Math.floor((t-w.start)/(24*H))>Math.floor((t-H-w.start)/(24*H));
@@ -34,7 +37,7 @@ function tick(w,t){
 }
 const travel=h=>Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
 function pathData(path){let hours=0;const legs=path.slice(1).map(hex=>{const h=travel(X[hex]);hours+=h;return {hex,hours:h,arrivalHours:hours};}),points=path.map(h=>[X[h].x,X[h].y]);return {hours,hexes:path,legs,points};}
-export function logistics(w,k){return R.logisticsBase+R.logistics*(w.realms[k]?.research.logistics||0);}
+export function logistics(w,k){return Math.floor(R.logisticsBase*researchMultiplier(w.realms[k]?.research.logistics)+1e-9);}
 export function expeditionRoute(w,k,from,to){if(!S[from]||!S[to]||S[from].type==='land'||S[to].type==='land'||w.site[from].owner!==k||from===to)return null;const p=G.pathTo(G.paths(X,S[from].hex,logistics(w,k)),S[to].hex);return p?pathData(p):null;}
 export function route(w,k,from,to,victim=null){
  if(!Object.hasOwn(S,from)||!Object.hasOwn(S,to))return null;const a=S[from].hex,b=S[to].hex,d=new Map([[a,0]]),prev=new Map(),pending=new Set([a]);
@@ -78,7 +81,7 @@ function worldNews(w,o,s,old,count=1){
  (w.worldEvents??=[]).unshift({id:id(w),msg:'World event · '+REGIONS[o.owner].name+' captured '+s.name+' from '+REGIONS[old].name+' · '+count+' hex'+(count===1?'':'es')+' claimed.',t:o.end,category:'world',battle:null,link:{site:s.id}});
  w.worldEvents.splice(100);
 }
-const strength=(w,k)=>player(k)?1+R.warfare*w.realms[k].research.warfare+(w.realms[k].council.seats.marshal?R.marshal:0):1;
+const strength=(w,k)=>player(k)?(1+(w.realms[k].council.seats.marshal?R.marshal:0))*researchMultiplier(w.realms[k].research.warfare):1;
 function battle(w,o,raid){
  const t=w.site[o.to],s=S[o.to],old=t.owner;if(!raid&&old===o.owner){if(s.type!=='land')t.troops+=o.n;else sendBack(w,o,o.n);return;}if(raid&&old!==o.victim){sendBack(w,o,o.n);return;}
  const beforeA=balance(w,o.owner),beforeD=balance(w,old);
@@ -92,7 +95,7 @@ function battle(w,o,raid){
 }
 function finish(w,o){const t=w.site[o.to];if(o.type==='build'){if(t.owner===o.owner){t.b[o.building]++;report(w,o.owner,o.building+' completed at '+S[o.to].name+'.',o.end);}else report(w,o.owner,'Construction lost after capture.',o.end);return;}if(o.type==='march'||o.type==='raid'){battle(w,o,o.type==='raid');return;}if(o.type==='return'){if(t.owner===o.owner)t.troops+=o.n;else retreat(w,o.owner,o.to,o.n);return;}if(o.type==='transfer'){if(t.owner===o.owner){t.troops+=o.n;report(w,o.owner,o.n+' footmen reinforced '+S[o.to].name+'.',o.end,null,{site:o.to});}else redirect(w,o,o.end);}}
 function launchRaid(w,id,t){let s=S[id],a=w.site[id];w.raids[id]=raidSlot(w,Math.floor(t/(R.raidInterval*H))*R.raidInterval*H+R.raidInterval*H-1);if(a.owner!==s.r)return;let n=Math.floor(a.troops*R.raidFraction);if(n<1)return;const borders=[...new Set(HEXES.filter(h=>w.site[h.site].owner===s.r).flatMap(h=>h.neighbors.map(x=>w.site[X[x].site].owner)))].filter(player);let options=borders.map(k=>{let c=towns(w,k).map(s2=>({id:s2.id,r:route(w,s.r,id,s2.id,k)})).filter(x=>x.r&&x.r.hours>0).sort((a,b)=>a.r.hours-b.r.hours)[0];return c?{k,...c}:null;}).filter(Boolean);if(!options.length)return;let x=options[Math.floor(rand(w)*options.length)];a.troops-=n;order(w,s.r,'raid',id,x.id,n,x.r,t,{victim:x.k});}
-export function detectionHours(w,k){const a=w.realms[k];return Math.max(0,(R.baseDetection+R.intelligence*a.research.intelligence+towns(w,k).reduce((n,s)=>n+output('spies',w.site[s.id].b.spies),0))*(1+(a.council.seats.spymaster?R.spymaster:0)));}
+export function detectionHours(w,k){const a=w.realms[k];return Math.max(0,(R.baseDetection+towns(w,k).reduce((n,s)=>n+output('spies',w.site[s.id].b.spies),0))*(1+(a.council.seats.spymaster?R.spymaster:0))*researchMultiplier(a.research.intelligence));}
 function detectionAt(w,k,o,d){
  if(o.owner===k||!['march','raid'].includes(o.type)||o.type==='raid'&&o.victim!==k||w.intel?.[k]?.[o.id]!==undefined)return Infinity;
  const leg=o.legs?.find(l=>w.site[X[l.hex].site].owner===k);
