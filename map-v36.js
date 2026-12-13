@@ -27,8 +27,8 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function foodGrowthRate(production,demand,base=.05){return Math.max(0,base)*(demand>0?Math.max(0,production)/demand:1);}
  function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
  function growthByTown(entries,production,demand,base=.05,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
- function foodLocal(s){s.food=0;delete s.foreignFood;return s;}
- function foodWorld(w){for(const a of Object.values(w.realms||{}))a.food=0;return w;}
+ function foodLocal(s){s.food=0;delete s.foreignFood;if(s.research){delete s.research.prosperity;s.research.logistics??=0;}return s;}
+ function foodWorld(w){for(const a of Object.values(w.realms||{})){a.food=0;if(a.research){delete a.research.prosperity;a.research.logistics??=0;}}return w;}
 
  // V43: deterministic settlement progression, stable map IDs, and neutral daily growth.
  const playerKeys=['sol','alder','frost'];
