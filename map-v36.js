@@ -13,6 +13,15 @@ function capturePlan(hexBy,siteBy,world,realm,target,capital){
  const corridor=dest?pathTo(tree,dest):[start],claimed=new Set([target]);for(const h of [...hexBy[start].neighbors,...corridor]){const s=siteBy[hexBy[h].site];if(s.type==='land'&&world[s.id].owner!==realm)claimed.add(s.id);}
  return [...claimed];
 }
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan};
+
+// V40 gold economy. Keep IDs, hexes and ownership stable for old saves.
+function goldSites(sites){for(const s of sites)if(s.type==='forest'){s.type='mine';s.richMine=true;s.name=s.name.replace(/\s+(Forest|Wood|Pines|Copse|Marsh)$/i,'')+' Mine';}return sites;}
+function goldRules(old,defaults={startGold:2480,startTimber:740,buildGold:100,buildTimber:200,forest:20}){const r={...old};if(Object.hasOwn(r,'startTimber'))r.startGold=(r.startGold??defaults.startGold)+r.startTimber;if(Object.hasOwn(r,'buildTimber'))r.buildGold=(r.buildGold??defaults.buildGold)+r.buildTimber;if(Object.hasOwn(r,'forest'))r.richMine=r.forest;delete r.startTimber;delete r.buildTimber;delete r.forest;return r;}
+function goldBalance(a){if(a&&Object.hasOwn(a,'timber')){a.gold=(a.gold||0)+a.timber;delete a.timber;}return a;}
+function goldReports(reports){for(const r of reports||[]){const d=r.battle?.delta;if(d&&Object.hasOwn(d,'timber')){d.gold=(d.gold||0)+d.timber;delete d.timber;}}}
+function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.foreignTimber){s.foreignGold??={};for(const [k,v] of Object.entries(s.foreignTimber))s.foreignGold[k]=(s.foreignGold[k]??startingGold)+v;delete s.foreignTimber;}else if(!s.goldEconomy&&s.foreignGold){for(const k of Object.keys(s.foreignGold))s.foreignGold[k]+=startingTimber;}goldReports(s.reports);s.goldEconomy=true;return s;}
+function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a);goldReports(a.reports);}return w;}
+goldSites(MAP.sites);MAP.rules=goldRules(MAP.rules);
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports};
 
 })();
