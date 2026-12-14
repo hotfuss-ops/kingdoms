@@ -51,6 +51,29 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   if(!Number.isInteger(min)||!Number.isInteger(max)||min<2||max>4||min>max)throw Error('Invalid settlement count');
   return min+Math.floor(random()*(max-min+1));
  }
+ const campaignSeedFields=Object.freeze({
+ startPopulation:[5000,3,10000000,1],neutralPopulation:[1800,4,10000000,1],neutralSettlementsMin:[2,2,4,1],neutralSettlementsMax:[4,2,4,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[35,0,1000000,1]});
+ function validateCampaignSettings(input={}){
+  const out={};for(const [k,[d,min,max,step]] of Object.entries(campaignSeedFields)){const v=input[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(step===1&&!Number.isInteger(v)))throw Error('Invalid '+k);out[k]=v;}
+  if(out.neutralSettlementsMin>out.neutralSettlementsMax||out.neutralPopulation<out.neutralSettlementsMax)throw Error('Invalid neutral settlement range');
+  return out;
+ }
+ function campaignLayout(sites,hexes,regions,input={},random=Math.random){
+  const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
+  for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
+   const count=campaignSettlementCount(cfg.neutralSettlementsMin,cfg.neutralSettlementsMax,random);
+   const towns=sites.filter(s=>s.r===k&&s.type==='town').sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id));
+   while(towns.length>count){const s=towns.pop();layout[s.id]={type:'land',name:'Open land'};}
+   while(towns.length<count){
+    const candidates=sites.filter(s=>s.r===k&&s.type==='land'&&!towns.includes(s)&&!['mountain','coast'].includes(byHex[s.hex]?.terrain));
+    candidates.sort((a,b)=>Math.min(...towns.map(t=>Math.hypot(b.x-t.x,b.y-t.y)))-Math.min(...towns.map(t=>Math.hypot(a.x-t.x,a.y-t.y)))||a.id.localeCompare(b.id));
+    const s=candidates[0];if(!s)throw Error('No settlement location in '+k);layout[s.id]={type:'town',name:regions[k].name+' Village '+(towns.length+1)};towns.push(s);
+   }
+   const allocation=campaignPopulationAllocation(cfg.neutralPopulation,count,cfg.neutralPopulationVariation,random);
+   towns.forEach((s,i)=>pops[s.id]=allocation[i]);
+  }
+  return {layout,pops};
+ }
  function seedSettlements(sites,hexes,regions,rules){
   const byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
   const pp=playerPopulationSeeds(sites,rules.startPopulation??5000);
@@ -75,6 +98,6 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
  }
 goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount};
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout};
 
 })();
