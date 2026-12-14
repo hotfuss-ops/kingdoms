@@ -544,3 +544,9 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
  #gameShell .innovation-grid-v55 .innovation-impact .city-output{font-size:10px}
  #gameShell .map-popup.battle-popup{padding:8px;max-width:calc(100% - 12px)}
 }
+
+/* V55 map input hotfix: panning must not select SVG labels or artwork. */
+.mapwrap, .mapstage, .mapstage * {
+  -webkit-user-select: none;
+  user-select: none;
+}
