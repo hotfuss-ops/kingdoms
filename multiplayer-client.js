@@ -47,7 +47,7 @@
   async function accountAuth(key){return hex(await accountDigest(key,'auth'));}
   async function cipherKey(key){return crypto.subtle.importKey('raw',await accountDigest(key,'encryption'),'AES-GCM',false,['encrypt','decrypt']);}
   async function encryptSession(key,s){
-    const iv=crypto.getRandomValues(new Uint8Array(12)),data=encoder.encode(JSON.stringify({id:s.id,token:s.token,name:s.name,invitation:s.invitation??null}));
+    const iv=crypto.getRandomValues(new Uint8Array(12)),data=encoder.encode(JSON.stringify({id:s.id,token:s.token,name:s.name,invitation:s.invitation??null,host:s.host===true}));
     const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(s.id)},await cipherKey(key),data));
     const packed=new Uint8Array(iv.length+cipher.length);packed.set(iv);packed.set(cipher,iv.length);
     return btoa(String.fromCharCode(...packed));
@@ -169,6 +169,7 @@
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
     if(which==='resume'){renderSessions();void refreshAccount();return;}
+    if(which==='host')body.append(el('p','Maximum four multiplayer campaigns across the server. Delete an old campaign to free a slot.','menu-note'));
     const form=el('form');form.className='menu-actions';form.noValidate=true;
     const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';if(accountKey)name.value=accountKey;name.setAttribute('aria-label','Player name');
     const nameLabel=el('label','Player name');nameLabel.htmlFor=name.id;form.append(nameLabel,name);
@@ -186,7 +187,7 @@
       const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():null;
       try{
         const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
-        const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null};
+        const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null,host:result.lobby.me===result.lobby.hostId};
         if(!validSession(s))throw Error('Invalid session returned by server.');
         sessions[s.id]=s;let saved=persist();
         if(accountKey){try{await saveAccountSession(s);saved=true;}catch{saved=false;}}
@@ -194,7 +195,7 @@
         if(g!==generation)return;
         active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Account or browser could not save your session. Keep this tab open and use Sync under Continue Game.');
         busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
-      }catch(e){if(g===generation)message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);}
+      }catch(e){if(g===generation){message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume'));b.id='manageCampaigns';body.append(b);}}}
       finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
     };
     form.addEventListener('submit',submitJoin);
@@ -204,14 +205,14 @@
   function renderSessions(){
     renderAccount();
     const items=Object.values(sessions).filter(validSession);
-    if(!items.length){body.append(el('p','No multiplayer campaigns saved in this browser.','muted'));return;}
+    if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns for this username.':'No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
       const row=el('div','','save-row'), detail=el('div','','save-detail');
       detail.append(el('strong',s.name||'Campaign'),el('small',(s.invitation?.code?'Campaign '+s.invitation.code:s.id)+(s.unsynced?' · Not synced':'')));
       row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
       // Old saved sessions do not include host metadata; verify with the server.
-      request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
-        if(!row.isConnected||lobby.me!==lobby.hostId)return;
+      const addDelete=()=>{
+        if(!row.isConnected)return;
         const remove=action('Delete campaign',async()=>{
           if(busy||accountBusy||!confirm('Permanently delete this campaign for ALL players? Its world, armies, and progress will be lost. This cannot be undone.'))return;
           busy=true;remove.disabled=true;
@@ -224,7 +225,10 @@
           }catch(e){if(row.isConnected)message(e.message);}
           finally{busy=false;remove.disabled=false;}
         });row.append(remove);
-      }).catch(e=>{if(row.isConnected&&e.status===404)detail.append(el('small','Campaign no longer exists.'));});
+      };
+      request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
+        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;persist();if(s.host)addDelete();
+      }).catch(e=>{if(row.isConnected&&e.status===404){detail.append(el('small','Campaign no longer exists.'));if(s.host)addDelete();}});
     }
   }
   async function resume(id){
