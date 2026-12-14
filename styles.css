@@ -523,8 +523,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 #gameShell .battle-emblem .metric-icon{width:42px;height:42px}
 .battle-arrival b{display:flex;justify-content:center;align-items:center;gap:4px;font-size:16px}
 .battle-recruitment{font-size:10px;color:#785b3c;padding-top:0}
-.battle-chance{border-top:1px solid #bc986456;border-bottom:1px solid #bc986456}
-.battle-chance b{font:600 20px Georgia,serif;color:#5b613b}
+
 .battle-loss{border-bottom:1px solid #bc98643a}
 .battle-loss b{font-size:13px;color:#85483c}
 .battle-disclaimer{display:block;font-size:10px;line-height:1.25;color:#796044;margin-top:6px;text-align:center}
@@ -568,3 +567,13 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 #councilConfirmName{font-weight:600;margin:0 0 10px}
 #councilConfirmWarning{font-size:13px;line-height:1.45;margin:0 0 20px}
 #councilConfirmWarning strong{display:block;color:#d9bd7a}
+
+/* V56.2: one named victor and exact surviving troops, never win odds. */
+.battle-victor-summary{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:8px 3px;border-block:1px solid #a68b5555;overflow-wrap:anywhere}
+.battle-victor-summary>small{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:inherit;opacity:.8}
+.battle-victor-summary>strong{font:600 17px/1.2 Georgia,serif;color:inherit}
+.battle-victor-summary>span{display:flex;align-items:center;gap:4px;font-size:12px;line-height:1.2}
+.battle-victor-summary .metric-icon{width:17px;height:17px;flex:none}
+.battle-preview .battle-victor-summary>strong{color:#573c27}
+#reportBody .battle-victor-summary{margin:10px 0 12px}
+.chronicle-victor{font-weight:600;overflow-wrap:anywhere}
