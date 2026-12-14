@@ -160,7 +160,23 @@
       return result;
     }catch(e){if(e.name==='AbortError')throw Error('The server did not respond. Try again; your join request can be safely retried.');if(e instanceof TypeError)throw Error('Cannot reach the game server. Check your connection and try again.');throw e;}finally{clearTimeout(timeout);}
   }
-  function stop(){generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
+  // The authenticated lobby already supplies the immutable running campaign roster.
+  // Keep this display separate from simulation state, sync packets and saved sessions.
+  function showCampaignPlayers(lobby){
+    const row=by('campaignPlayers');if(!row)return;
+    const players=(Array.isArray(lobby?.players)?lobby.players:[]).filter(p=>p&&Object.hasOwn(kingdoms,p.kingdom)&&typeof p.name==='string');
+    row.replaceChildren();
+    row.hidden=!players.length;
+    if(!players.length)return;
+    row.append(el('span','Players','campaign-player-label'));
+    for(const p of players){
+      const entry=el('span','','campaign-player');
+      entry.dataset.kingdom=p.kingdom;
+      entry.append(el('span',kingdoms[p.kingdom]+':','campaign-player-kingdom'),el('strong',p.name+(p.id===lobby.me?' (you)':'')));
+      row.append(entry);
+    }
+  }
+  function stop(){showCampaignPlayers(null);generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
@@ -344,7 +360,7 @@
       const packet=await refreshLive(s,true);
       if(g!==generation)return;
       if(!window.KingdomsLive)throw Error('Refresh the game to load the latest version.');
-      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);mode='live';connection(true);message('');poll();
+      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);showCampaignPlayers(view);mode='live';connection(true);message('');poll();
     }catch(e){if(g===generation){mode='lobby';renderLobby();message(e.message);}}
   }
   async function dispatch(kind,payload){
