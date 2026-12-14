@@ -70,9 +70,9 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return min+Math.floor(random()*(max-min+1));
  }
  const campaignSeedFields=Object.freeze({
- startPopulation:[5000,3,10000000,1],neutralPopulation:[1800,4,10000000,1],neutralSettlementsMin:[2,2,4,1],neutralSettlementsMax:[4,2,4,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[35,0,1000000,1]});
+ startPopulation:[5000,3,10000000,1],neutralPopulation:[1800,4,10000000,1],neutralSettlementsMin:[2,2,4,1],neutralSettlementsMax:[4,2,4,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[20,20,20,1]});
  function validateCampaignSettings(input={}){
-  const out={};for(const [k,[d,min,max,step]] of Object.entries(campaignSeedFields)){const v=input[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(step===1&&!Number.isInteger(v)))throw Error('Invalid '+k);out[k]=v;}
+  const out={};for(const [k,[d,min,max,step]] of Object.entries(campaignSeedFields)){const v=k==='seedSiteDefense'?20:input[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(step===1&&!Number.isInteger(v)))throw Error('Invalid '+k);out[k]=v;}
   if(out.neutralSettlementsMin>out.neutralSettlementsMax||out.neutralPopulation<out.neutralSettlementsMax)throw Error('Invalid neutral settlement range');
   return out;
  }
@@ -89,6 +89,26 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    }
    const allocation=campaignPopulationAllocation(cfg.neutralPopulation,count,cfg.neutralPopulationVariation,random);
    towns.forEach((s,i)=>pops[s.id]=allocation[i]);
+   // Six civilian/economic locations in total; the permanent camp is separate.
+   const resourceCount=6-count, inRegion=sites.filter(s=>s.r===k);
+   const camps=inRegion.filter(s=>s.type==='barbarian');
+   if(camps.length!==1)throw Error('Expected one barbarian camp in '+k);
+   const resources=inRegion.filter(s=>['mine','harbor','forest','farm'].includes(s.type));
+   const rank=s=>s.type==='harbor'?0:s.type==='mine'&&!s.richMine?1:s.type==='forest'||s.richMine?2:3;
+   resources.sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
+   const chosen=[];
+   // Prefer different resource types and preserve existing compatible locations.
+   const kind=s=>s.type==='forest'||s.type==='mine'&&s.richMine?'forest':s.type;
+   for(const type of ['mine','harbor','forest']){const site=resources.find(s=>kind(s)===type&&!chosen.includes(s));if(site&&chosen.length<resourceCount)chosen.push(site);}
+   for(const site of resources){if(chosen.length>=resourceCount)break;if(!chosen.includes(site)&&kind(site)!=='farm')chosen.push(site);}
+   const unused=inRegion.filter(s=>!towns.includes(s)&&s.type!=='barbarian'&&!chosen.includes(s)&&!['mountain','coast'].includes(byHex[s.hex]?.terrain));
+   while(chosen.length<resourceCount){const site=unused.shift();if(!site)throw Error('No resource location in '+k);chosen.push(site);}
+   for(const site of inRegion){if(towns.includes(site)||camps.includes(site))continue;
+    if(!chosen.includes(site)){if(site.type!=='land')layout[site.id]={type:'land',name:'Open land'};continue;}
+    let type=kind(site);if(!['mine','harbor','forest'].includes(type))type=byHex[site.hex]?.terrain==='forest'?'forest':'mine';
+    const name=site.type===type?site.name:type==='forest'?regions[k].name+' Forest '+(chosen.indexOf(site)+1):regions[k].name+' Mine '+(chosen.indexOf(site)+1);
+    layout[site.id]={type,name,richMine:type==='mine'&&!!site.richMine};
+   }
   }
   return {layout,pops};
  }

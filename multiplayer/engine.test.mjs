@@ -152,3 +152,26 @@ console.log('V45 linear buildings and construction costs passed');
   command(old,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);assert.equal(old.realms.sol.council.seats.loremaster,'aldric');
  }
  console.log('V46 council, research, trade and persisted appointment lock regressions passed');
+
+
+ // V47: exact neutral site counts, fixed resource defenders, independent camps.
+ for(let count=2;count<=4;count++)for(let seed=1;seed<=10;seed++){
+  const world=createModern(0,seed,{neutralSettlementsMin:count,neutralSettlementsMax:count,seedSiteDefense:35});
+  const regions=[...new Set(MODERN_SITES.map(s=>s.r))].filter(k=>!MODERN_REALMS.includes(k));
+  const effective=MODERN_SITES.map(s=>({...s,...world.layout[s.id]}));
+  const resources=effective.filter(s=>regions.includes(s.r)&&['mine','harbor','forest'].includes(s.type));
+  for(const k of regions){
+   const sites=effective.filter(s=>s.r===k),towns=sites.filter(s=>s.type==='town'),camps=sites.filter(s=>s.type==='barbarian');
+   assert.equal(towns.length,count);
+   assert.equal(towns.reduce((n,s)=>n+world.site[s.id].pop,0),1800);
+   assert.equal(resources.filter(s=>s.r===k).length,6-count);
+   assert.equal(sites.filter(s=>s.type!=='land').length,7);
+   assert.equal(camps.length,1);
+   assert.equal(world.site[camps[0].id].troops,50);
+   assert.equal(world.site[camps[0].id].pop,0);
+  }
+  for(const site of resources)assert.equal(world.site[site.id].troops,20);
+  advanceModern(world,modernHour*4);
+  for(const site of resources)assert.equal(world.site[site.id].troops,20);
+ }
+ console.log('V47 neutral territories, camps and static resource garrisons passed');
