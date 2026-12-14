@@ -45,6 +45,10 @@ export default {
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
       else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:43,syncVersion:1,mapVersion:2,economyVersion:43,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
+        if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
+        response=await registryRequest(env,request.method==='GET'?'get-settings':'save-settings',request.method==='POST'?await payload(request):{});
+      }
       else if(path==='/api/account'&&['GET','POST'].includes(request.method)){
         const auth=request.headers.get('Authorization')||'';
         if(!/^Bearer [a-f0-9]{64}$/.test(auth))throw new LobbyError(401,'ACCOUNT_KEY','A private account key is required.');
@@ -139,6 +143,12 @@ export class Campaign extends DurableObject {
         this.sql.exec('INSERT OR IGNORE INTO campaign_slots(id) SELECT DISTINCT game_id FROM invite_codes');
         this.sql.exec('INSERT INTO campaign_slot_meta(singleton) VALUES(1)');
       }
+      if(action==='get-settings'||action==='save-settings'){
+        this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_settings (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
+        const G=globalThis.KingdomsV36;
+        if(action==='save-settings'){let settings;try{settings=G.validateCampaignSettings(body);}catch(e){return error(400,'INVALID_SETTINGS',e.message);}this.sql.exec('INSERT INTO campaign_settings(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(settings));return json(settings);}
+        const row=[...this.sql.exec('SELECT state FROM campaign_settings WHERE singleton=1')][0];return json(G.validateCampaignSettings(row?JSON.parse(row.state):{}));
+      }
       if(action==='track-campaign'){
         if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
         this.sql.exec('INSERT OR IGNORE INTO campaign_slots(id) VALUES(?)',body.id);
@@ -221,7 +231,7 @@ export class Campaign extends DurableObject {
     try{
       const url=new URL(request.url),[,action,id]=url.pathname.split('/');
       if(action==='account')return await this.handleAccount(request);
-      if(request.method==='POST'&&['reserve-code','resolve-code','release-code','track-campaign','release-campaign'].includes(action))return await this.handleRegistry(action,request);
+      if(request.method==='POST'&&['reserve-code','resolve-code','release-code','track-campaign','release-campaign','get-settings','save-settings'].includes(action))return await this.handleRegistry(action,request);
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
         const lobby=this.readLobby();
@@ -287,14 +297,15 @@ export class Campaign extends DurableObject {
         const requestKey=JSON.stringify([body.kind,body.payload]);
         const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==43)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V43 settlement model.');if(w.version===2&&body.mapVersion!==2)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load V36.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{outcome={ok:true,...apply(draft,p.kingdom,body.kind,body.payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
       }
-      if(action==='start'&&this.env.GAMEPLAY_ENABLED==='true'){const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');validateStart(lobby,hash);await this.storage.setAlarm(Date.now()+1000);this.alarmAt=null;}
+      let seedSettings;
+      if(action==='start'&&this.env.GAMEPLAY_ENABLED==='true'){const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');validateStart(lobby,hash);const config=await registryRequest(this.env,'get-settings',{});if(!config.ok)throw new LobbyError(503,'SETTINGS_UNAVAILABLE','Campaign settings unavailable. Retry starting.');seedSettings=await config.json();await this.storage.setAlarm(Date.now()+1000);this.alarmAt=null;}
       const lobbyResult=this.storage.transactionSync(()=>{
         const lobby=this.load();
         if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
         if(action==='start'){
           validateStart(lobby,hash);
           if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','The multiplayer simulation is not enabled yet.');
-          const now=Date.now(),seed=crypto.getRandomValues(new Uint32Array(1))[0];const w=createWorld(now,seed);lobby.status='running';lobby.startedAt=now;lobby.revision++;this.saveWorld(w);this.save(lobby);return lobbyView(lobby,hash);
+          const now=Date.now(),seed=crypto.getRandomValues(new Uint32Array(1))[0];const w=createWorld(now,seed,seedSettings);lobby.status='running';lobby.startedAt=now;lobby.revision++;this.saveWorld(w);this.save(lobby);return lobbyView(lobby,hash);
         }
         claimKingdom(lobby,hash,body.kingdom);
         this.save(lobby);
