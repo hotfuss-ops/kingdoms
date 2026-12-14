@@ -1,0 +1,32 @@
+name: Live campaign capacity verification
+on:
+  push:
+    branches: [qa/v56-capacity-live]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm deployed cleanup and report aggregate capacity
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://kingdoms.swkraths89.workers.dev';
+          let latest=null;
+          for(let i=0;i<18;i++){
+            try{
+              const response=await fetch(base+'/api/capacity?qa=v563',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+              if(response.ok){latest=await response.json();console.log('Live capacity '+JSON.stringify(latest));
+                const ui=await (await fetch(base+'/?qa=v563',{cache:'no-store'})).text();
+                if(Number.isInteger(latest.used)&&latest.max===4&&ui.includes('multiplayer-client.js?v=56.3')){console.log('V56.3 deployed; capacity endpoint and UI confirmed');break;}
+              }else console.log('Capacity HTTP '+response.status);
+            }catch(e){console.log(e.message);}
+            if(i<17)await new Promise(r=>setTimeout(r,4000));
+          }
+          assert.ok(latest&&Number.isInteger(latest.used)&&latest.max===4);
+          const ui=await (await fetch(base+'/?qa=v563-final',{cache:'no-store'})).text();
+          assert.ok(ui.includes('multiplayer-client.js?v=56.3'));
+          JS
