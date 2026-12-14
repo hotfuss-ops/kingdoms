@@ -55,6 +55,7 @@ for(const seed of [1,12345,987654]){
   for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,.04));
   w.realms[k].food=100000;
  }
+ growthModel.foodWorld(w);
  advanceModern(w,modernHour);
  for(const k of MODERN_REALMS){assert.ok(!Object.hasOwn(w.realms[k],'food'));const income=economyModern(w,k);assert.equal(income.food,400);assert.equal(income.pop,200);const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
  advanceModern(w,23*modernHour);
