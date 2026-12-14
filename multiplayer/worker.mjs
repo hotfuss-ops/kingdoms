@@ -69,7 +69,7 @@ export default {
           response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:body.name,code,joinToken:body.joinToken})}));
         }
       }else{
-        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions))?$/i);
+        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions|delete))?$/i);
         if(!match)response=error(404,'NOT_FOUND','Unknown endpoint.');
         else{
           const [,id,action]=match;
@@ -176,7 +176,7 @@ export class Campaign extends DurableObject {
         await this.schedule();
         return world?json(this.projection(world,p.kingdom,now,url.searchParams.get('sync')==='1',url.searchParams.get('since'))):error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.');
       }
-      if(request.method!=='POST'||!['create','join','claim','start','actions'].includes(action))return error(405,'METHOD','Method not allowed.');
+      if(request.method!=='POST'||!['create','join','claim','start','actions','delete'].includes(action))return error(405,'METHOD','Method not allowed.');
       const body=await payload(request);
       if(action==='create'||action==='join'){
         const supplied=action==='join'?body.joinToken:undefined;
@@ -200,6 +200,23 @@ export class Campaign extends DurableObject {
         return json({sessionToken:token,lobby:view},201);
       }
       const hash=await authHash(request);
+      if(action==='delete'){
+        const lobby=this.load();
+        if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
+        if(member(lobby,hash).id!==lobby.hostId)throw new LobbyError(403,'HOST_ONLY','Only the host can permanently delete the campaign.');
+        if(body.confirm!==id)throw new LobbyError(400,'CONFIRM_REQUIRED','Confirm the campaign identifier.');
+        // Clear persisted simulation and command history before cancelling the alarm.
+        // If alarm cancellation fails, its next invocation sees no world and cannot reschedule.
+        this.storage.transactionSync(()=>{
+          this.worldCache=null;this.lobbyCache=null;
+          this.sql.exec('DELETE FROM commands');
+          this.sql.exec('DELETE FROM world');
+          this.sql.exec('DELETE FROM lobby');
+        });
+        this.projections=new ProjectionCache();this.alarmAt=null;
+        await this.storage.deleteAlarm().catch(()=>{});
+        return json({deleted:true});
+      }
       if(action==='actions'){
         if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','Gameplay is disabled.');
         if(typeof body.commandId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(body.commandId)||typeof body.kind!=='string')throw new LobbyError(400,'INVALID_COMMAND','Invalid command identifier or kind.');
