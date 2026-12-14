@@ -28,8 +28,8 @@ function capturePlan(hexBy,siteBy,world,realm,target,capital){
 }
 
 // V40 gold economy. Keep IDs, hexes and ownership stable for old saves.
-function goldSites(sites){for(const s of sites)if(s.type==='forest'){s.type='mine';s.richMine=true;s.name=s.name.replace(/\s+(Forest|Wood|Pines|Copse|Marsh)$/i,'')+' Mine';}return sites;}
-function goldRules(old,defaults={startGold:2480,startTimber:740,buildGold:100,buildTimber:200,forest:20}){const r={...old};if(Object.hasOwn(r,'startTimber'))r.startGold=(r.startGold??defaults.startGold)+r.startTimber;if(Object.hasOwn(r,'buildTimber'))r.buildGold=(r.buildGold??defaults.buildGold)+r.buildTimber;if(Object.hasOwn(r,'forest'))r.richMine=r.forest;delete r.startTimber;delete r.buildTimber;delete r.forest;return r;}
+function goldSites(sites){for(const s of sites)if(s.type==='forest'){s.type='mine';s.formerForest=true;s.name=s.name.replace(/\s+(Forest|Wood|Pines|Copse|Marsh)$/i,'')+' Mine';}return sites;}
+function goldRules(old,defaults={startGold:2480,startTimber:740,buildGold:100,buildTimber:200,forest:20}){const r={...old};if(Object.hasOwn(r,'startTimber'))r.startGold=(r.startGold??defaults.startGold)+r.startTimber;if(Object.hasOwn(r,'buildTimber'))r.buildGold=(r.buildGold??defaults.buildGold)+r.buildTimber;delete r.richMine;r.forestGold??=5;delete r.startTimber;delete r.buildTimber;delete r.forest;return r;}
 function goldBalance(a){if(a&&Object.hasOwn(a,'timber')){a.gold=(a.gold||0)+a.timber;delete a.timber;}return a;}
 function goldReports(reports){for(const r of reports||[]){const d=r.battle?.delta;if(d&&Object.hasOwn(d,'timber')){d.gold=(d.gold||0)+d.timber;delete d.timber;}}}
 function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.foreignTimber){s.foreignGold??={};for(const [k,v] of Object.entries(s.foreignTimber))s.foreignGold[k]=(s.foreignGold[k]??startingGold)+v;delete s.foreignTimber;}else if(!s.goldEconomy&&s.foreignGold){for(const k of Object.keys(s.foreignGold))s.foreignGold[k]+=startingTimber;}goldReports(s.reports);s.goldEconomy=true;return s;}
@@ -103,7 +103,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  const balancedRegions=Object.freeze({"h1_19":"briar","h1_20":"briar","h1_21":"briar","h2_17":"alder","h2_18":"alder","h2_19":"briar","h2_20":"briar","h2_21":"briar","h3_17":"alder","h3_18":"alder","h3_19":"briar","h3_20":"briar","h3_21":"briar","h4_16":"alder","h4_17":"alder","h4_18":"briar","h4_19":"briar","h4_20":"briar","h4_21":"briar","h5_16":"alder","h5_17":"briar","h5_18":"briar","h5_19":"briar","h5_20":"briar","h6_15":"alder","h6_16":"alder","h6_17":"briar","h6_18":"briar","h6_19":"briar","h7_7":"red","h7_8":"red","h7_14":"alder","h7_15":"alder","h7_16":"briar","h7_17":"briar","h7_18":"briar","h8_7":"red","h8_13":"alder","h8_14":"alder","h8_15":"briar","h8_16":"briar","h8_17":"briar","h9_6":"red","h9_7":"alder","h9_13":"alder","h9_14":"alder","h9_15":"briar","h9_16":"briar","h9_17":"briar","h10_4":"red","h10_5":"red","h10_6":"alder","h10_7":"alder","h10_8":"alder","h10_9":"alder","h10_10":"alder","h10_11":"alder","h10_12":"alder","h10_13":"alder","h10_14":"briar","h10_15":"briar","h10_16":"briar","h11_4":"alder","h11_5":"alder","h11_6":"alder","h11_7":"alder","h11_8":"alder","h11_9":"alder","h11_10":"alder","h11_11":"alder","h11_13":"briar","h11_14":"briar","h11_15":"briar","h12_-1":"thorn","h12_0":"thorn","h12_1":"thorn","h12_2":"thorn","h12_3":"alder","h12_4":"alder","h12_5":"alder","h12_6":"alder","h12_7":"alder","h12_8":"alder","h12_9":"alder","h12_10":"alder","h13_-2":"thorn","h13_-1":"thorn","h13_0":"thorn","h13_1":"thorn","h13_3":"alder","h13_4":"alder","h13_5":"alder","h13_6":"alder","h13_7":"alder","h13_8":"alder","h13_9":"alder","h14_-3":"thorn","h14_-2":"thorn","h14_-1":"thorn","h14_0":"thorn","h14_1":"thorn","h14_3":"alder","h14_4":"alder","h14_5":"alder","h14_6":"alder","h14_7":"alder","h15_-4":"thorn","h15_-3":"thorn","h15_-2":"thorn","h15_-1":"thorn","h15_0":"thorn","h15_3":"alder","h15_4":"alder","h15_5":"alder","h15_6":"alder","h15_8":"briar","h15_9":"briar","h15_10":"briar","h15_15":"mire","h15_16":"mire","h15_17":"mire","h16_-7":"karag","h16_-6":"karag","h16_-5":"thorn","h16_-4":"thorn","h16_-3":"thorn","h16_-2":"thorn","h16_-1":"thorn","h16_0":"thorn","h16_1":"thorn","h16_2":"thorn","h16_3":"briar","h16_4":"briar","h16_5":"briar","h16_6":"briar","h16_7":"briar","h16_14":"mire","h16_15":"mire","h16_16":"mire","h17_-7":"karag","h17_-6":"karag","h17_-5":"thorn","h17_-4":"thorn","h17_-3":"thorn","h17_-2":"thorn","h17_-1":"thorn","h17_0":"thorn","h17_1":"thorn","h17_2":"briar","h17_3":"briar","h17_4":"briar","h17_14":"mire","h17_15":"mire","h18_-8":"karag","h18_-7":"karag","h18_-6":"karag","h18_-5":"thorn","h18_-4":"thorn","h18_-3":"thorn","h18_-2":"thorn","h18_-1":"thorn","h18_0":"thorn","h19_-5":"thorn","h19_-4":"thorn","h19_-3":"thorn","h19_-2":"thorn","h19_-1":"thorn","h20_-5":"thorn","h20_-4":"thorn","h20_-3":"thorn","h20_-2":"thorn","h20_-1":"thorn","h20_9":"azure","h21_-5":"thorn","h21_-4":"thorn","h21_-3":"thorn","h21_-2":"thorn","h21_8":"azure","h21_9":"azure","h22_-5":"thorn","h22_-4":"thorn","h22_-3":"thorn","h22_-2":"azure","h22_7":"azure","h22_8":"azure","h23_-5":"thorn","h23_-4":"thorn","h23_-3":"azure","h23_-2":"azure","h23_6":"azure","h24_5":"azure","h25_4":"azure","h25_7":"gild","h25_8":"gild","h25_9":"gild","h26_6":"gild","h26_7":"gild","h26_8":"gild","h26_9":"gild","h27_5":"gild","h27_6":"gild","h27_7":"gild","h27_8":"gild","h27_9":"gild","h28_-10":"frost","h28_-9":"frost","h28_-8":"frost","h28_5":"gild","h28_6":"gild","h28_7":"gild","h28_8":"gild","h28_9":"gild","h29_-11":"frost","h29_-10":"frost","h29_-9":"frost","h29_-8":"frost","h29_4":"gild","h29_5":"gild","h29_6":"gild","h29_7":"gild","h29_8":"gild","h30_-12":"frost","h30_-11":"frost","h30_-10":"frost","h30_-9":"frost","h30_-8":"frost","h30_-4":"karag","h30_4":"gild","h30_5":"gild","h30_6":"gild","h30_7":"gild","h31_-13":"frost","h31_-12":"frost","h31_-11":"frost","h31_-10":"frost","h31_-9":"frost","h31_-8":"frost","h31_-6":"karag","h31_-5":"karag","h31_4":"gild","h31_5":"gild","h31_6":"gild","h31_8":"gild","h31_9":"gild","h32_-14":"frost","h32_-13":"frost","h32_-12":"frost","h32_-11":"frost","h32_-10":"frost","h32_-9":"frost","h32_-8":"frost","h32_1":"gild","h33_1":"white","h34_-9":"frost","h34_1":"white","h35_-9":"frost","h35_0":"white","h35_1":"stone","h35_2":"stone","h36_-10":"frost","h36_-7":"white","h36_-6":"white","h36_-5":"white","h36_-4":"white","h36_-3":"white","h36_-2":"white","h36_0":"stone","h36_1":"stone","h36_2":"stone","h36_3":"stone","h37_-10":"frost","h37_-9":"white","h37_-8":"white","h37_-7":"white","h37_-6":"white","h37_-5":"white","h37_-4":"white","h37_-1":"stone","h37_0":"stone","h37_1":"stone","h37_2":"stone","h37_3":"stone","h38_-10":"frost","h38_-9":"white","h38_-8":"white","h38_-7":"white","h38_-6":"white","h38_-5":"white","h38_-2":"stone","h38_-1":"stone","h38_0":"stone","h38_1":"stone","h38_2":"stone","h38_3":"stone","h39_-8":"white","h39_-7":"white","h39_-6":"white","h39_-3":"stone","h39_-2":"stone","h39_-1":"stone","h39_0":"stone","h39_1":"stone","h39_2":"stone","h39_3":"stone","h40_-8":"white","h40_-7":"white","h40_-3":"stone","h40_-2":"stone","h40_-1":"stone","h40_0":"stone","h40_1":"stone","h40_2":"stone","h40_3":"stone","h41_-2":"stone","h41_-1":"stone","h41_0":"stone","h41_1":"stone","h42_-2":"stone","h42_-1":"stone","h43_-2":"stone"});
  function balancedCampaignSites(sites,hexes,regions){
   const hexBy=Object.fromEntries(hexes.map(h=>[h.id,h]));
-  const output=sites.map(s=>{const r=balancedRegions[s.hex]??s.r;if(r===s.r)return {...s};return {...s,r,type:'land',name:'Open land',pop:0,def:0,richMine:false};});
+  const output=sites.map(s=>{const r=balancedRegions[s.hex]??s.r;if(r===s.r)return {...s};return {...s,r,type:'land',name:'Open land',pop:0,def:0};});
   const byHex=Object.fromEntries(output.map(s=>[s.hex,s]));
   // Keep one watchtower on each new player-neutral frontier, retaining the original
   // tower where possible and moving only displaced towers to a nearby empty hex.
@@ -116,7 +116,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
     const old=towers.find(s=>!used.has(s));if(!old)throw Error('Missing tower for '+k);
     const candidates=region.filter(s=>s.type==='land'&&hexBy[s.hex].neighbors.some(n=>byHex[n].r===p));
     const dst=candidates.sort((a,b)=>Math.hypot(a.x-old.x,a.y-old.y)-Math.hypot(b.x-old.x,b.y-old.y)||a.id.localeCompare(b.id))[0];if(!dst)throw Error('Missing border land '+k+' '+p);
-    Object.assign(dst,{type:'watchtower',name:regions[p].name+' Watchtower',pop:0,def:50,border:p,richMine:false});Object.assign(old,{type:'land',name:'Open land',pop:0,def:0,border:undefined,richMine:false});used.add(old);
+    Object.assign(dst,{type:'watchtower',name:regions[p].name+' Watchtower',pop:0,def:50,border:p});Object.assign(old,{type:'land',name:'Open land',pop:0,def:0,border:undefined});used.add(old);
    }
   }
   for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
@@ -126,7 +126,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    if(old)Object.assign(old,{type:'land',name:'Open land',pop:0,def:0});
    const candidates=border.filter(s=>s.type==='land');
    const camp=candidates.sort((a,b)=>Math.hypot(a.x-regions[k].hub[0],a.y-regions[k].hub[1])-Math.hypot(b.x-regions[k].hub[0],b.y-regions[k].hub[1])||a.id.localeCompare(b.id))[0]??border[0];
-   Object.assign(camp,{type:'barbarian',name:regions[k].name+' Barbarian Camp',pop:0,def:50,richMine:false});
+   Object.assign(camp,{type:'barbarian',name:regions[k].name+' Barbarian Camp',pop:0,def:50});
    if(!region.some(s=>s.type==='town')){const t=region.filter(s=>s.type==='land').sort((a,b)=>Math.hypot(a.x-regions[k].hub[0],a.y-regions[k].hub[1])-Math.hypot(b.x-regions[k].hub[0],b.y-regions[k].hub[1])||a.id.localeCompare(b.id))[0];Object.assign(t,{type:'town',name:regions[k].name,pop:700,def:0});}
   }
   return output;
@@ -134,6 +134,24 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function campaignLayout(sites,hexes,regions,input={},random=Math.random){
   const original=sites;sites=balancedCampaignSites(sites,hexes,regions);
   const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
+  // V51: four independently drawn resource types, with no minimum of any one type.
+  // Prefer existing resource positions; harbors use open-water edges.
+  for(const k of playerKeys){
+   const region=sites.filter(s=>s.r===k),slots=region.filter(s=>['mine','forest','harbor'].includes(s.type));
+   const fixed=region.filter(s=>['town','farm','watchtower'].includes(s.type));
+   const reachable=new Set(fixed.flatMap(s=>[...paths(byHex,s.hex,10).dist.keys()]));
+   const kinds=Array.from({length:4},()=>['mine','harbor','forest'][Math.floor(random()*3)]);
+   const shuffled=slots.map(s=>({s,r:random()})).sort((a,b)=>a.r-b.r).map(x=>x.s);
+   const used=new Set(),counts={mine:0,harbor:0,forest:0};
+   for(const type of [...kinds.filter(t=>t==='harbor'),...kinds.filter(t=>t!=='harbor')]){
+    let candidates=shuffled.filter(s=>!used.has(s.id)&&(type!=='harbor'||byHex[s.hex].neighbors.length<6));
+    if(!candidates.length&&type==='harbor')candidates=region.filter(s=>s.type==='land'&&!used.has(s.id)&&byHex[s.hex].neighbors.length<6&&reachable.has(s.hex)).sort((a,b)=>Math.min(...slots.map(t=>Math.hypot(a.x-t.x,a.y-t.y)))-Math.min(...slots.map(t=>Math.hypot(b.x-t.x,b.y-t.y)))||a.id.localeCompare(b.id));
+    if(!candidates.length)throw Error('Missing resource location '+k+' '+type);
+    const site=candidates[0];used.add(site.id);counts[type]++;
+    layout[site.id]={type,name:regions[k].name+' '+({mine:'Mine',harbor:'Harbor',forest:'Forest'}[type])+' '+counts[type],r:k,neutralResource:false};
+   }
+   for(const site of slots)if(!used.has(site.id))layout[site.id]={type:'land',name:'Open land',r:k,neutralResource:false};
+  }
   for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
    const count=campaignSettlementCount(cfg.neutralSettlementsMin,cfg.neutralSettlementsMax,random);
    const towns=sites.filter(s=>s.r===k&&s.type==='town').sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id));
@@ -150,11 +168,11 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    const camps=inRegion.filter(s=>s.type==='barbarian');
    if(camps.length!==1)throw Error('Expected one barbarian camp in '+k);
    const resources=inRegion.filter(s=>['mine','harbor','forest','farm'].includes(s.type));
-   const rank=s=>s.type==='harbor'?0:s.type==='mine'&&!s.richMine?1:s.type==='forest'||s.richMine?2:3;
+   const rank=s=>s.type==='harbor'?0:s.type==='mine'&&!s.formerForest?1:s.type==='forest'||s.formerForest?2:3;
    resources.sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
    const chosen=[];
    // Prefer different resource types and preserve existing compatible locations.
-   const kind=s=>s.type==='forest'||s.type==='mine'&&s.richMine?'forest':s.type;
+   const kind=s=>s.type==='forest'||s.type==='mine'&&s.formerForest?'forest':s.type;
    for(const type of ['mine','harbor','forest']){const site=resources.find(s=>kind(s)===type&&!chosen.includes(s));if(site&&chosen.length<resourceCount)chosen.push(site);}
    for(const site of resources){if(chosen.length>=resourceCount)break;if(!chosen.includes(site)&&kind(site)!=='farm')chosen.push(site);}
    const unused=inRegion.filter(s=>!towns.includes(s)&&s.type!=='barbarian'&&!chosen.includes(s)&&!['mountain','coast'].includes(byHex[s.hex]?.terrain));
@@ -163,10 +181,10 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
     if(!chosen.includes(site)){if(site.type!=='land')layout[site.id]={type:'land',name:'Open land'};continue;}
     let type=kind(site);if(!['mine','harbor','forest'].includes(type))type=byHex[site.hex]?.terrain==='forest'?'forest':'mine';
     const name=site.type===type?site.name:type==='forest'?regions[k].name+' Forest '+(chosen.indexOf(site)+1):regions[k].name+' Mine '+(chosen.indexOf(site)+1);
-    layout[site.id]={type,name,richMine:false,neutralResource:true};
+    layout[site.id]={type,name,neutralResource:true};
    }
   }
-  for(let i=0;i<sites.length;i++){const a=original[i],b=sites[i],patch=layout[b.id]||{};if(a.r!==b.r||a.type!==b.type||a.name!==b.name||a.border!==b.border){layout[b.id]={r:b.r,type:b.type,name:b.name,richMine:!!b.richMine,border:b.border??null,...patch};}}
+  for(let i=0;i<sites.length;i++){const a=original[i],b=sites[i],patch=layout[b.id]||{};if(a.r!==b.r||a.type!==b.type||a.name!==b.name||a.border!==b.border){layout[b.id]={r:b.r,type:b.type,name:b.name,border:b.border??null,...patch};}}
   return {layout,pops};
  }
  function seedSettlements(sites,hexes,regions,rules){

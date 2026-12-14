@@ -1,0 +1,83 @@
+name: V51 resource verification
+on:
+  push:
+    branches: [v51-random-resource-sites]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native Node regression tests and browser syntax
+        run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+          node --check multiplayer-client.js
+      - name: Install local Worker and browser
+        run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install --with-deps chromium
+      - name: Validate isolated multiplayer and browser resource generation
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v51-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:8787/api/health || { cat /tmp/worker.log; exit 1; }
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          import './map-v36.js';
+          const base='http://127.0.0.1:8787', G=globalThis.KingdomsV36;
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const data=await r.json();if(!r.ok)throw Error(path.split('/').at(-1)+' HTTP '+r.status+' '+(data.error?.code||''));return data;
+          }
+          function check(sites){
+            const mixes={};
+            for(const k of ['sol','alder','frost']){
+              const ss=sites.filter(s=>s.r===k),count=t=>ss.filter(s=>s.type===t).length;
+              assert.equal(count('town'),3);assert.equal(count('farm'),2);assert.equal(count('watchtower'),3);
+              assert.equal(count('forest')+count('mine')+count('harbor'),4);
+              assert.equal(ss.length,100);assert.ok(ss.every(s=>!s.richMine));
+              mixes[k]=[count('mine'),count('forest'),count('harbor')];
+            }
+            return mixes;
+          }
+          assert.equal((await call('/api/health')).economyVersion,51);
+          let id,token;
+          try{
+            const c=await call('/api/games',{name:'V51 disposable QA'});id=c.lobby.id;token=c.sessionToken;
+            const p='/api/games/'+id;
+            await call(p+'/claim',{kingdom:'sol'},token);await call(p+'/start',{},token);
+            const view=()=>call(p+'/view?mapVersion=2&economyVersion=51',undefined,token);
+            const v=await view(),sites=G.sites.map(s=>({...s,...v.layout[s.id]}));
+            console.log('Isolated Worker resource mixes:',check(sites));assert.equal(v.income.gold,70);
+            assert.deepEqual((await view()).layout,v.layout);
+          }finally{if(id&&token)await call('/api/games/'+id+'/delete',{confirm:id},token);}
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage({viewport:{width:1440,height:1000}});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(base,{waitUntil:'domcontentloaded'});assert.match(await page.locator('.menu-version').innerText(),/V51/);
+            await page.getByRole('button',{name:/Test Mode/}).click();
+            await page.waitForFunction(()=>!document.getElementById('gameShell').hidden,{},{timeout:30000});
+            const snapshot=await page.evaluate(()=>({sites:sites.map(s=>({r:s.r,type:s.type,richMine:s.richMine})),gold:economy().gold,layout:JSON.stringify(state.layout)}));
+            console.log('Browser mixes:',check(snapshot.sites));assert.equal(snapshot.gold,70);
+            const restored=await page.evaluate(()=>{save();const old=JSON.parse(JSON.stringify(activeTestSave));enterTest(old);return JSON.stringify(state.layout);});
+            assert.equal(restored,snapshot.layout);
+            await page.evaluate(()=>tab('Kingdom'));
+            await page.screenshot({path:'qa-screenshots/v51-kingdom.png',fullPage:true});
+            await page.evaluate(()=>tab('Admin'));assert.equal(await page.getByText(/rich mine/i).count(),0);
+            assert.deepEqual(errors,[]);console.log('Browser resource generation, save restore and Admin passed');
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v51-resource-screenshots
+          path: qa-screenshots
+          if-no-files-found: warn

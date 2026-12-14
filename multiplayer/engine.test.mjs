@@ -184,3 +184,13 @@ for(const [create,command,read] of [[createWorld,apply,economy],[createModern,ap
  assert.equal(growthModel.innovationMultiplier('warfare',3),1.15);assert.equal(growthModel.innovationMultiplier('logistics',3),1.15);assert.equal(growthModel.innovationMultiplier('intelligence',3),1.3);
 }
 console.log('V50 specialized income, linear bonuses and one-time Economy refund passed');
+
+// V51: randomized resources; exactly four sites and equal opening gold, independent of composition.
+const mixes=new Set();for(let i=1;i<=180;i++){
+ const w=createModern(0,Math.imul(i,2654435761)>>>0),effective=MODERN_SITES.map(s=>({...s,...w.layout[s.id]})),byId=Object.fromEntries(effective.map(s=>[s.id,s]));
+ for(const k of MODERN_REALMS){const own=effective.filter(s=>s.r===k),resources=own.filter(s=>['mine','forest','harbor'].includes(s.type));const n=t=>own.filter(s=>s.type===t).length;assert.equal(n('town'),3);assert.equal(n('farm'),2);assert.equal(n('watchtower'),3);assert.equal(resources.length,4);assert.equal(own.length,100);assert.equal(own.filter(s=>s.type!=='land').length,12);assert.ok(own.every(s=>!s.richMine));assert.equal(economyModern(w,k).gold,70);mixes.add(['mine','forest','harbor'].map(n).join(','));
+ for(const r of resources){const old=w.site[r.id].owner;w.site[r.id].owner='mire';assert.equal(economyModern(w,k).gold,65);w.site[r.id].owner=old;}
+ const saved=JSON.parse(JSON.stringify(w));assert.deepEqual(saved.layout,w.layout);
+ }
+}
+assert.equal(mixes.size,15);console.log('V51 all 15 resource combinations, four sites, equal opening income and serialization passed');
