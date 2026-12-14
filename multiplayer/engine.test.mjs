@@ -93,23 +93,23 @@ for(const [create,command] of [[createWorld,apply],[createModern,applyModern]]){
  const w=create(0,1234),realm=w.realms.sol;
  for(const cost of [100,234,410,640,936,1315,1795,2400,3160,4108]){
   realm.innovations=cost-1;
-  assert.throws(()=>command(w,'sol','RESEARCH',{key:'economy'},0));
+  assert.throws(()=>command(w,'sol','RESEARCH',{key:'mining'},0));
   realm.innovations=cost;
-  command(w,'sol','RESEARCH',{key:'economy'},0);
+  command(w,'sol','RESEARCH',{key:'mining'},0);
   assert.equal(realm.innovations,0);
  }
- assert.equal(realm.research.economy,10);
+ assert.equal(realm.research.mining,10);
 }
 
-// Compounded research output: both engines, including council and building sources.
+// V50 linear specialized research: both engines, including council and building sources.
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);
 for(const [create,read,detect] of [[createWorld,economy,detectionHours],[createModern,economyModern,detectionModern]]){
  const w=create(0,1234),q=w.realms.sol.research;
  const base=read(w,'sol'),warning=detect(w,'sol');
- q.economy=2;q.provisioning=2;q.intelligence=2;
- let e=read(w,'sol');near(e.gold,base.gold*1.21);near(e.food,base.food*1.21);near(detect(w,'sol'),warning*1.21);
+ q.mining=2;q.seaTrade=3;q.forestry=4;q.provisioning=2;q.intelligence=2;
+ const effective=(create===createWorld?SITES:MODERN_SITES).map(s=>({...s,...w.layout?.[s.id]}));const count=t=>effective.filter(s=>s.type===t&&w.site[s.id].owner==='sol').length;let e=read(w,'sol');near(e.gold,base.gold+6*count('mine')+9*count('harbor')+12*count('forest'));near(e.food,base.food+100);near(detect(w,'sol'),warning*1.2);assert.equal(e.goldResearch,6*count('mine')+9*count('harbor')+12*count('forest'));assert.equal(e.foodResearch,100);for(const type of ['mine','forest','harbor']){const captured=effective.find(s=>s.type===type&&w.site[s.id].owner!=='sol');if(!captured)continue;const prior=read(w,'sol').goldResearch,owner=w.site[captured.id].owner;w.site[captured.id].owner='sol';assert.equal(read(w,'sol').goldResearch-prior,{mine:6,harbor:9,forest:12}[type]);w.site[captured.id].owner=owner;assert.equal(read(w,'sol').goldResearch,prior);}
  assert.equal(e.upkeep,base.upkeep);assert.equal(e.consume,base.consume);assert.equal(e.innovations,base.innovations);assert.equal(e.footmen,base.footmen);
- q.economy=0;q.provisioning=0;q.intelligence=0;q.prosperity=10;
+ q.mining=0;q.seaTrade=0;q.forestry=0;q.provisioning=0;q.intelligence=0;q.prosperity=10;
  e=read(w,'sol');assert.equal(e.pop,base.pop);
  w.realms.sol.council.seats.steward='aldric';assert.ok(read(w,'sol').pop>base.pop);
 }
@@ -134,8 +134,8 @@ console.log('V45 linear buildings and construction costs passed');
  // V46: percent bonuses, quadratic trade, persisted appointment locks and starting knowledge.
  for(const [create,command,read,detect,step,hour,sites] of [[createWorld,apply,economy,detectionHours,advance,H,SITES],[createModern,applyModern,economyModern,detectionModern,advanceModern,modernHour,MODERN_SITES]]){
   const fresh=()=>{const w=create(0,1234);w.raids={};return w;},a=fresh(),r=a.realms.sol,base=read(a,'sol');
-  assert.equal(r.innovations,100);command(a,'sol','RESEARCH',{key:'economy'},0);assert.equal(r.innovations,0);
-  command(a,'sol','COUNCIL',{role:'treasurer',id:'aldric'},0);near(read(a,'sol').gold,base.gold*1.1*1.1);
+  assert.equal(r.innovations,100);command(a,'sol','RESEARCH',{key:'mining'},0);assert.equal(r.innovations,0);
+  command(a,'sol','COUNCIL',{role:'treasurer',id:'aldric'},0);near(read(a,'sol').gold,(base.gold+3*base.mines)*1.1);
   command(a,'sol','COUNCIL',{role:'steward',id:'elara'},0);near(read(a,'sol').food,base.food*1.2);
   assert.throws(()=>command(a,'sol','COUNCIL',{role:'provisioner',id:'aldric'},0));
   for(const payload of [{role:'treasurer',id:''},{role:'treasurer',id:'elara'},{role:'marshal',id:'aldric'}])assert.throws(()=>command(a,'sol','COUNCIL',payload,0),/locked/);
@@ -175,3 +175,12 @@ console.log('V45 linear buildings and construction costs passed');
   for(const site of resources)assert.equal(world.site[site.id].troops,20);
  }
  console.log('V48 neutral territories, camps and static resource garrisons passed');
+
+// V50 retirement/refund is durable and idempotent; all other research survives.
+for(const [create,command,read] of [[createWorld,apply,economy],[createModern,applyModern,economyModern]]){
+ const w=create(0,1234),r=w.realms.sol;delete r.research.mining;delete r.research.forestry;delete r.research.seaTrade;r.research.economy=3;r.research.warfare=2;r.innovations=17;
+ assert.equal(growthModel.migrateWorldInnovations(w),true);assert.equal(r.innovations,761);assert.equal(r.research.economy,undefined);assert.equal(r.research.warfare,2);assert.equal(r.research.mining,0);assert.equal(r.research.forestry,0);assert.equal(r.research.seaTrade,0);
+ const restored=JSON.parse(JSON.stringify(w));assert.equal(growthModel.migrateWorldInnovations(restored),false);assert.equal(restored.realms.sol.innovations,761);assert.throws(()=>command(w,'sol','RESEARCH',{key:'economy'},0));
+ assert.equal(growthModel.innovationMultiplier('warfare',3),1.15);assert.equal(growthModel.innovationMultiplier('logistics',3),1.15);assert.equal(growthModel.innovationMultiplier('intelligence',3),1.3);
+}
+console.log('V50 specialized income, linear bonuses and one-time Economy refund passed');
