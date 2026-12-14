@@ -82,6 +82,7 @@ export default {
           const [,id,action]=match;
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id.toLowerCase()));
           response=await stub.fetch(new Request('https://campaign.internal/'+(action||'lobby')+'/'+id.toLowerCase()+new URL(request.url).search,{method:request.method,headers:request.headers,body:request.method==='POST'?request.body:undefined}));
+          if(action==='delete'&&response.ok){const result=await response.json();if(result.code)await registryRequest(env,'release-code',{id:id.toLowerCase(),code:result.code}).catch(()=>{});response=json({deleted:true});}
         }
       }
     }catch(e){response=respondError(e);}
@@ -103,9 +104,13 @@ export class Campaign extends DurableObject {
     // Account credentials select a private Durable Object. Only encrypted campaign
     // records are stored; the encryption key never needs to be stored server-side.
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_sessions (id TEXT PRIMARY KEY, ciphertext TEXT NOT NULL)');
-    if(request.method==='GET')return json({sessions:[...this.sql.exec('SELECT id,ciphertext FROM account_sessions')]});
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
+    const exists=()=>[...this.sql.exec('SELECT singleton FROM account_meta WHERE singleton=1')].length>0;
+    if(request.method==='GET')return exists()?json({sessions:[...this.sql.exec('SELECT id,ciphertext FROM account_sessions')]}):error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
     if(request.method!=='POST')return error(405,'METHOD','Method not allowed.');
     const body=await payload(request);
+    if(body.action==='create'){this.sql.exec('INSERT OR IGNORE INTO account_meta(singleton) VALUES(1)');return json({ok:true});}
+    if(!exists())return error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
     if(typeof body.id!=='string'||! /^[a-f0-9]{32}$/.test(body.id))return error(400,'INVALID_ID','Invalid campaign ID.');
     if(body.action==='remove'){
       this.sql.exec('DELETE FROM account_sessions WHERE id=?',body.id);
@@ -241,7 +246,7 @@ export class Campaign extends DurableObject {
         });
         this.projections=new ProjectionCache();this.alarmAt=null;
         await this.storage.deleteAlarm().catch(()=>{});
-        return json({deleted:true});
+        return json({deleted:true,code:lobby.invitation?.code??null});
       }
       if(action==='actions'){
         if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','Gameplay is disabled.');
