@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cleanupReason,temporaryExpiry,TEST_TTL,UNUSED_LOBBY_TTL,RESERVATION_GRACE} from './campaign-lifecycle.mjs';
+test('slot reconciliation preserves real worlds and expires only authorized lifecycle classes',()=>{
+ const now=100*UNUSED_LOBBY_TTL;
+ const lobby={status:'running',createdAt:0,hostId:'h',players:[{id:'h',name:'Real player',kingdom:'sol'}]};
+ assert.equal(cleanupReason(lobby,true,0,now),null);
+ assert.equal(cleanupReason(null,true,0,now),null);
+ assert.equal(cleanupReason(null,false,now-RESERVATION_GRACE+1,now),null);
+ assert.equal(cleanupReason(null,false,now-RESERVATION_GRACE,now),'staleReservation');
+ assert.equal(cleanupReason({...lobby,temporaryExpiresAt:now},true,0,now),'expiredTest');
+ assert.equal(cleanupReason({...lobby,temporaryExpiresAt:now+1},true,0,now),null);
+ const qa={...lobby,players:[{id:'h',name:'V48 QA disposable',kingdom:'sol'}]};
+ assert.equal(temporaryExpiry(qa),TEST_TTL);
+ assert.equal(cleanupReason(qa,true,0,now),'expiredTest');
+ assert.equal(cleanupReason({...qa,players:[...qa.players,{id:'p',name:'Real player'}]},true,0,now),null);
+ const unused={...lobby,status:'lobby',players:[{id:'h',name:'Real player',kingdom:null}]};
+ assert.equal(cleanupReason(unused,false,0,now),'unusedLobby');
+ assert.equal(cleanupReason({...unused,players:[{id:'h',name:'Real player',kingdom:'sol'}]},false,0,now),null);
+ assert.equal(cleanupReason(unused,true,0,now),null);
+});

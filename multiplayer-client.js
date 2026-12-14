@@ -164,16 +164,21 @@
   function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
+  function capacityNotice(){
+    const note=el('p','Checking server campaign slots…','menu-note');body.append(note);
+    request('/api/capacity').then(v=>{if(!note.isConnected)return;const n=Object.values(v.cleaned||{}).reduce((a,b)=>a+b,0);note.textContent=v.used+' / '+v.max+' server campaign slots occupied · '+v.available+' available.'+(n?' Automatically cleared '+n+' unused or test campaign slot'+(n===1?'':'s')+'.':'')+' Continue lists only campaigns linked to your username.';}).catch(()=>{if(note.isConnected)note.textContent='Server capacity could not be checked. The four-slot limit is server-wide.';});
+  }
   function show(which,id=''){
     if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
     if(which==='resume'){renderSessions();void refreshAccount();return;}
-    if(which==='host')body.append(el('p','Maximum four multiplayer campaigns across the server. Delete an old campaign to free a slot.','menu-note'));
+    if(which==='host')capacityNotice();
     const form=el('form');form.className='menu-actions';form.noValidate=true;
     const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';if(accountKey)name.value=accountKey;name.setAttribute('aria-label','Player name');
     const nameLabel=el('label','Player name');nameLabel.htmlFor=name.id;form.append(nameLabel,name);
-    let code;
+    let code,temporary;
+    if(which==='host'){const label=el('label');temporary=el('input');temporary.type='checkbox';temporary.id='mpTemporary';label.append(temporary,document.createTextNode(' Temporary test campaign (automatically deleted after 1 hour)'));form.append(label);}
     if(which==='join'){code=el('input');code.id='mpInviteCode';code.required=true;code.type='text';code.autocomplete='off';code.spellcheck=false;code.placeholder='e.g. 48271';code.value=id;code.setAttribute('aria-label','Campaign code');const codeLabel=el('label','5-digit invitation code or link');codeLabel.htmlFor=code.id;form.append(codeLabel,code);}
     const submit=el('button',which==='host'?'Create lobby':'Join game','menu-button primary');submit.type='submit';form.append(submit);
     const submitJoin=async e=>{
@@ -186,7 +191,7 @@
       const g=generation;busy=true;submit.disabled=true;submit.textContent=which==='host'?'Creating…':'Joining…';message(which==='host'?'Creating campaign…':'Joining campaign '+gameId+'…');
       const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():null;
       try{
-        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
+        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(which==='host'?{temporary:temporary.checked}:{}),...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
         const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null,host:result.lobby.me===result.lobby.hostId};
         if(!validSession(s))throw Error('Invalid session returned by server.');
         sessions[s.id]=s;let saved=persist();
@@ -203,9 +208,9 @@
     if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim()){if(form.requestSubmit)form.requestSubmit();else submitJoin({preventDefault(){}});}});}
   }
   function renderSessions(){
-    renderAccount();
+    renderAccount();capacityNotice();
     const items=Object.values(sessions).filter(validSession);
-    if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns for this username.':'No multiplayer campaigns saved in this browser.','muted'));return;}
+    if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns for this username. Other usernames may still have active server campaigns.':'No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
       const row=el('div','','save-row'), detail=el('div','','save-detail');
       detail.append(el('strong',s.name||'Campaign'),el('small',(s.invitation?.code?'Campaign '+s.invitation.code:s.id)+(s.unsynced?' · Not synced':'')));
@@ -227,7 +232,7 @@
         });row.append(remove);
       };
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
-        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;persist();if(s.host)addDelete();
+        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;persist();if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
       }).catch(e=>{if(row.isConnected&&e.status===404){detail.append(el('small','Campaign no longer exists.'));if(s.host)addDelete();}});
     }
   }
@@ -242,6 +247,7 @@
     by('multiplayerTitle').textContent='Campaign lobby';body.replaceChildren();
     const me=view.players.find(p=>p.id===view.me);
     body.append(el('p',view.players.length+' / 3 players · '+(view.status==='lobby'?'Waiting in lobby':view.status),'muted'));
+    if(view.temporaryExpiresAt)body.append(el('p','Temporary test campaign · automatically deletes at '+new Date(view.temporaryExpiresAt).toLocaleString()+'.','menu-note'));
     const info=view.invitation;
     if(info&&validCode(info.code)&&info.expiresAt>Date.now()&&view.status==='lobby'){
       const label=el('div','','invite-code');
