@@ -577,3 +577,10 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .battle-preview .battle-victor-summary>strong{color:#573c27}
 #reportBody .battle-victor-summary{margin:10px 0 12px}
 .chronicle-victor{font-weight:600;overflow-wrap:anywhere}
+
+/* Classic World Map: full-width map, with location details in existing map popups. */
+#gameShell:not(.strategy-layout) #content .map-workspace{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"toolbar" "view";
+}
+#gameShell:not(.strategy-layout) #content .map-workspace > .site-sidebar{display:none}
