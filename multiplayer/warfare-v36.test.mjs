@@ -11,3 +11,16 @@ w.site[origin.id].troops=1000000;const before=JSON.parse(JSON.stringify(w.site))
 
 const rangeWorld=createWorld(0,1234);
 for(const level of [0,1,2,3,4,5,10]){rangeWorld.realms.sol.research.logistics=level;assert.equal(logistics(rangeWorld,'sol'),10);}
+
+
+ // V45: enclosed, empty hostile land is absorbed; occupied land, named sites and open coast are not.
+ {
+ const ring=['r0','r1','r2','r3','r4','r5'],ids=['hole',...ring,'capital','target'];
+ const hexes=Object.fromEntries(ids.map(id=>[id,{id,site:id,neighbors:id==='hole'?[...ring]:id==='capital'?['target','r0']:id==='target'?['capital']:['hole',...(id==='r0'?['capital']:[])]}]));
+ const sites=Object.fromEntries(ids.map(id=>[id,{id,hex:id,type:id==='hole'?'land':'town'}]));
+ const state=Object.fromEntries(ids.map(id=>[id,{owner:id==='target'||id==='hole'?'enemy':'sol',troops:0}]));
+ const claimed=()=>G.capturePlan(hexes,sites,state,'sol','target','capital');
+ assert.ok(claimed().includes('hole'));state.hole.troops=1;assert.ok(!claimed().includes('hole'));state.hole.troops=0;
+ sites.hole.type='town';assert.ok(!claimed().includes('hole'));sites.hole.type='land';hexes.hole.neighbors.pop();assert.ok(!claimed().includes('hole'));
+ }
+ console.log('V45 enclosed territory regression passed');
