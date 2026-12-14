@@ -13,7 +13,7 @@
   let synced=null,syncToken=null,syncEpoch=0,localRevision=0,failures=0,syncMono=0;
   // New unseen movements can appear at any time: never assume an empty map is safe.
   const GAMEPLAY_POLL=15*60*1000;
-  const ECONOMY_VERSION=54, MAP_VERSION=2, SYNC_VERSION=1;
+  const {economyVersion:ECONOMY_VERSION,mapVersion:MAP_VERSION,syncVersion:SYNC_VERSION}=globalThis.KingdomsV36.release;
   let terminalConnection=false,lastSyncAt=0;
   function livePollDelay(snapshot,elapsed=0,errors=0){
     if(errors)return Math.min(120000,15000*2**Math.min(errors-1,3));
@@ -197,7 +197,7 @@
         if(g!==generation)return;
         active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Account or browser could not save your session. Keep this tab open and use Sync under Continue Game.');
         busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
-      }catch(e){if(g===generation){message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume'));b.id='manageCampaigns';body.append(b);}}}
+      }catch(e){if(g===generation){if(e.code==='CAMPAIGN_DELETED')clearPending(attemptKey);message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume'));b.id='manageCampaigns';body.append(b);}}}
       finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
     };
     form.addEventListener('submit',submitJoin);
