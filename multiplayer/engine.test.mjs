@@ -188,8 +188,8 @@ console.log('V50 specialized income, linear bonuses and one-time Economy refund 
 // V51: randomized resources; exactly four sites and equal opening gold, independent of composition.
 const mixes=new Set();for(let i=1;i<=180;i++){
  const w=createModern(0,Math.imul(i,2654435761)>>>0),effective=MODERN_SITES.map(s=>({...s,...w.layout[s.id]})),byId=Object.fromEntries(effective.map(s=>[s.id,s]));
- for(const k of MODERN_REALMS){const own=effective.filter(s=>s.r===k),resources=own.filter(s=>['mine','forest','harbor'].includes(s.type));const n=t=>own.filter(s=>s.type===t).length;assert.equal(n('town'),3);assert.equal(n('farm'),2);assert.equal(n('watchtower'),3);assert.equal(resources.length,4);assert.equal(own.length,100);assert.equal(own.filter(s=>s.type!=='land').length,12);assert.ok(own.every(s=>!s.richMine));assert.equal(economyModern(w,k).gold,20);mixes.add(['mine','forest','harbor'].map(n).join(','));
- for(const r of resources){const old=w.site[r.id].owner;w.site[r.id].owner='mire';assert.equal(economyModern(w,k).gold,15);w.site[r.id].owner=old;}
+ for(const k of MODERN_REALMS){const own=effective.filter(s=>s.r===k),resources=own.filter(s=>['mine','forest','harbor'].includes(s.type));const n=t=>own.filter(s=>s.type===t).length;assert.equal(n('town'),3);assert.equal(n('farm'),2);assert.equal(n('watchtower'),3);assert.equal(resources.length,4);assert.equal(own.length,100);assert.equal(own.filter(s=>s.type!=='land').length,12);assert.ok(own.every(s=>!s.richMine));assert.equal(economyModern(w,k).gold,30);mixes.add(['mine','forest','harbor'].map(n).join(','));
+ for(const r of resources){const old=w.site[r.id].owner;w.site[r.id].owner='mire';assert.equal(economyModern(w,k).gold,25);w.site[r.id].owner=old;}
  const saved=JSON.parse(JSON.stringify(w));assert.deepEqual(saved.layout,w.layout);
  }
 }
@@ -197,6 +197,12 @@ assert.equal(mixes.size,15);console.log('V51 all 15 resource combinations, four 
 
 // V52: population never directly creates gold; existing research and building income are preserved.
 for(const [create,read,step] of [[createWorld,economy,advance],[createModern,economyModern,advanceModern]]){
- const w=create(0,1234);w.raids={};const before=read(w,'sol').gold;w.site.sol0.pop+=100000;assert.equal(read(w,'sol').gold,before);w.site.sol0.b.tradepost=2;assert.equal(read(w,'sol').gold,before+20);const stock=w.realms.sol.gold;step(w,3600000);assert.equal(w.realms.sol.gold,stock+before+20);
+ const w=create(0,1234);w.raids={};const before=read(w,'sol').gold;w.site.sol0.pop+=100000;assert.equal(read(w,'sol').gold,before);w.site.sol0.b.tradepost=3;assert.equal(read(w,'sol').gold,before+20);const stock=w.realms.sol.gold;step(w,3600000);assert.equal(w.realms.sol.gold,stock+before+20);
 }
 console.log('V52 population-independent gold and hourly credit passed');
+
+// V53: one Trade Post per capital; no additional building in other locations.
+for(const [create,read,sites] of [[createWorld,economy,SITES],[createModern,economyModern,MODERN_SITES]]){
+ const w=create(0,1234);for(const k of ['sol','alder','frost']){assert.equal(w.site[k+'0'].b.tradepost,1);assert.equal(w.site[k+'0'].b.barracks,1);assert.equal(w.site[k+'0'].b.academy,1);assert.equal(w.site[k+'0'].b.granary,1);assert.equal(w.realms[k].gold,3220);assert.equal(w.realms[k].innovations,100);for(const s of sites.filter(s=>s.id!==k+'0'&&w.site[s.id].owner===k))assert.equal(w.site[s.id].b.tradepost,0);}
+}
+console.log('V53 capital Trade Posts and starting stocks passed');
