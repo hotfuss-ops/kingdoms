@@ -24,3 +24,9 @@ for(const level of [0,1,2,3,4,5,10]){rangeWorld.realms.sol.research.logistics=le
  sites.hole.type='town';assert.ok(!claimed().includes('hole'));sites.hole.type='land';hexes.hole.neighbors.pop();assert.ok(!claimed().includes('hole'));
  }
  console.log('V45 enclosed territory regression passed');
+
+// V56: verify real modern server battle, not only the pure simulator.
+for(const [n,expected,won] of [[100,0,false],[110,6,true]]){
+ const world=createWorld(0,1234);world.raids={};const target=SITES.find(s=>!REALMS.includes(s.r)&&['mine','forest','harbor'].includes(s.type)&&expeditionRoute(world,'sol',origin.id,s.id));assert.ok(target);world.site[target.id].troops=100;world.site[origin.id].troops=n;world.realms.sol.council.seats.marshal='aldric';apply(world,'sol','ATTACK',{from:origin.id,to:target.id,n},0);const order=world.orders.find(o=>o.type==='march');advance(world,order.end);const report=world.realms.sol.reports.find(x=>x.battle?.site===target.id).battle;assert.equal(report.won,won);assert.equal(report.as,expected);assert.equal(report.ds,won?0:5);assert.equal(report.p,won?1:0);assert.equal(world.site[target.id].owner,won?'sol':target.r);
+}
+console.log('V56 actual deterministic server battle passed');

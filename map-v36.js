@@ -211,6 +211,18 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
  }
 goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+ // V56: capital fixtures are derived from immutable site IDs; no save migration or build order needed.
+ function hasPalace(site){return !!site&&site.type==='town'&&['sol0','alder0','frost0'].includes(site.id);}
+ // Integer hundredths eliminate floating point tie errors. Partial survivors round up.
+ function deterministicBattle(a,d,attMultiplier=1,defMultiplier=1){
+  a=Math.max(0,Math.floor(a));d=Math.max(0,Math.floor(d));
+  const A=a*100,D=d*105,ap=Math.max(1,Math.round(attMultiplier*100)),dp=Math.max(1,Math.round(defMultiplier*100));
+  if(!a)return {won:false,al:0,dl:0,as:0,ds:d,rounds:0};
+  if(!d)return {won:true,al:0,dl:0,as:a,ds:0,rounds:0};
+  const ra=Math.ceil(D/ap),rd=Math.ceil(A/dp),won=ra<=rd;
+  const as=won?Math.ceil((A-(ra-1)*dp)/100):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/100));
+  return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
+ }
+globalThis.KingdomsV36={...MAP,hasPalace,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
