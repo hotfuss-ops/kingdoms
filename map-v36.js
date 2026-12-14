@@ -36,6 +36,21 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   const result={};for(const k of realms){const towns=sites.filter(s=>s.r===k&&s.type==='town'),cap=towns.find(s=>s.id===k+'0'),others=towns.filter(s=>s!==cap).sort((a,b)=>a.id.localeCompare(b.id));if(!cap||others.length!==2)throw Error('Expected three player settlements in '+k);const a=Math.floor(total*.5),b=Math.floor(total*.3);result[cap.id]=a;result[others[0].id]=b;result[others[1].id]=total-a-b;}return result;
  }
  const neutralNames={mire:['Mossbrook'],azure:['Starwell'],gild:['Copperford'],briar:['Rosebank','Foxglade'],red:['Redwater'],karag:['Stonehearth'],stone:['Millford','Hillmarket'],thorn:['Oakcross','Thistlebrook'],white:['Whiteford','Snowbrook']};
+ // Campaign seed settings are independent of live campaign state.
+ const campaignSeedDefaults=Object.freeze({neutralPopulation:1800,neutralSettlementsMin:2,neutralSettlementsMax:4,neutralPopulationVariation:.15,neutralGarrisonRate:.1,capitalTroops:250,towerTroops:50,otherTownTroops:0,barbPop:0,barbWarriors:50,barbRecruitHourly:3,raidInterval:24,raidFraction:1/3});
+ function campaignPopulationAllocation(total,count,variation=.15,random=Math.random){
+  if(!Number.isInteger(total)||total<count||!Number.isInteger(count)||count<2||count>4||!Number.isFinite(variation)||variation<0||variation>1)throw Error('Invalid settlement allocation');
+  const curves={2:[1200,600],3:[900,600,300],4:[750,500,350,200]};
+  const weights=curves[count].map(v=>v*(1+variation*(2*random()-1))),sum=weights.reduce((a,b)=>a+b,0);
+  const exact=weights.map(v=>1+(total-count)*v/sum),out=exact.map(Math.floor);
+  const order=exact.map((v,i)=>i).sort((a,b)=>(exact[b]-out[b])-(exact[a]-out[a])||a-b);
+  const remaining=total-out.reduce((a,b)=>a+b,0);for(let i=0;i<remaining;i++)out[order[i]]++;
+  return out.sort((a,b)=>b-a);
+ }
+ function campaignSettlementCount(min,max,random=Math.random){
+  if(!Number.isInteger(min)||!Number.isInteger(max)||min<2||max>4||min>max)throw Error('Invalid settlement count');
+  return min+Math.floor(random()*(max-min+1));
+ }
  function seedSettlements(sites,hexes,regions,rules){
   const byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
   const pp=playerPopulationSeeds(sites,rules.startPopulation??5000);
@@ -60,6 +75,6 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
  }
 goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements};
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount};
 
 })();
