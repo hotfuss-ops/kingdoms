@@ -7,12 +7,12 @@ for(const realm of REALMS){
  const towns=SITES.filter(s=>s.type==='town'&&world.site[s.id].owner===realm);
  assert.equal(towns.length,3);
  assert.equal(towns.reduce((n,s)=>n+world.site[s.id].pop,0),5000);
- assert.equal(world.realms[realm].gold,3220);
+ assert.equal(world.realms[realm].gold,1000);
  assert.ok(economy(world,realm).food>=0);
 }
 apply(world,'sol','BUILD',{siteId:'sol0',building:'granary'},0);
-assert.equal(world.realms.sol.gold,2869);
-assert.equal(world.realms.alder.gold,3220);
+assert.equal(world.realms.sol.gold,649);
+assert.equal(world.realms.alder.gold,1000);
 assert.throws(()=>apply(world,'alder','BUILD',{siteId:'sol0',building:'granary'},0));
 assert.throws(()=>apply(world,'sol','FAST_FORWARD',{hours:24},0));
 assert.throws(()=>apply(world,'sol','BUILD',{siteId:'sol0',building:'academy'},0));
@@ -203,6 +203,10 @@ console.log('V52 population-independent gold and hourly credit passed');
 
 // V53: one Trade Post per capital; no additional building in other locations.
 for(const [create,read,sites] of [[createWorld,economy,SITES],[createModern,economyModern,MODERN_SITES]]){
- const w=create(0,1234);for(const k of ['sol','alder','frost']){assert.equal(w.site[k+'0'].b.tradepost,1);assert.equal(w.site[k+'0'].b.barracks,1);assert.equal(w.site[k+'0'].b.academy,1);assert.equal(w.site[k+'0'].b.granary,1);assert.equal(w.realms[k].gold,3220);assert.equal(w.realms[k].innovations,100);for(const s of sites.filter(s=>s.id!==k+'0'&&w.site[s.id].owner===k))assert.equal(w.site[s.id].b.tradepost,0);}
+ const w=create(0,1234);for(const k of ['sol','alder','frost']){assert.equal(w.site[k+'0'].b.tradepost,1);assert.equal(w.site[k+'0'].b.barracks,1);assert.equal(w.site[k+'0'].b.academy,1);assert.equal(w.site[k+'0'].b.granary,1);assert.equal(w.realms[k].gold,1000);assert.equal(w.realms[k].innovations,100);for(const s of sites.filter(s=>s.id!==k+'0'&&w.site[s.id].owner===k))assert.equal(w.site[s.id].b.tradepost,0);}
 }
 console.log('V53 capital Trade Posts and starting stocks passed');
+
+// V54: starting treasury defaults migrate, but existing balances and custom defaults survive.
+const oldTreasury=globalThis.KingdomsV36.populationRules({startGold:3220});assert.equal(oldTreasury.startGold,1000);assert.equal(globalThis.KingdomsV36.populationRules({startGold:2480,startTimber:740}).startGold,1000);assert.equal(globalThis.KingdomsV36.populationRules({startGold:1500}).startGold,1500);assert.equal(globalThis.KingdomsV36.populationRules({...oldTreasury,startGold:3220}).startGold,3220);
+const existing=createModern(0,1234);existing.realms.sol.gold=4321;advanceModern(existing,0);assert.equal(existing.realms.sol.gold,4321);assert.equal(economyModern(existing,'sol').gold,30);
