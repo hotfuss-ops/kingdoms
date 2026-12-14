@@ -1,0 +1,119 @@
+name: V55 interface verification
+on:
+  push:
+    branches: [v55-compact-settlement-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+          node --check multiplayer-client.js
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Browser and isolated multiplayer presentation
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v55-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:8787',publicHost='https://kingdoms.swkraths89.workers.dev';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            const data=await r.json();assert.ok(r.ok,path+' '+r.status);return data;
+          }
+          const health=await call('/api/health');assert.equal(health.version,55);assert.equal(health.economyVersion,54);
+          const browser=await chromium.launch();
+          const errors=[];
+          async function startTest(w,h){
+            const page=await browser.newPage({viewport:{width:w,height:h}});
+            page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(base,{waitUntil:'domcontentloaded'});
+            assert.match(await page.locator('.menu-version').innerText(),/V55/);
+            await page.getByRole('button',{name:/Test Mode/}).click();
+            await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+            return page;
+          }
+          async function city(page,file){
+            await page.evaluate(()=>tab('Kingdom'));
+            await page.locator('.citycard summary').first().click();
+            const table=page.locator('.citycard[open] .citytable-v55').first();
+            assert.equal(await table.locator('.cityrow').count(),5);
+            assert.deepEqual(await table.locator('.citytable-head span').allTextContents(),['Building','Current','Upgraded','']);
+            assert.equal(await table.locator('.prodchip').count(),0);
+            assert.equal(await page.locator('.citycard[open] .city-facts [data-icon="population"]').count(),1);
+            assert.equal(await page.locator('.citycard[open] .city-facts [data-icon="footmen"]').count(),1);
+            const fit=await table.evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth,columns:getComputedStyle(e.querySelector('.cityrow')).gridTemplateColumns}));
+            console.log('V55 city table',file,JSON.stringify(fit));assert.ok(fit.scroll<=fit.client+2);
+            await table.scrollIntoViewIfNeeded();
+            await page.screenshot({path:'qa-screenshots/'+file+'.png'});
+            await table.getByRole('button',{name:'Build',exact:true}).first().click();
+            assert.equal(await page.locator('#buildConfirmModal').evaluate(e=>e.open),true);
+            assert.equal(await page.locator('#buildConfirmCost [data-icon="gold"]').count(),1);
+            assert.equal(await page.locator('#buildConfirmCost [data-icon="hourglass"]').count(),1);
+            assert.ok(!(await page.locator('#buildConfirmModal').innerText()).match(/Base output|Current|After upgrade/));
+            await page.screenshot({path:'qa-screenshots/'+file+'-build.png'});
+            await page.getByRole('button',{name:'Cancel',exact:true}).click();
+            await page.locator('.hud-clickable').click();
+            assert.equal(await page.evaluate(()=>current),'Army');assert.ok(await page.locator('#armiesInTransit').count());
+            await page.evaluate(()=>tab('Innovations'));
+            assert.deepEqual(await page.locator('.innovation-grid-v55 .innovation-head').allTextContents(),['Innovation','Current','Upgraded','Cost']);
+            assert.equal(await page.locator('.innovation-name').count(),7);
+          }
+          try{
+            const page=await startTest(1440,900);
+            await city(page,'desktop-city');
+            await page.screenshot({path:'qa-screenshots/innovations.png'});
+            await page.evaluate(()=>{tab('World Map');mapFit();});
+            await page.waitForTimeout(300);
+            const labels=await page.evaluate(()=>[...document.querySelectorAll('#persistentMap .regionlabel')].map(e=>({realm:e.dataset.realm,text:e.textContent,x:+e.getAttribute('x'),y:+e.getAttribute('y'),screen:parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a})));
+            console.log('V55 fit labels',JSON.stringify(labels));assert.equal(labels.length,12);assert.ok(labels.every(x=>x.screen<=17.2&&!x.text.startsWith('KINGDOM OF')));
+            await page.screenshot({path:'qa-screenshots/map-fit.png'});
+            const zoom=await page.evaluate(()=>{setMapZoom(2);let e=document.querySelector('[data-realm="sol"].regionlabel');const medium=parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a;setMapZoom(9);e=document.querySelector('[data-realm="sol"].regionlabel');const high=parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a;const stage=mapWrap().querySelector('.interactive-stage');centerMapPoint(mapWrap(),+e.getAttribute('x'),+e.getAttribute('y'));return {medium,high};});
+            console.log('V55 zoom label pixels',JSON.stringify(zoom));assert.ok(zoom.high<=17.2&&zoom.high<zoom.medium);
+            await page.screenshot({path:'qa-screenshots/map-zoom.png'});
+            const overlaps=await page.evaluate(()=>{const markers=[...document.querySelectorAll('#persistentMap .site')];const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;setMapZoom(1);return [...document.querySelectorAll('#persistentMap .regionlabel')].map(e=>({realm:e.dataset.realm,overlaps:markers.filter(m=>{const b=m.getBBox(),site=byId(m.id.slice(5));return site&&overlap(e.getBBox(),{x:b.x+site.x,y:b.y+site.y,width:b.width,height:b.height});}).length}));});
+            console.log('V55 label marker intersections',JSON.stringify(overlaps));assert.ok(overlaps.filter(x=>['sol','alder','frost'].includes(x.realm)).every(x=>x.overlaps===0));
+            const chosen=await page.evaluate(()=>{const sources=armySources(),pairs=sources.flatMap(a=>sites.filter(s=>s.type==='barbarian'&&state.site[s.id].owner!==myRealm).map(s=>({a,s,r:route(a.id,s.id)})).filter(x=>x.r&&x.r.hours));const pair=pairs[0]||sources.flatMap(a=>sites.filter(s=>s.type!=='land'&&state.site[s.id].owner!==myRealm).map(s=>({a,s,r:route(a.id,s.id)})).filter(x=>x.r&&x.r.hours))[0];if(!pair)throw Error('No reachable target');selectArmyOrigin(pair.a.id);chooseTarget(pair.s.id);const f=arrivalForecast(pair.s,pair.r),model=battleModel(amount,f.total,pair.s.type==='town'?fortLevel(pair.s.id):0);return {target:pair.s.name,forecast:f,expected:[rangeText(model.lose.d),rangeText(model.lose.a),rangeText(model.win.d),rangeText(model.win.a)]};});
+            console.log('V55 battle arrival forecast',JSON.stringify(chosen));
+            assert.ok(await page.locator('.battle-preview').isVisible());
+            assert.deepEqual(await page.locator('.battle-loss b').allTextContents(),chosen.expected);
+            assert.equal(await page.locator('.battle-emblem [data-icon="battle"]').count(),1);
+            await page.screenshot({path:'qa-screenshots/battle-preview.png'});
+            await page.close();
+            const mobile=await startTest(390,844);await city(mobile,'mobile-city');await mobile.close();
+            const c=await call('/api/games',{name:'V55 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+            try{
+              await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
+              const v=await call(p+'/view?mapVersion=2&economyVersion=54',undefined,t);
+              assert.equal(v.resources.gold,1000);assert.equal(v.income.gold,30);assert.ok(!('b' in v.site.alder0));assert.ok(!('troops' in v.site.alder0));
+              const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+              await ctx.addInitScript(({id,t})=>{localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token:t,name:'Audit'}}));},{id:c.lobby.id,t});
+              await ctx.route(publicHost+'/api/**',async route=>{const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});});
+              const mp=await ctx.newPage();mp.on('pageerror',e=>errors.push(e.message));await mp.goto(base+'/?game='+c.lobby.id);
+              await mp.waitForFunction(()=>multiplayerRunning&&!document.getElementById('gameShell').hidden);
+              const privateInfo=await mp.evaluate(()=>{const s=byId('alder0'),f=arrivalForecast(s,{hours:3});const html=battlePreviewCard(s,{hours:3},100);return {f,hidden:html.includes('Recruitment hidden'),unknown:html.includes('Unknown'),odds:html.includes('Odds unavailable')};});
+              assert.deepEqual(privateInfo,{f:{hidden:true},hidden:true,unknown:true,odds:true});
+              await city(mp,'multiplayer-city');await ctx.close();
+            }finally{await call(p+'/delete',{confirm:c.lobby.id},t);}
+            assert.deepEqual(errors,[]);
+            console.log('V55 visual and multiplayer compatibility checks passed');
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v55-interface-screens
+          path: qa-screenshots
+          if-no-files-found: warn

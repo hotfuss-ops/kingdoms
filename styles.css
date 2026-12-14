@@ -465,3 +465,82 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .model-subtitle{margin-top:20px}.model-table-scroll{overflow-x:auto;margin-top:8px}.model-table-scroll table{min-width:760px}.model-note{font-size:12px;line-height:1.5;color:#e4c283;border-left:2px solid #bba06a;padding:9px 12px;margin:12px 0;background:#33352a}.model-formulas{margin-top:12px;font-size:12px}.model-formulas summary{cursor:pointer;color:var(--gold);padding:8px 0}.model-formulas>div{display:grid;grid-template-columns:minmax(160px,1fr) 2fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.model-formulas code{color:#c9d3c4;overflow-wrap:anywhere;white-space:normal}
 @media(max-width:850px){#gameShell.admin-page #main{padding:12px}#gameShell.admin-page .game-model{padding:12px}.model-systems{grid-template-columns:1fr}.model-column-labels,.model-lane{grid-template-columns:minmax(0,1fr) 18px minmax(100px,.65fr) 18px minmax(0,1fr);gap:5px}.model-lane{padding:6px}.model-item{padding:5px;gap:5px}.model-item>svg,.model-item>.model-research-icon,.model-item>.site-mini-art{width:20px;height:20px;flex-basis:20px}.model-item b{font-size:11px}.model-item span:not(.model-research-icon){font-size:10px}.model-stock strong{font-size:20px}.model-stock h4{font-size:14px}}
 @media(max-width:520px){.model-column-labels{display:none}.model-lane{grid-template-columns:1fr;gap:5px;padding:9px}.model-arrow{transform:rotate(90deg);height:22px;line-height:22px}.model-sources,.model-uses{grid-template-columns:repeat(2,minmax(0,1fr))}.model-stock{padding:8px;display:grid;grid-template-columns:30px 1fr auto;align-items:center;text-align:left;gap:4px 8px}.model-stock .metric-icon{width:28px;height:28px;margin:0;grid-row:span 2}.model-stock h4{margin:0}.model-stock strong{grid-row:span 2;grid-column:3}.model-stock span{margin:0;grid-column:2}.model-heading h3{font-size:24px}.model-formulas>div{grid-template-columns:1fr}}
+
+
+/* V55: canonical metric artwork, aligned comparisons and scale-independent map labels. */
+.citydetails{padding:9px 10px 12px}
+.city-facts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0 10px;border-bottom:1px solid #ffffff0f;margin-bottom:4px}
+.city-facts>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px}
+.city-facts small{color:#bac6ad;font-size:10px}
+.citytable.citytable-v55{gap:0;min-width:0}
+#gameShell .citytable-v55 .cityrow{display:grid;grid-template-columns:minmax(64px,1.3fr) minmax(46px,.9fr) minmax(53px,.9fr) minmax(42px,auto);gap:6px;align-items:center;padding:9px 0}
+#gameShell .citytable-v55 .citytable-head{font-size:10px;color:#c5b68f;font-weight:600;letter-spacing:0;padding:7px 0;border-bottom:1px solid #b9a16b50}
+.citytable-head>span:nth-child(2),.citytable-head>span:nth-child(3){text-align:right}
+.city-current,.city-upgraded{display:flex;justify-content:flex-end;align-items:center;min-width:0;font-variant-numeric:tabular-nums}
+.city-output{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;font-weight:500;line-height:1.3;background:none;border:0;padding:0}
+.city-output .metric-icon{width:18px;height:18px;flex:none}
+.city-upgraded,.innovation-next{color:#b4d2a3}
+.citytable-v55 .citycell strong{font-size:13px;font-weight:600;overflow-wrap:normal}
+.citytable-v55 .citycell small{font-size:10px;color:#a6b0a7}
+.citytable-v55 .city-build{padding:7px 10px;min-height:32px;font-size:11px;white-space:nowrap}
+.citytable-v55 .actioncol>small{font-size:9px;text-align:right}
+#buildConfirmModal{width:min(300px,calc(100% - 24px));padding:20px}
+#buildConfirmModal h3{margin:0 0 16px}
+#buildConfirmCost{display:flex;justify-content:space-evenly;gap:20px;padding:12px 0 20px}
+#buildConfirmCost>span{display:flex;align-items:center;gap:6px;font-size:17px}
+#buildConfirmCost .metric-icon{width:23px;height:23px}
+.build-confirm-actions{display:flex;justify-content:flex-end;gap:8px}
+.hud-metric.hud-clickable{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;text-align:left}
+.hud-metric.hud-clickable:hover,.hud-metric.hud-clickable:focus-visible{background:#ffffff0b;outline:1px solid #bda875;border-radius:4px}
+.hud-clickable .metric-values small{text-decoration:underline;text-underline-offset:2px}
+#armiesInTransit{scroll-margin:10px}
+#gameShell .innovation-grid-v55{grid-template-columns:minmax(72px,1.4fr) minmax(45px,1fr) minmax(53px,1fr) minmax(48px,.8fr);gap:0 6px;min-width:0}
+.innovation-grid-v55 .innovation-head:nth-child(2),.innovation-grid-v55 .innovation-head:nth-child(3),.innovation-grid-v55 .innovation-impact{text-align:right}
+.innovation-grid-v55 .innovation-head:last-child{text-align:right}
+.innovation-grid-v55 .innovation-name>span:last-child{min-width:0}
+.innovation-grid-v55 .innovation-name small{display:block;color:#a9b5a7;font-size:10px}
+.innovation-grid-v55 .innovation-name strong{overflow-wrap:anywhere}
+.innovation-grid-v55 .innovation-impact .city-output{font-size:11px}
+.innovation-grid-v55 .innovation-upgrade{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;width:100%;padding:6px 3px}
+.innovation-grid-v55 .innovation-upgrade .metric-icon{width:14px;height:14px}
+.council-ruler .metric-icon{height:1.25em;width:1.25em;vertical-align:middle}
+.chronicle-seal .metric-icon{height:1.5em;width:1.5em}
+.tile-filter .site-mini-art,.tile-filter .metric-icon,.site-choice-icon svg{width:18px;height:18px;vertical-align:middle}
+.popup-kind .site-mini-art,.popup-kind .metric-icon{width:30px;height:30px}
+#gameShell .mapstage .regionlabel{font-family:Georgia,serif;font-weight:600;font-size:var(--realm-label-font,26px);letter-spacing:.065em;fill:#332b20;stroke:#e6dbc1;stroke-width:.075em;stroke-opacity:.9;paint-order:stroke;text-anchor:middle;pointer-events:none}
+#gameShell .map-popup.battle-popup{width:min(350px,calc(100% - 12px));padding:10px 12px;font-size:12px}
+#gameShell .battle-popup .map-popup-header h3{font-size:16px}
+#gameShell .battle-popup label{font-size:11px}
+#gameShell .battle-popup .popup-action{font-size:12px;padding:6px 8px;min-height:30px}
+.battle-travel{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 0}
+.battle-preview{border-top:1px solid #aa855c80;border-bottom:1px solid #aa855c80;padding:4px 0 6px;margin:2px 0 7px;font-variant-numeric:tabular-nums}
+.battle-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,.7fr) minmax(0,1fr);align-items:center;text-align:center;gap:6px;padding:6px 0}
+.battle-columns>small{font-size:10px;color:#755733;line-height:1.15}
+.battle-heading>div:not(.battle-emblem){display:flex;flex-direction:column;gap:3px}
+.battle-heading small{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#896d48}
+.battle-heading strong{font:600 16px/1.1 Georgia,serif;overflow-wrap:anywhere;color:#573c27}
+.battle-emblem{display:flex;justify-content:center;align-items:center}
+#gameShell .battle-emblem .metric-icon{width:42px;height:42px}
+.battle-arrival b{display:flex;justify-content:center;align-items:center;gap:4px;font-size:16px}
+.battle-recruitment{font-size:10px;color:#785b3c;padding-top:0}
+.battle-chance{border-top:1px solid #bc986456;border-bottom:1px solid #bc986456}
+.battle-chance b{font:600 20px Georgia,serif;color:#5b613b}
+.battle-loss{border-bottom:1px solid #bc98643a}
+.battle-loss b{font-size:13px;color:#85483c}
+.battle-disclaimer{display:block;font-size:10px;line-height:1.25;color:#796044;margin-top:6px;text-align:center}
+@media(max-width:850px){
+ #gameShell .citytable-v55 .cityrow{gap:4px;padding:7px 0}
+ #gameShell .citytable-v55 .city-output{font-size:11px}
+ #gameShell .citytable-v55 .citycell strong{font-size:12px}
+ #gameShell .citytable-v55 .city-build{padding:5px 6px}
+}
+@media(max-width:620px){
+ .strategy-layout #leftDrawer{width:min(94%,440px);height:auto;max-height:calc(100% - 26px);bottom:24px}
+ #gameShell .citytable-v55 .cityrow{grid-template-columns:minmax(58px,1.1fr) minmax(44px,.85fr) minmax(48px,.85fr) minmax(39px,auto);gap:3px}
+ #gameShell .citytable-v55 .city-output .metric-icon{width:14px;height:14px}
+ #gameShell .citytable-v55 .city-output{font-size:10px}
+ #gameShell .citytable-v55 .citycell strong{font-size:11px}
+ #gameShell .citytable-v55 .citytable-head{font-size:9px}
+ #gameShell .innovation-grid-v55 .innovation-impact .city-output{font-size:10px}
+ #gameShell .map-popup.battle-popup{padding:8px;max-width:calc(100% - 12px)}
+}
