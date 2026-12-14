@@ -544,3 +544,29 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
  #gameShell .innovation-grid-v55 .innovation-impact .city-output{font-size:10px}
  #gameShell .map-popup.battle-popup{padding:8px;max-width:calc(100% - 12px)}
 }
+
+
+/* V56 Chronicle: compact rows, persistent server receipt, existing information only. */
+#chronicleOverlay [hidden]{display:none!important}
+#chronicleConnection:empty{display:none}
+#chronicleConnection{font-size:10px;color:#625b40;padding:4px 2px;border-bottom:1px solid #aa855c55}
+#chronicleConnection.disconnected{color:#982f25;font-weight:600}
+#chronicleCommand{padding:7px 5px;margin:4px 0;border-left:3px solid #728151;background:#f7e6bc66;line-height:1.3}
+#chronicleCommand b,#chronicleCommand small{display:block;overflow-wrap:anywhere}
+#chronicleCommand small{font-size:10px;margin-top:3px}
+#chronicleCommand[data-phase="unknown"],#chronicleCommand[data-phase="rejected"],#chronicleCommand[data-phase="conflict"],#chronicleCommand[data-phase="update"],#chronicleCommand[data-phase="auth"],#chronicleCommand[data-phase="missing"],#chronicleCommand[data-phase="confirmed-stale"]{border-left-color:#ac4c3e}
+#chronicleFilters{display:flex;flex-wrap:wrap;gap:3px;padding:5px 0;border-bottom:1px solid #a68b5550}
+.chronicle-filter{font:600 10px/1.2 system-ui,sans-serif;color:#654729;background:transparent;border:1px solid transparent;padding:4px 5px;cursor:pointer;border-radius:3px}
+.chronicle-filter.active{border-color:#9c794a;background:#ab86542b}
+.chronicle-filter:focus-visible,#chronicleThreat:focus-visible{outline:2px solid #8a653d}
+#chronicleThreat{display:flex;align-items:center;gap:5px;width:100%;text-align:left;color:#852d24;background:#a94e3920;border:1px solid #ad6551;padding:6px;margin:5px 0;cursor:pointer}
+#chronicleThreat>span{flex:1;min-width:0}
+#chronicleThreat small{display:block;font-size:10px}
+#chronicleThreat>b{white-space:nowrap;font-size:10px}
+#chronicleThreat .metric-icon,.chronicle-order .metric-icon{width:18px;height:18px;flex:none}
+.royal-scroll .chronicle-order{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:5px;padding:6px 2px}
+.chronicle-order-name{min-width:0}
+.chronicle-order-name b{display:block;font-size:11px;font-weight:650;overflow-wrap:anywhere}
+.chronicle-order-name small{display:block;font-size:9px;color:#806747}
+.chronicle-eta{font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chronicle-hostile .chronicle-order-name b,.chronicle-hostile .chronicle-eta{color:#9e3f30}
