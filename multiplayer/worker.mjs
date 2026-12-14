@@ -10,6 +10,7 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control
 const error=(status,code,message)=>json({error:{code,message}},status);
 const newToken=()=>crypto.randomUUID()+crypto.randomUUID();
 const CODE_LIFETIME=24*3600000;
+const MAX_CAMPAIGNS=4;
 const codePattern=/^\d{5}$/;
 function registry(env){return env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('invitation-registry-v1'));}
 async function registryRequest(env,action,data){
@@ -43,7 +44,14 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:43,syncVersion:1,mapVersion:2,economyVersion:43});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:43,syncVersion:1,mapVersion:2,economyVersion:43,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/account'&&['GET','POST'].includes(request.method)){
+        const auth=request.headers.get('Authorization')||'';
+        if(!/^Bearer [a-f0-9]{64}$/.test(auth))throw new LobbyError(401,'ACCOUNT_KEY','A private account key is required.');
+        const accountId=await hashToken('kingdoms-account-v1:'+auth.slice(7));
+        const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('account:'+accountId));
+        response=await stub.fetch(new Request('https://campaign.internal/account',{method:request.method,headers:{'Content-Type':'application/json'},body:request.method==='POST'?request.body:undefined}));
+      }
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names before reserving an invitation.
@@ -55,7 +63,7 @@ export default {
           const invitation=await reserved.json();
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
           response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation}),headers:{'Content-Type':'application/json'}}));
-          if(!response.ok)await registryRequest(env,'release-code',{id,code:invitation.code}).catch(()=>{});
+          if(!response.ok)await registryRequest(env,'release-campaign',{id,code:invitation.code}).catch(()=>{});
         }
       }else if(/^\/api\/join\/\d{5}$/.test(path)&&request.method==='POST'){
         const code=path.split('/').at(-1), body=await payload(request);
@@ -69,12 +77,13 @@ export default {
           response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:body.name,code,joinToken:body.joinToken})}));
         }
       }else{
-        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions))?$/i);
+        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions|delete))?$/i);
         if(!match)response=error(404,'NOT_FOUND','Unknown endpoint.');
         else{
           const [,id,action]=match;
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id.toLowerCase()));
           response=await stub.fetch(new Request('https://campaign.internal/'+(action||'lobby')+'/'+id.toLowerCase()+new URL(request.url).search,{method:request.method,headers:request.headers,body:request.method==='POST'?request.body:undefined}));
+          if(action==='delete'&&response.ok){const result=await response.json();const released=await registryRequest(env,'release-campaign',{id:id.toLowerCase(),code:result.code});if(!released.ok)throw new LobbyError(503,'SLOT_RELEASE','Campaign deleted, but its slot could not be released. Retry deletion.');response=json({deleted:true});}
         }
       }
     }catch(e){response=respondError(e);}
@@ -91,15 +100,59 @@ export class Campaign extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS lobby (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS world (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS commands (member TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(member,id))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_tracking (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS deleted_campaign (singleton INTEGER PRIMARY KEY CHECK(singleton=1), host_hash TEXT NOT NULL)');
+  }
+  async handleAccount(request){
+    // Account credentials select a private Durable Object. Only encrypted campaign
+    // records are stored; the encryption key never needs to be stored server-side.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_sessions (id TEXT PRIMARY KEY, ciphertext TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
+    const exists=()=>[...this.sql.exec('SELECT singleton FROM account_meta WHERE singleton=1')].length>0;
+    if(request.method==='GET')return exists()?json({sessions:[...this.sql.exec('SELECT id,ciphertext FROM account_sessions')]}):error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
+    if(request.method!=='POST')return error(405,'METHOD','Method not allowed.');
+    const body=await payload(request);
+    if(body.action==='create'){this.sql.exec('INSERT OR IGNORE INTO account_meta(singleton) VALUES(1)');return json({ok:true});}
+    if(!exists())return error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
+    if(typeof body.id!=='string'||! /^[a-f0-9]{32}$/.test(body.id))return error(400,'INVALID_ID','Invalid campaign ID.');
+    if(body.action==='remove'){
+      this.sql.exec('DELETE FROM account_sessions WHERE id=?',body.id);
+    }else if(body.action==='save'){
+      if(typeof body.ciphertext!=='string'||body.ciphertext.length>3000||! /^[A-Za-z0-9+/=]+$/.test(body.ciphertext))return error(400,'INVALID_RECORD','Invalid encrypted session.');
+      const count=[...this.sql.exec('SELECT COUNT(*) AS n FROM account_sessions')][0].n;
+      if(count>=100&&! [...this.sql.exec('SELECT id FROM account_sessions WHERE id=?',body.id)].length)return error(409,'ACCOUNT_FULL','Account campaign limit reached.');
+      this.sql.exec('INSERT INTO account_sessions(id,ciphertext) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET ciphertext=excluded.ciphertext',body.id,body.ciphertext);
+    }else return error(400,'INVALID_ACTION','Invalid account action.');
+    return json({ok:true});
   }
   async handleRegistry(action,request){
     const body=await payload(request),now=Date.now();
     // Only the Worker can route requests here; public endpoints cannot address this object.
     this.sql.exec('CREATE TABLE IF NOT EXISTS invite_codes (code TEXT PRIMARY KEY, game_id TEXT NOT NULL, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS invite_attempts (ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_slots (id TEXT PRIMARY KEY)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_slot_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
     return this.storage.transactionSync(()=>{
+      // Import the still-known legacy invitations once, including expired codes
+      // still present. Older running worlds register themselves at their next alarm.
+      if(![...this.sql.exec('SELECT singleton FROM campaign_slot_meta WHERE singleton=1')].length){
+        this.sql.exec('INSERT OR IGNORE INTO campaign_slots(id) SELECT DISTINCT game_id FROM invite_codes');
+        this.sql.exec('INSERT INTO campaign_slot_meta(singleton) VALUES(1)');
+      }
+      if(action==='track-campaign'){
+        if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
+        this.sql.exec('INSERT OR IGNORE INTO campaign_slots(id) VALUES(?)',body.id);
+        return json({ok:true});
+      }
+      if(action==='release-campaign'){
+        if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
+        this.sql.exec('DELETE FROM campaign_slots WHERE id=?',body.id);
+        this.sql.exec('DELETE FROM invite_codes WHERE game_id=?',body.id);
+        return json({ok:true});
+      }
       if(action==='reserve-code'){
         if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
+        if([...this.sql.exec('SELECT COUNT(*) AS n FROM campaign_slots')][0].n>=MAX_CAMPAIGNS)return error(409,'CAMPAIGN_LIMIT','Maximum of four campaigns reached. Delete an existing campaign before creating a new one.');
         this.sql.exec('DELETE FROM invite_codes WHERE expires<=?',now);
         // Choose a random start and probe without ever overwriting another active lobby.
         const start=crypto.getRandomValues(new Uint32Array(1))[0]%100000;
@@ -108,6 +161,7 @@ export class Campaign extends DurableObject {
           if([...this.sql.exec('SELECT code FROM invite_codes WHERE code=?',code)].length)continue;
           const expiresAt=now+CODE_LIFETIME;
           this.sql.exec('INSERT INTO invite_codes(code,game_id,expires) VALUES(?,?,?)',code,body.id,expiresAt);
+          this.sql.exec('INSERT INTO campaign_slots(id) VALUES(?)',body.id);
           return json({code,expiresAt});
         }
         return error(503,'CODES_FULL','No invitation codes available. Try again later.');
@@ -148,8 +202,15 @@ export class Campaign extends DurableObject {
     const entry=this.projections.current(w,k,now,view);
     return {...entry.state,revision:now,serverNow:now};
   }
+  async trackCampaign(){
+    const lobby=this.readLobby();if(!lobby||[...this.sql.exec('SELECT singleton FROM campaign_tracking WHERE singleton=1')].length)return;
+    const response=await registryRequest(this.env,'track-campaign',{id:lobby.id});
+    if(!response.ok)throw new Error('Campaign registry unavailable');
+    this.sql.exec('INSERT OR IGNORE INTO campaign_tracking(singleton) VALUES(1)');
+  }
   async schedule(){
     const cached=this.readWorld();if(!cached)return;
+    await this.trackCampaign();
     const t=Math.max(Date.now()+1,cached.due);
     if(this.alarmAt===t)return;
     const old=await this.storage.getAlarm();if(old===null||old!==t)await this.storage.setAlarm(t);this.alarmAt=t;
@@ -159,12 +220,13 @@ export class Campaign extends DurableObject {
   async handle(request){
     try{
       const url=new URL(request.url),[,action,id]=url.pathname.split('/');
-      if(request.method==='POST'&&['reserve-code','resolve-code','release-code'].includes(action))return await this.handleRegistry(action,request);
+      if(action==='account')return await this.handleAccount(request);
+      if(request.method==='POST'&&['reserve-code','resolve-code','release-code','track-campaign','release-campaign'].includes(action))return await this.handleRegistry(action,request);
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
         const lobby=this.readLobby();
         if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
-        if(action==='lobby')return json(lobbyView(lobby,hash));
+        if(action==='lobby'){const result=lobbyView(lobby,hash);await this.trackCampaign();return json(result);}
         const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');
         const cached=this.readWorld();if(!cached)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');
         const now=Math.max(Date.now(),cached.world.processedThrough);
@@ -176,7 +238,7 @@ export class Campaign extends DurableObject {
         await this.schedule();
         return world?json(this.projection(world,p.kingdom,now,url.searchParams.get('sync')==='1',url.searchParams.get('since'))):error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.');
       }
-      if(request.method!=='POST'||!['create','join','claim','start','actions'].includes(action))return error(405,'METHOD','Method not allowed.');
+      if(request.method!=='POST'||!['create','join','claim','start','actions','delete'].includes(action))return error(405,'METHOD','Method not allowed.');
       const body=await payload(request);
       if(action==='create'||action==='join'){
         const supplied=action==='join'?body.joinToken:undefined;
@@ -185,7 +247,7 @@ export class Campaign extends DurableObject {
         const view=this.storage.transactionSync(()=>{
           let lobby=this.load();
           if(action==='create'){
-            if(lobby)throw new LobbyError(409,'EXISTS','Game already exists.');
+            if(lobby||[...this.sql.exec('SELECT singleton FROM deleted_campaign WHERE singleton=1')].length)throw new LobbyError(409,'EXISTS','Game already exists or was deleted.');
             lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null);
           }else{
             if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
@@ -195,11 +257,30 @@ export class Campaign extends DurableObject {
             joinLobby(lobby,playerId,body.name,hash);
           }
           this.save(lobby);
+          if(action==='create')this.sql.exec('INSERT OR IGNORE INTO campaign_tracking(singleton) VALUES(1)');
           return lobbyView(lobby,hash);
         });
         return json({sessionToken:token,lobby:view},201);
       }
       const hash=await authHash(request);
+      if(action==='delete'){
+        const lobby=this.load();
+        if(!lobby){const prior=[...this.sql.exec('SELECT host_hash FROM deleted_campaign WHERE singleton=1')][0];if(prior?.host_hash===hash&&body.confirm===id)return json({deleted:true});throw new LobbyError(404,'NOT_FOUND','Game not found.');}
+        if(member(lobby,hash).id!==lobby.hostId)throw new LobbyError(403,'HOST_ONLY','Only the host can permanently delete the campaign.');
+        if(body.confirm!==id)throw new LobbyError(400,'CONFIRM_REQUIRED','Confirm the campaign identifier.');
+        // Clear persisted simulation and command history before cancelling the alarm.
+        // If alarm cancellation fails, its next invocation sees no world and cannot reschedule.
+        this.storage.transactionSync(()=>{
+          this.worldCache=null;this.lobbyCache=null;
+          this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)',hash);
+          this.sql.exec('DELETE FROM commands');
+          this.sql.exec('DELETE FROM world');
+          this.sql.exec('DELETE FROM lobby');
+        });
+        this.projections=new ProjectionCache();this.alarmAt=null;
+        await this.storage.deleteAlarm().catch(()=>{});
+        return json({deleted:true,code:lobby.invitation?.code??null});
+      }
       if(action==='actions'){
         if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','Gameplay is disabled.');
         if(typeof body.commandId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(body.commandId)||typeof body.kind!=='string')throw new LobbyError(400,'INVALID_COMMAND','Invalid command identifier or kind.');
