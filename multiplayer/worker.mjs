@@ -12,20 +12,23 @@ const error=(status,code,message)=>json({error:{code,message}},status);
 const newToken=()=>crypto.randomUUID()+crypto.randomUUID();
 const CODE_LIFETIME=24*3600000;
 const MAX_CAMPAIGNS=4;
+// Owner-approved reset of campaigns already present on 2026-12-14; never targets newer games.
+const APPROVED_RESET_CUTOFF=Date.parse('2026-12-14T21:47:00Z');
+const resetHost=request=>new URL(request.url).hostname==='kingdoms.swkraths89.workers.dev';
 const codePattern=/^\d{5}$/;
 function registry(env){return env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('invitation-registry-v1'));}
 async function registryRequest(env,action,data){
   return registry(env).fetch(new Request('https://campaign.internal/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}));
 }
 // Reconcile outside the registry object's serialized request, avoiding a registry/campaign lock cycle.
-async function reconcileCapacity(env){
+async function reconcileCapacity(env,approvedReset=false){
  const list=await registryRequest(env,'list-slots',{});
  if(!list.ok)throw new LobbyError(503,'REGISTRY_UNAVAILABLE','Campaign capacity is temporarily unavailable.');
- const {slots}=await list.json(),cleaned={staleReservation:0,expiredTest:0,unusedLobby:0};let unverified=0;const observed=new Map();
+ const {slots}=await list.json(),cleaned={staleReservation:0,expiredTest:0,unusedLobby:0,approvedReset:0};let unverified=0;const observed=new Map();
  for(const slot of slots){
   try{
    const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(slot.id));
-   const r=await stub.fetch(new Request('https://campaign.internal/reconcile-slot/'+slot.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reservedAt:slot.reservedAt})}));
+   const r=await stub.fetch(new Request('https://campaign.internal/reconcile-slot/'+slot.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reservedAt:slot.reservedAt,approvedReset})}));
    if(!r.ok){unverified++;continue;}
    const {reason,state}=await r.json();observed.set(slot.id,state);if(!reason)continue;
    const released=await registryRequest(env,'release-campaign',{id:slot.id});
@@ -68,7 +71,7 @@ export default {
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
       else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:56,syncVersion:1,mapVersion:2,economyVersion:56,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
-      else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env));
+      else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
         response=await registryRequest(env,request.method==='GET'?'get-settings':'save-settings',request.method==='POST'?await payload(request):{});
@@ -86,7 +89,7 @@ export default {
         if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(body.name.trim()))throw new LobbyError(400,'INVALID_NAME','Use 1–32 printable characters.');
         const id=crypto.randomUUID().replaceAll('-','');
         let reserved=await registryRequest(env,'reserve-code',{id});
-        if(reserved.status===409){await reconcileCapacity(env);reserved=await registryRequest(env,'reserve-code',{id});}
+        if(reserved.status===409){await reconcileCapacity(env,resetHost(request));reserved=await registryRequest(env,'reserve-code',{id});}
         if(!reserved.ok)response=reserved;
         else{
           const invitation=await reserved.json();
@@ -283,9 +286,16 @@ export class Campaign extends DurableObject {
       if(action==='account')return await this.handleAccount(request);
       if(request.method==='POST'&&['reserve-code','resolve-code','release-code','track-campaign','release-campaign','get-settings','save-settings','list-slots'].includes(action))return await this.handleRegistry(action,request);
       if(action==='reconcile-slot'&&request.method==='POST'){
-        const {reservedAt}=await payload(request),lobby=this.readLobby();
+        const {reservedAt,approvedReset}=await payload(request),lobby=this.readLobby();
         const hasWorld=[...this.sql.exec('SELECT singleton FROM world WHERE singleton=1')].length>0;
-        const reason=cleanupReason(lobby,hasWorld,Number.isFinite(reservedAt)?reservedAt:Date.now(),Date.now());
+        // Internal only: require an old reservation and, if present, an old lobby. A fixed
+         // cutoff makes retries idempotent and ensures future games cannot be reset.
+         const reset=approvedReset===true&&Number.isFinite(reservedAt)&&reservedAt<=APPROVED_RESET_CUTOFF&&(lobby?Number.isFinite(lobby.createdAt)&&lobby.createdAt<=APPROVED_RESET_CUTOFF:true);
+         const reason=reset?'approvedReset':cleanupReason(lobby,hasWorld,Number.isFinite(reservedAt)?reservedAt:Date.now(),Date.now());
+         if(reset&&!lobby){
+           this.storage.transactionSync(()=>{this.worldCache=null;this.lobbyCache=null;this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)','owner-approved-reset');this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');});
+           this.projections=new ProjectionCache();this.alarmAt=null;await this.storage.deleteAlarm();
+         }
         if(reason&&lobby)await this.expireCampaign(lobby);
         return json({reason,state:lobby?(lobby.status==='running'?(hasWorld?'running':'orphaned'):'lobby'):(hasWorld?'orphaned':'reservation')});
       }
