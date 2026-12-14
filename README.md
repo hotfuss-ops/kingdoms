@@ -2,10 +2,11 @@
 
 Persistent multiplayer medieval fantasy strategy game, with local Test Mode.
 
-## Current release: V55 (2026-12-14)
+## Review branch: V56 (production remains V55) (2026-12-14)
 
 - Production: https://kingdoms.swkraths89.workers.dev/
 - Alternate frontend: https://hotfuss-ops.github.io/kingdoms/
+- [V56 stabilization scope, tests and rollback](docs/STABILIZATION-V56.md).
 - Authoritative reference: [developer handbook](docs/DEVELOPER-HANDOVER.md).
 - [V54 multiplayer technical and presentation audit](docs/MULTIPLAYER-AUDIT-V54.md) contains the technical baseline, test evidence, architecture, findings, and prioritized backlog. V55 applies the visual standards in AGENTS.md; economy protocol remains V54.
 - [Multiplayer operation and deployment](multiplayer/README.md).
