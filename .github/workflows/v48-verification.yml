@@ -1,0 +1,90 @@
+name: V48 release verification
+on:
+  push:
+    branches: [qa/v48-live-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native Node regression tests
+        run: node --test multiplayer/*.test.mjs
+      - name: Verify live Worker and disposable multiplayer campaign
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import './map-v36.js';
+          const base='https://kingdoms.swkraths89.workers.dev';
+          async function call(path, body, token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const data=await r.json(); if(!r.ok)throw Error(path.split('/').slice(-1)[0]+' HTTP '+r.status+' '+(data.code||''));return data;
+          }
+          const h=await call('/api/health');console.log('Live health:',JSON.stringify(h));assert.equal(h.economyVersion,48);assert.equal(h.gameplay,true);
+          let id,token;
+          try {
+            const created=await call('/api/games',{name:'V48 QA disposable'});id=created.lobby.id;token=created.sessionToken;
+            const prefix='/api/games/'+id;
+            await call(prefix+'/claim',{kingdom:'sol'},token);
+            await call(prefix+'/start',{},token);
+            const view=await call(prefix+'/view?mapVersion=2&economyVersion=48',undefined,token);
+            assert.equal(view.version,2);assert.ok(view.layout);
+            const map=globalThis.KingdomsV36;
+            const sites=map.sites.map(s=>({...s,...(view.layout[s.id]||{})}));
+            for(const k of Object.keys(map.regions)){
+              const area=sites.filter(s=>s.r===k);
+              if(['sol','alder','frost'].includes(k)){assert.equal(area.length,100);continue;}
+              assert.ok(area.length>=55&&area.length<=81);
+              assert.equal(area.filter(s=>['town','mine','forest','harbor'].includes(s.type)).length,5);
+              assert.equal(area.filter(s=>s.type==='barbarian').length,1);
+              const towns=area.filter(s=>s.type==='town').length;assert.ok(towns>=1&&towns<=3);
+            }
+            console.log('Fresh live campaign map checks passed');
+          } finally {
+            if(id&&token){await call('/api/games/'+id+'/delete',{confirm:id},token);console.log('Disposable campaign deleted; slot released');}
+          }
+          JS
+      - name: Install browser test dependency
+        if: always()
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Live browser smoke test and map screenshots
+        if: always()
+        run: |
+          mkdir -p qa-screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch();
+          let failed=false;
+          try{
+            for(const [name,url] of [['pages','https://hotfuss-ops.github.io/kingdoms/'],['worker','https://kingdoms.swkraths89.workers.dev/']]){
+              const page=await browser.newPage({viewport:{width:1440,height:1000}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              try{
+                await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+                assert.match(await page.locator('.menu-version').innerText(),/V48/);
+                await page.getByRole('button',{name:/Test Mode/}).click();
+                await page.waitForFunction(()=>!document.getElementById('gameShell').hidden,{},{timeout:30000});
+                await page.waitForTimeout(1000);
+                await page.screenshot({path:'qa-screenshots/'+name+'.png',fullPage:true});
+                const counts=await page.evaluate(()=>{const by={};for(const s of sites){const r=by[s.r]??={total:0,town:0,resource:0,camp:0};r.total++;if(s.type==='town')r.town++;if(['mine','forest','harbor'].includes(s.type))r.resource++;if(s.type==='barbarian')r.camp++;}return by;});
+                for(const [k,v] of Object.entries(counts)){if(['sol','alder','frost'].includes(k))assert.equal(v.total,100);else{assert.ok(v.total>=55&&v.total<=81);assert.equal(v.town+v.resource,5);assert.ok(v.town>=1&&v.town<=3);assert.equal(v.camp,1);}}
+                assert.deepEqual(errors,[]);console.log(name+' browser passed:',JSON.stringify(counts));
+              }catch(e){failed=true;console.error(name+' browser failed:',e.message);await page.screenshot({path:'qa-screenshots/'+name+'-failure.png'}).catch(()=>{});}
+              finally{await page.close();}
+            }
+          }finally{await browser.close();}
+          if(failed)process.exitCode=1;
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v48-map-screenshots
+          path: qa-screenshots
+          if-no-files-found: warn
