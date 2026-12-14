@@ -1,0 +1,32 @@
+name: V56 live deployment verification
+on:
+  push:
+    branches: [qa/v56-live-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read-only production health and assets
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const worker='https://kingdoms.swkraths89.workers.dev',pages='https://hotfuss-ops.github.io/kingdoms';
+          let latest={};
+          for(let i=0;i<18;i++){
+            try{
+              const response=await fetch(worker+'/api/health?qa=v56',{cache:'no-store'});assert.ok(response.ok);
+              const h=await response.json();
+              const [wi,pi,css]=await Promise.all([fetch(worker+'/?qa=v56').then(r=>r.text()),fetch(pages+'/?qa=v56').then(r=>r.text()),fetch(worker+'/styles.css?v=56').then(r=>r.text())]);
+              latest={health:h,workerUI:wi.includes('V56'),pagesUI:pi.includes('V56'),style:css.includes('V56: align innovation headings')};
+              console.log(JSON.stringify(latest));
+              if(h.gameplay&&h.version===56&&h.economyVersion===56&&latest.workerUI&&latest.pagesUI&&latest.style)break;
+            }catch(e){console.log(e.message);}
+            if(i<17)await new Promise(r=>setTimeout(r,4000));
+          }
+          assert.equal(latest.health?.version,56);assert.equal(latest.health?.economyVersion,56);assert.equal(latest.health?.gameplay,true);assert.ok(latest.workerUI&&latest.pagesUI&&latest.style);
+          console.log('V56 live Worker and Pages verified read-only');
+          JS
