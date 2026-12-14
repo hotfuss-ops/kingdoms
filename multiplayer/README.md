@@ -1,4 +1,4 @@
-# Kingdoms multiplayer — V55 operational overview
+# Kingdoms multiplayer — V56 stabilization review branch
 
 For current mechanics and historical changes see [developer handbook](../docs/DEVELOPER-HANDOVER.md). For architecture, measured payload sizes, security/maintenance findings and backlog see [V54 multiplayer audit](../docs/MULTIPLAYER-AUDIT-V54.md). Historical versions remain in Git and handbook; previous V36/V37 descriptions are superseded.
 
@@ -6,7 +6,7 @@ For current mechanics and historical changes see [developer handbook](../docs/DE
 
 Worker serves UI and API: https://kingdoms.swkraths89.workers.dev/. Pages mirror: https://hotfuss-ops.github.io/kingdoms/. Cloudflare Workers Builds: repository hotfuss-ops/kingdoms, production branch main, root multiplayer, deploy command `npx wrangler deploy`. Wrangler binds a SQLite-backed Durable Object and static assets; .assetsignore whitelists browser files and artwork. No additional database or Zero Trust service required for the trusted-group beta.
 
-GET /api/health: version=55, economyVersion=54, mapVersion=2, syncVersion=1, lobby/gameplay=true, maxCampaigns=4. Both production endpoints were read-only verified V54 on 2026-12-14; V55 visual release verified in isolated multiplayer, live verification separate. This is not proof of new live campaign creation; isolated Worker/three-browser QA passed.
+V56 branch GET /api/health: version=56, economyVersion=56, mapVersion=2, syncVersion=1, lobby/gameplay=true, maxCampaigns=4. Both production endpoints were read-only verified V54 on 2026-12-14; V55 is production; V56 isolated tests passed, not deployed. See [stabilization notes](../docs/STABILIZATION-V56.md). This is not proof of new live campaign creation; isolated Worker/three-browser QA passed.
 
 Create a lobby, share its five-digit code (24h) or invitation URL, claim distinct kingdoms, host starts with 1–3 players. No late join. Existing unclaimed realms remain passive with ordinary economy. Continue reconnects saved sessions; host deletion is irreversible. Four total campaigns globally. Never bypass cap or delete a production campaign during testing.
 
