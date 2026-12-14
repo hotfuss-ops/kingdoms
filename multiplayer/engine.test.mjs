@@ -91,7 +91,7 @@ console.log('V44 campaign settlement seeds, neutral daily growth, conquest and p
 // Both authoritative multiplayer engines charge the same progressive research costs.
 for(const [create,command] of [[createWorld,apply],[createModern,applyModern]]){
  const w=create(0,1234),realm=w.realms.sol;
- for(const cost of [40,93,164,256,374,526,718,960,1264,1643]){
+ for(const cost of [100,234,410,640,936,1315,1795,2400,3160,4108]){
   realm.innovations=cost-1;
   assert.throws(()=>command(w,'sol','RESEARCH',{key:'economy'},0));
   realm.innovations=cost;
@@ -118,7 +118,7 @@ for(const [create,read,detect] of [[createWorld,economy,detectionHours],[createM
 for(const [create,command,read,detect,step,hour] of [[createWorld,apply,economy,detectionHours,advance,H],[createModern,applyModern,economyModern,detectionModern,advanceModern,modernHour]]){
  const w=create(0,1234);w.raids={};const city=w.site.sol0;city.pop=10000;
  Object.assign(city.b,{barracks:0,academy:0,granary:0,tradepost:0,spies:5});const base=read(w,'sol');
- assert.equal(base.upkeep,0);assert.equal(detect(w,'sol'),4);
+ assert.equal(base.upkeep,0);assert.equal(detect(w,'sol'),6);
  assert.throws(()=>command(w,'sol','BUILD',{siteId:'sol0',building:'spies'},0));
  for(let level=1;level<=6;level++){
   Object.assign(city.b,{barracks:level,academy:level,granary:level,tradepost:level});const e=read(w,'sol');
@@ -130,3 +130,25 @@ for(const [create,command,read,detect,step,hour] of [[createWorld,apply,economy,
  }
 }
 console.log('V45 linear buildings and construction costs passed');
+
+ // V46: percent bonuses, quadratic trade, persisted appointment locks and starting knowledge.
+ for(const [create,command,read,detect,step,hour,sites] of [[createWorld,apply,economy,detectionHours,advance,H,SITES],[createModern,applyModern,economyModern,detectionModern,advanceModern,modernHour,MODERN_SITES]]){
+  const fresh=()=>{const w=create(0,1234);w.raids={};return w;},a=fresh(),r=a.realms.sol,base=read(a,'sol');
+  assert.equal(r.innovations,100);command(a,'sol','RESEARCH',{key:'economy'},0);assert.equal(r.innovations,0);
+  command(a,'sol','COUNCIL',{role:'treasurer',id:'aldric'},0);near(read(a,'sol').gold,base.gold*1.1*1.1);
+  command(a,'sol','COUNCIL',{role:'steward',id:'elara'},0);near(read(a,'sol').food,base.food*1.2);
+  assert.throws(()=>command(a,'sol','COUNCIL',{role:'provisioner',id:'aldric'},0));
+  for(const payload of [{role:'treasurer',id:''},{role:'treasurer',id:'elara'},{role:'marshal',id:'aldric'}])assert.throws(()=>command(a,'sol','COUNCIL',payload,0),/locked/);
+  const saved=JSON.parse(JSON.stringify(a));step(saved,24*hour-1);assert.throws(()=>command(saved,'sol','COUNCIL',{role:'marshal',id:'aldric'},24*hour-1),/locked/);
+  step(saved,24*hour);command(saved,'sol','COUNCIL',{role:'marshal',id:'aldric'},24*hour);assert.equal(saved.realms.sol.council.seats.marshal,'aldric');assert.equal(saved.realms.sol.council.locks.marshal,48*hour);
+  const b=fresh();command(b,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);near(read(b,'sol').innovations,base.innovations*1.25);
+  command(b,'sol','COUNCIL',{role:'spymaster',id:'elara'},0);near(detect(b,'sol'),8.4);b.realms.sol.research.intelligence=1;near(detect(b,'sol'),9.24);
+  const x=fresh();command(x,'sol','PARTNER',{role:'amb1',partner:'alder'},0);command(x,'sol','COUNCIL',{role:'amb1',id:'aldric'},0);assert.equal(read(x,'sol').trade,21);
+  assert.throws(()=>command(x,'sol','PARTNER',{role:'amb1',partner:'frost'},0),/locked/);
+  for(const s of sites.filter(s=>s.type==='town'&&['sol','alder'].includes(s.r)))x.site[s.id].pop=10000;
+  assert.equal(read(x,'sol').trade,93);
+  step(x,24*hour);command(x,'sol','PARTNER',{role:'amb1',partner:'frost'},24*hour);assert.equal(x.realms.sol.council.locks.amb1,48*hour);
+  const old=fresh();old.realms.sol.council={seats:{provisioner:'aldric',marshal:'elara'},partners:{}};growthModel.foodWorld(old);assert.equal(old.realms.sol.council.seats.provisioner,undefined);assert.equal(old.realms.sol.council.seats.marshal,'elara');assert.equal(old.realms.sol.innovations,100);
+  command(old,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);assert.equal(old.realms.sol.council.seats.loremaster,'aldric');
+ }
+ console.log('V46 council, research, trade and persisted appointment lock regressions passed');
