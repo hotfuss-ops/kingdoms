@@ -50,13 +50,13 @@ for(const seed of [1,12345,987654]){
  const w=createModern(0,seed);
  for(const k of MODERN_REALMS){
   const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k),before=towns.reduce((n,s)=>n+w.site[s.id].pop,0),income=economyModern(w,k);
-  assert.equal(before,5000);assert.equal(income.food,400);assert.equal(income.consume,500);assert.equal(income.armyFood,0);
+  assert.equal(before,5000);assert.equal(income.food,400);assert.equal(income.consume,500);assert.ok(!Object.hasOwn(income,'armyFood'));
   assert.equal(income.pop,200);
   for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,.04));
   w.realms[k].food=100000;
  }
  advanceModern(w,modernHour);
- for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,400);assert.equal(income.pop,200);const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
+ for(const k of MODERN_REALMS){assert.ok(!Object.hasOwn(w.realms[k],'food'));const income=economyModern(w,k);assert.equal(income.food,400);assert.equal(income.pop,200);const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
  advanceModern(w,23*modernHour);
  for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
  advanceModern(w,24*modernHour);
@@ -108,7 +108,7 @@ for(const [create,read,detect] of [[createWorld,economy,detectionHours],[createM
  const base=read(w,'sol'),warning=detect(w,'sol');
  q.mining=2;q.seaTrade=3;q.forestry=4;q.provisioning=2;q.intelligence=2;
  const effective=(create===createWorld?SITES:MODERN_SITES).map(s=>({...s,...w.layout?.[s.id]}));const count=t=>effective.filter(s=>s.type===t&&w.site[s.id].owner==='sol').length;let e=read(w,'sol');near(e.gold,base.gold+6*count('mine')+9*count('harbor')+12*count('forest'));near(e.food,base.food+100);near(detect(w,'sol'),warning*1.2);assert.equal(e.goldResearch,6*count('mine')+9*count('harbor')+12*count('forest'));assert.equal(e.foodResearch,100);for(const type of ['mine','forest','harbor']){const captured=effective.find(s=>s.type===type&&w.site[s.id].owner!=='sol');if(!captured)continue;const prior=read(w,'sol').goldResearch,owner=w.site[captured.id].owner;w.site[captured.id].owner='sol';assert.equal(read(w,'sol').goldResearch-prior,{mine:6,harbor:9,forest:12}[type]);w.site[captured.id].owner=owner;assert.equal(read(w,'sol').goldResearch,prior);}
- assert.equal(e.upkeep,base.upkeep);assert.equal(e.consume,base.consume);assert.equal(e.innovations,base.innovations);assert.equal(e.footmen,base.footmen);
+ assert.ok(!Object.hasOwn(e,'upkeep'));assert.equal(e.consume,base.consume);assert.equal(e.innovations,base.innovations);assert.equal(e.footmen,base.footmen);
  q.mining=0;q.seaTrade=0;q.forestry=0;q.provisioning=0;q.intelligence=0;q.prosperity=10;
  e=read(w,'sol');assert.equal(e.pop,base.pop);
  w.realms.sol.council.seats.steward='aldric';assert.ok(read(w,'sol').pop>base.pop);
@@ -118,11 +118,11 @@ for(const [create,read,detect] of [[createWorld,economy,detectionHours],[createM
 for(const [create,command,read,detect,step,hour] of [[createWorld,apply,economy,detectionHours,advance,H],[createModern,applyModern,economyModern,detectionModern,advanceModern,modernHour]]){
  const w=create(0,1234);w.raids={};const city=w.site.sol0;city.pop=10000;
  Object.assign(city.b,{barracks:0,academy:0,granary:0,tradepost:0,spies:5});const base=read(w,'sol');
- assert.equal(base.upkeep,0);assert.equal(detect(w,'sol'),6);
+ assert.ok(!Object.hasOwn(base,'upkeep'));assert.equal(detect(w,'sol'),6);
  assert.throws(()=>command(w,'sol','BUILD',{siteId:'sol0',building:'spies'},0));
  for(let level=1;level<=6;level++){
   Object.assign(city.b,{barracks:level,academy:level,granary:level,tradepost:level});const e=read(w,'sol');
-  assert.equal(e.footmen-base.footmen,5*level);assert.equal(e.innovations-base.innovations,10*level);assert.equal(e.food-base.food,50*level);assert.equal(e.gold-base.gold,10*level);assert.equal(e.upkeep,0);
+  assert.equal(e.footmen-base.footmen,5*level);assert.equal(e.innovations-base.innovations,10*level);assert.equal(e.food-base.food,50*level);assert.equal(e.gold-base.gold,10*level);assert.ok(!Object.hasOwn(e,'upkeep'));
   const x=create(0,1234);x.raids={};x.site.sol0.pop=10000;x.site.sol0.b.barracks=level-1;x.realms.sol.gold=10000;
   command(x,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
   assert.equal(x.realms.sol.gold,10000-300-51*(level-1)**2);const order=x.orders.find(o=>o.type==='build');assert.equal(order.end,(300+51*(level-1)**2)*hour/60);
@@ -210,3 +210,8 @@ console.log('V53 capital Trade Posts and starting stocks passed');
 // V54: starting treasury defaults migrate, but existing balances and custom defaults survive.
 const oldTreasury=globalThis.KingdomsV36.populationRules({startGold:3220});assert.equal(oldTreasury.startGold,1000);assert.equal(globalThis.KingdomsV36.populationRules({startGold:2480,startTimber:740}).startGold,1000);assert.equal(globalThis.KingdomsV36.populationRules({startGold:1500}).startGold,1500);assert.equal(globalThis.KingdomsV36.populationRules({...oldTreasury,startGold:3220}).startGold,3220);
 const existing=createModern(0,1234);existing.realms.sol.gold=4321;advanceModern(existing,0);assert.equal(existing.realms.sol.gold,4321);assert.equal(economyModern(existing,'sol').gold,30);
+
+// V56: modern world geometry is immutable and interleaving campaigns cannot leak layouts.
+const wA=createModern(0,111),wB=createModern(0,222),aLayout=JSON.stringify(MODERN_SITES),aBefore=JSON.stringify(economyModern(wA,'sol'));economyModern(wB,'sol');advanceModern(wB,8*3600000);assert.equal(JSON.stringify(economyModern(wA,'sol')),aBefore);assert.equal(JSON.stringify(MODERN_SITES),aLayout);assert.notDeepEqual(wA.layout,wB.layout);
+const oldV55=createModern(0,333);oldV55.realms.sol.food=123;oldV55.site.sol0.b.spies=5;oldV55.orders.push({id:'obsolete',type:'build',building:'spies',to:'sol0',start:0,end:3600000});growthModel.foodWorld(oldV55);assert.ok(!Object.hasOwn(oldV55.realms.sol,'food'));assert.ok(!Object.hasOwn(oldV55.site.sol0.b,'spies'));assert.ok(!oldV55.orders.some(o=>o.id==='obsolete'));const normalized=JSON.stringify(oldV55);growthModel.foodWorld(oldV55);assert.equal(JSON.stringify(oldV55),normalized);
+console.log('V56 immutable layout contexts and idempotent retirement migration passed');
