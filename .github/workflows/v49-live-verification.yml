@@ -1,0 +1,65 @@
+name: V49 live verification
+on:
+  push:
+    branches: [qa/v49-live-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm production version and gameplay
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://kingdoms.swkraths89.workers.dev/api/health';
+          const r=await fetch(url);assert.ok(r.ok);
+          const data=await r.json();console.log(JSON.stringify(data));
+          assert.equal(data.economyVersion,49);assert.equal(data.gameplay,true);
+          JS
+      - name: Install Chromium
+        if: always()
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Verify live browsers and take screenshots
+        if: always()
+        run: |
+          mkdir -p qa-screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch();
+          let failed=false;
+          try {
+            for(const [name,url] of [['pages','https://hotfuss-ops.github.io/kingdoms/'],['worker','https://kingdoms.swkraths89.workers.dev/']]){
+              const page=await browser.newPage({viewport:{width:1440,height:1000}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              try{
+                await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+                assert.match(await page.locator('.menu-version').innerText(),/V49/);
+                await page.getByRole('button',{name:/Test Mode/}).click();
+                await page.waitForFunction(()=>!document.getElementById('gameShell').hidden,{},{timeout:30000});
+                await page.waitForTimeout(600);
+                const counts=await page.evaluate(()=>{const by={};for(const s of sites)by[s.r]=(by[s.r]||0)+1;return by;});
+                assert.equal(counts.sol,100);assert.equal(counts.alder,100);assert.equal(counts.frost,100);assert.equal(counts.mire,59);assert.deepEqual(errors,[]);
+                await page.screenshot({path:'qa-screenshots/'+name+'-solgard.png',fullPage:true});
+                await page.getByRole('button',{name:'Fit',exact:true}).click();
+                await page.waitForTimeout(600);
+                await page.screenshot({path:'qa-screenshots/'+name+'-full-map.png',fullPage:true});
+                console.log(name+' V49 verified',JSON.stringify(counts));
+              }catch(e){failed=true;console.error(name+' failed',e.message);}
+              finally{await page.close();}
+            }
+          }finally{await browser.close();}
+          if(failed)process.exitCode=1;
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v49-live-screenshots
+          path: qa-screenshots
+          if-no-files-found: warn
