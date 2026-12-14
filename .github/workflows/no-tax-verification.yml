@@ -1,0 +1,50 @@
+name: V52 no taxation verification
+on:
+  push:
+    branches: [v52-no-population-tax]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+      - run: |
+          npm install --no-save --no-package-lock playwright wrangler
+          npx playwright install chromium
+      - name: Check browser and isolated multiplayer
+        run: |
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v52-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:8787';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            const data=await r.json();if(!r.ok)throw Error(path+' '+r.status);return data;
+          }
+          assert.equal((await call('/api/health')).economyVersion,52);
+          const c=await call('/api/games',{name:'V52 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+          try{
+            await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
+            const v=await call(p+'/view?mapVersion=2&economyVersion=52',undefined,t);
+            assert.equal(v.income.gold,20);console.log('Worker starting gold/h',v.income.gold);
+          }finally{await call(p+'/delete',{confirm:c.lobby.id},t);}
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(base);await page.getByRole('button',{name:/Test Mode/}).click();
+            await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+            const result=await page.evaluate(()=>{const first=economy().gold;state.site.sol0.pop+=100000;const second=economy().gold;state.site.sol0.b.tradepost=1;return [first,second,economy().gold]});
+            assert.deepEqual(result,[20,20,30]);
+            await page.evaluate(()=>tab('Admin'));assert.equal(await page.getByText(/royal tax|population taxation/i).count(),0);
+            assert.deepEqual(errors,[]);console.log('Browser gold/h',result);
+          }finally{await browser.close();}
+          JS
