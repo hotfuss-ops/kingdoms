@@ -616,7 +616,7 @@ function gameModeUI(multi){
  applyStrategyLayout();syncNav(multi);
  const title=document.querySelector('.brand h1');if(title)title.textContent='Kingdom of '+regions[myRealm].name;
  for(const el of document.querySelectorAll('.testbar,.test-save-actions'))el.hidden=multi;
- const footer=document.querySelector('.foot > span');if(footer)footer.textContent='V46 · '+(modernMap()?'V36 rules':'V35 legacy rules')+(multi?' · Multiplayer · Server autosave':' · Test Mode · Local autosave');
+ const footer=document.querySelector('.foot > span');if(footer)footer.textContent='V48 · '+(modernMap()?'V36 rules':'V35 legacy rules')+(multi?' · Multiplayer · Server autosave':' · Test Mode · Local autosave');
 }
 function setMultiClock(now){if(Number.isFinite(now)){multiClockAt=now;multiClockMono=performance.now();if(state)state.offset=now-Date.now();}}
 function setMultiConnection(ok){multiConnected=ok;const label=$('timeOffset');if(multiplayerRunning&&label)label.textContent=ok?'Multiplayer · connected':'Multiplayer · connection interrupted';}
