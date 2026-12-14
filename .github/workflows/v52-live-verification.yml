@@ -1,0 +1,26 @@
+name: V52 live verification
+on:
+  push:
+    branches: [qa/v52-live-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check both production versions
+        run: |
+          node --input-type=module <<'JS'
+          let ok=false;
+          for(let i=0;i<8;i++){
+            const health=await (await fetch('https://kingdoms.swkraths89.workers.dev/api/health',{cache:'no-store'})).json();
+            const pages=await (await fetch('https://hotfuss-ops.github.io/kingdoms/?qa=52',{cache:'no-store'})).text();
+            const worker=await (await fetch('https://kingdoms.swkraths89.workers.dev/?qa=52',{cache:'no-store'})).text();
+            console.log(JSON.stringify({health,pagesV52:pages.includes('V52'),workerV52:worker.includes('V52')}));
+            if(health.economyVersion===52&&health.gameplay&&pages.includes('V52')&&worker.includes('V52')){ok=true;break;}
+            await new Promise(r=>setTimeout(r,5000));
+          }
+          if(!ok)process.exitCode=1;
+          JS
