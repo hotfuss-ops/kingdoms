@@ -1,0 +1,52 @@
+name: V54 starting treasury verification
+on:
+  push:
+    branches: [v54-starting-gold]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+      - run: |
+          npm install --no-save --no-package-lock playwright wrangler
+          npx playwright install chromium
+      - name: Check browser and isolated multiplayer
+        run: |
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v54-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:8787';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            const data=await r.json();if(!r.ok)throw Error(path+' '+r.status);return data;
+          }
+          assert.equal((await call('/api/health')).economyVersion,54);
+          const c=await call('/api/games',{name:'V54 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+          try{
+            await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
+            const v=await call(p+'/view?mapVersion=2&economyVersion=54',undefined,t);
+            assert.equal(v.income.gold,30);assert.equal(v.site.sol0.b.tradepost,1);
+            assert.equal(v.resources.gold,1000);assert.equal(v.resources.innovations,100);
+            console.log('Worker V54 treasury verified');
+          }finally{await call(p+'/delete',{confirm:c.lobby.id},t);}
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(base);await page.getByRole('button',{name:/Test Mode/}).click();
+            await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+            const result=await page.evaluate(()=>({gold:economy().gold,stocks:[state.gold,state.innovations],buildings:['sol','alder','frost'].map(k=>state.site[k+'0'].b.tradepost)}));
+            assert.deepEqual(result,{gold:30,stocks:[1000,100],buildings:[1,1,1]});
+            assert.deepEqual(errors,[]);
+            console.log('Browser V54 verified',JSON.stringify(result));
+          }finally{await browser.close();}
+          JS
