@@ -13,7 +13,7 @@ When addressed as Kingdoms Agent, load this document first. It is the authoritat
 ## V54 — Starting treasury (2026-12-14)
 - Default gold stock for each new kingdom is 1,000 (previously 3,220), in Test Mode and both multiplayer engines. Existing campaign balances remain unchanged. Old local settings with the former default migrate to the new starting value; non-default custom settings remain intact. Historical timber-to-gold migration of existing balances is unchanged.
 - Income remains 30 gold/h in new modern campaigns; starting innovation points 100, buildings, population, troops and other rules unchanged. Client/Worker economyVersion 54.
-- QA: construction-cap fixture now explicitly funds higher-tier upgrades, since the lower starting treasury cannot pay every upgrade. Regression and integration run: [49358317748](https://github.com/hotfuss-ops/kingdoms/actions/runs/49358317748).
+- QA: construction-cap fixture now explicitly funds higher-tier upgrades, since the lower starting treasury cannot pay every upgrade. All four native regression suites, browser and isolated Worker checks passed: [49358317748](https://github.com/hotfuss-ops/kingdoms/actions/runs/49358317748). Both fresh campaign types confirmed 1,000 starting gold, 100 innovation points and 30 gold/h. Live rollout not yet verified.
 
 ## V53 — Capital Trade Posts (2026-12-14)
 - New player capitals start with level-one Trade Post alongside level-one Barracks, Academy and Granary. Other towns retain their level-one Granary only. Added startTradepost default 1 to both engine rules and editable Test Mode start settings; no building added to existing campaigns.
