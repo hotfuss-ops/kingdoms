@@ -311,11 +311,37 @@
       const packet=await refreshLive(s,true);
       if(g!==generation)return;
       if(!window.KingdomsLive)throw Error('Refresh the game to load the latest version.');
-      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);mode='live';connection(true);message('');if(s.pending){void recoverPending();}else poll();
+      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);mode='live';connection(true);message('');const record=journal(s);if(record.receipt)window.KingdomsLive?.commandStatus?.(record.receipt);if(record.pending){void recoverPending();}else poll();
     }catch(e){if(g===generation){mode='lobby';renderLobby();message(e.message);}}
   }
   // A command receipt and a world projection are separate facts. Never turn
   // a committed order into a rejection merely because refreshing its view failed.
+  // Independent per-campaign/member journal; account-list sync and other tabs
+  // cannot overwrite a pending command. Existing saved pending fields migrate once.
+  const journalKey=s=>'kingdoms-command-v2:'+s.id+':'+s.token.slice(-16);
+  function journal(s){
+    let record=null;
+    try{record=JSON.parse(localStorage.getItem(journalKey(s))||'null');}catch{}
+    if(!record){record={pending:s.pending||null,receipt:null};if(s.pending)try{localStorage.setItem(journalKey(s),JSON.stringify(record));delete s.pending;persist();}catch{}}
+    return record;
+  }
+  function saveJournal(s,record){try{localStorage.setItem(journalKey(s),JSON.stringify(record));delete s.pending;return true;}catch{return false;}}
+  function storeReceipt(s,cmd,phase,detail=''){
+    const record=journal(s);
+    if(record.pending?.commandId!==cmd.commandId)return;
+    const receipt={phase,kind:cmd.kind,detail,at:Date.now()};
+    // If this write fails, retain the old pending ID: replay remains safe.
+    saveJournal(s,{pending:null,receipt});
+  }
+  async function commandLock(s,g,fn){
+    if(commandBusy)throw Error('An order is already being processed.');
+    commandBusy=true;syncEpoch++;
+    try{
+      const execute=()=>{if(g!==generation)throw Error('Campaign disconnected.');return fn();};
+      if(navigator.locks?.request)return await navigator.locks.request(journalKey(s),{ifAvailable:true},lock=>{if(!lock)throw Error('Another tab is processing an order for this kingdom.');return execute();});
+      return await execute();
+    }finally{if(g===generation){commandBusy=false;if(mode==='live')poll();}}
+  }
   function commandStatus(phase,cmd,detail=''){
     window.KingdomsLive?.commandStatus?.({phase,kind:cmd?.kind||'',detail});
   }
@@ -331,7 +357,7 @@
     const type=classifyFailure(e);
     if(['update','auth','missing'].includes(type)){
       terminalConnection=true;
-      commandStatus(type,active?.pending,e.message);
+      commandStatus(type,active?journal(active).pending:null,e.message);
       connection(false);
       return true;
     }
@@ -345,7 +371,7 @@
     }
     if(!result||typeof result.outcome?.ok!=='boolean')throw Error('Server did not return a definitive order receipt.');
     // Clear only the exact pending ID; a successful receipt is authoritative.
-    if(s.pending?.commandId===cmd.commandId){delete s.pending;persist();}
+    storeReceipt(s,cmd,result.outcome.ok?'confirmed':'rejected',result.outcome.message||'');
     if(g!==generation)return {...result,state:null};
     commandStatus(result.outcome.ok?'confirmed':'rejected',cmd,result.outcome.message||'');
     try{result.state=acceptSync(result.state);connection(true);}
@@ -356,37 +382,40 @@
     return result;
   }
   async function runCommand(cmd,s,g,recovery=false){
-    commandBusy=true;syncEpoch++;commandStatus(recovery?'recovering':'sending',cmd);
+    commandStatus(recovery?'recovering':'sending',cmd);
     try{return await transmit(cmd,s,g);}
     catch(e){
       if(g===generation){
         const type=classifyFailure(e);
         if(['rejected','conflict'].includes(type)){
-          if(s.pending?.commandId===cmd.commandId){delete s.pending;persist();}
+          storeReceipt(s,cmd,type,e.message);
           commandStatus(type,cmd,e.message);
         }else if(!stopFor(e)){connection(false);commandStatus('unknown',cmd,'No definitive receipt. Retry the same order safely.');}
       }
       throw e;
-    }finally{if(g===generation){commandBusy=false;if(mode==='live')poll();}}
+    }
   }
   async function recoverPending(){
-    if(mode!=='live'||!active?.pending||commandBusy||terminalConnection)return;
-    const g=generation,s=active,cmd=s.pending;
-    try{const result=await runCommand(cmd,s,g,true);if(g===generation&&result.state)window.KingdomsLive.receive(result.state);}
-    catch{/* status is persistent in the Chronicle; retain uncertain commands. */}
+    if(mode!=='live'||!active||commandBusy||terminalConnection)return;
+    const g=generation,s=active;
+    try{await commandLock(s,g,async()=>{const cmd=journal(s).pending;if(!cmd)return;const result=await runCommand(cmd,s,g,true);if(g===generation&&result.state)window.KingdomsLive.receive(result.state);});}
+    catch{/* retain uncertain command and its explicit status */}
   }
   async function dispatch(kind,payload){
     if(mode!=='live'||!active||terminalConnection)throw Error('Campaign not connected. Reconnect or refresh the client.');
-    if(commandBusy)throw Error('An order is already being processed.');
-    const g=generation,s=active,old=s.pending;
-    if(old){
-      const equal=JSON.stringify([old.kind,old.payload])===JSON.stringify([kind,payload]);
-      if(!equal){await recoverPending();throw Error('Previous order reconciled or still pending. Review the receipt before issuing another order.');}
-      return runCommand(old,s,g,true);
-    }
-    const cmd={commandId:crypto.randomUUID(),kind,payload};s.pending=cmd;
-    if(!persist()){delete s.pending;commandStatus('rejected',cmd,'Browser storage unavailable. Order was not sent.');throw Error('Cannot safely save the order for retry. Free browser storage before submitting.');}
-    return runCommand(cmd,s,g);
+    const g=generation,s=active;
+    return commandLock(s,g,async()=>{
+      const record=journal(s),old=record.pending;
+      if(old){
+        const equal=JSON.stringify([old.kind,old.payload])===JSON.stringify([kind,payload]);
+        const result=await runCommand(old,s,g,true);
+        if(!equal){if(g===generation&&result.state)window.KingdomsLive.receive(result.state);throw Error('Previous order reconciled. Review the receipt before issuing another order.');}
+        return result;
+      }
+      const cmd={commandId:crypto.randomUUID(),kind,payload};
+      if(!saveJournal(s,{pending:cmd,receipt:record.receipt})){commandStatus('rejected',cmd,'Browser storage unavailable. Order was not sent.');throw Error('Cannot safely save the order for retry. Free browser storage before submitting.');}
+      return runCommand(cmd,s,g);
+    });
   }
   function poll(delay=null){
     clearTimeout(timer);timer=null;const g=generation;
@@ -398,7 +427,7 @@
           const epoch=syncEpoch,session=active,packet=await refreshLive(session);
           if(g!==generation||commandBusy||epoch!==syncEpoch){if(g===generation)poll();return;}
           let next;try{next=acceptSync(packet);}catch{const full=await refreshLive(session,true);if(g!==generation||commandBusy||epoch!==syncEpoch){if(g===generation)poll();return;}next=acceptSync(full);}
-          if(next)window.KingdomsLive.receive(next);connection(true);if(session.pending){pollInFlight=false;void recoverPending();return;}
+          if(next)window.KingdomsLive.receive(next);connection(true);const record=journal(session);if(record.pending){pollInFlight=false;void recoverPending();return;}if(record.receipt)window.KingdomsLive?.commandStatus?.(record.receipt);
         }else{
           const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation||busy||next.revision<(view?.revision??0)){if(g===generation)poll();return;}
           const changed=!view||next.revision!==view.revision;view=next;
