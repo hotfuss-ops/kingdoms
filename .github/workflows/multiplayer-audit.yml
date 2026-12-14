@@ -1,0 +1,118 @@
+name: V54 multiplayer audit
+on:
+  push:
+    branches: [qa/v54-multiplayer-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native regressions and asset inventory
+        run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+          node --check multiplayer-client.js
+          sha256sum -c assets/SHA256SUMS
+          wc -c game.js map-v36.js multiplayer-client.js styles.css assets/map.jpg
+      - name: Install audit dependencies
+        run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Three-player isolated lifecycle
+        run: |
+          mkdir -p audit-results
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v54-audit >/tmp/audit-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {performance} from 'node:perf_hooks';
+          import {chromium} from 'playwright';
+          import {createWorld,advance,view,H} from './multiplayer/engine-v36.mjs';
+          import {ProjectionCache} from './multiplayer/sync.mjs';
+          const base='http://127.0.0.1:8787';
+          const publicHost='https://kingdoms.swkraths89.workers.dev';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const raw=await r.text();return {status:r.status,data:JSON.parse(raw),bytes:Buffer.byteLength(raw)};
+          }
+          async function ok(path,body,token){const r=await call(path,body,token);assert.ok(r.status>=200&&r.status<300,path.split('/').at(-1)+' '+r.status);return r;}
+          const health=(await ok('/api/health')).data;assert.equal(health.economyVersion,54);
+          const created=(await ok('/api/games',{name:'Audit host'})).data,id=created.lobby.id,p='/api/games/'+id;
+          const tokens=[created.sessionToken],realms=['sol','alder','frost'];
+          let browser;
+          try{
+            for(let i=1;i<3;i++)tokens.push((await ok('/api/join/'+created.lobby.invitation.code,{name:'Audit '+realms[i]})).data.sessionToken);
+            for(let i=0;i<3;i++)await ok(p+'/claim',{kingdom:realms[i]},tokens[i]);
+            assert.equal((await call(p+'/start',{},tokens[1])).status,403);
+            await ok(p+'/start',{},tokens[0]);
+            assert.equal((await call(p+'/view?mapVersion=2&economyVersion=54',undefined)).status,401);
+            assert.equal((await call(p+'/view?mapVersion=2&economyVersion=53',undefined,tokens[0])).status,426);
+            assert.equal((await call(p+'/delete',{confirm:id},tokens[1])).status,403);
+            const viewPath=p+'/view?sync=1&mapVersion=2&economyVersion=54';
+            const full=await Promise.all(tokens.map(t=>ok(viewPath,undefined,t)));
+            for(let i=0;i<3;i++){const s=full[i].data.state;assert.equal(s.realm,realms[i]);assert.equal(s.resources.gold,1000);assert.equal(s.income.gold,30);assert.equal(s.site[realms[i]+'0'].b.tradepost,1);for(let j=0;j<3;j++)if(j!==i){assert.ok(!('b' in s.site[realms[j]+'0']));assert.ok(!('troops' in s.site[realms[j]+'0']));}assert.equal(s.orders.length,0);}
+            const idle=await Promise.all(tokens.map((t,i)=>ok(viewPath+'&since='+full[i].data.token,undefined,t)));
+            assert.ok(idle.every(x=>x.data.sync==='unchanged'));
+            const cmd={commandId:'audit-v54-build-000001',kind:'BUILD',payload:{siteId:'sol0',building:'granary'},mapVersion:2,economyVersion:54,syncVersion:1,syncToken:full[0].data.token};
+            const purchase=await ok(p+'/actions',cmd,tokens[0]);assert.equal(purchase.data.outcome.ok,true);
+            const retry=await ok(p+'/actions',cmd,tokens[0]);assert.equal(retry.data.outcome.ok,true);
+            assert.equal((await call(p+'/actions',{...cmd,payload:{siteId:'sol0',building:'academy'}},tokens[0])).status,409);
+            const after=await ok(viewPath,undefined,tokens[0]);assert.equal(after.data.state.resources.gold,649);assert.equal(after.data.state.orders.filter(o=>o.type==='build').length,1);
+            const privatePoll=await Promise.all(tokens.slice(1).map((t,i)=>ok(viewPath+'&since='+full[i+1].data.token,undefined,t)));
+            assert.ok(privatePoll.every(x=>x.data.sync==='unchanged'));
+            const foreign=await ok(p+'/actions',{...cmd,commandId:'audit-v54-foreign-0001'},tokens[1]);assert.equal(foreign.data.outcome.ok,false);
+            const metrics={fullBytes:full.map(x=>x.bytes),idleBytes:idle.map(x=>x.bytes),privateBuildResponseBytes:purchase.bytes,otherRealmsUnchangedBytes:privatePoll.map(x=>x.bytes)};
+            console.log('AUDIT wire sizes (uncompressed JSON bytes)',JSON.stringify(metrics));
+            // Baseline CPU and serialized state for deterministic simulations; not production billing.
+            const w=createWorld(0,1234),worldBytes=Buffer.byteLength(JSON.stringify(w));
+            const cache=new ProjectionCache(),t0=performance.now();
+            const p0=cache.response(w,'sol',0,null,view);const t1=performance.now();
+            advance(w,H);const tick=cache.response(w,'sol',H,p0.token,view);const t2=performance.now();
+            const long=createWorld(0,1234),t3=performance.now();const caught=advance(long,168*H);const t4=performance.now();
+            console.log('AUDIT engine baseline',JSON.stringify({worldBytes,projectionMs:t1-t0,tickAndDiffMs:t2-t1,tickBytes:Buffer.byteLength(JSON.stringify(tick)),tickSync:tick.sync,weekCatchupMs:t4-t3,weekSteps:caught.steps,weekCaughtUp:caught.caughtUp}));
+            // Independent browser contexts use real client code; intercept only API origin for disposable local Worker.
+            browser=await chromium.launch();
+            const pages=[];
+            for(let i=0;i<3;i++){
+              const context=await browser.newContext({viewport:{width:1440,height:900}});
+              await context.addInitScript(({id,token,name})=>{localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token,name}}));},{id,token:tokens[i],name:realms[i]});
+              await context.route(publicHost+'/api/**',async route=>{
+                const url=new URL(route.request().url());const headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;
+                const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
+              });
+              const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto(base+'/?game='+id,{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>!document.getElementById('gameShell').hidden&&multiplayerRunning,{},{timeout:20000});
+              const info=await page.evaluate(()=>({realm:myRealm,gold:state.gold,dom:document.querySelectorAll('*').length,adminVisible:[...document.querySelectorAll('nav button')].some(b=>b.textContent==='Admin'&&!b.hidden)}));
+              assert.equal(info.realm,realms[i]);assert.equal(info.gold,i===0?649:1000);assert.equal(info.adminVisible,false);
+              await page.evaluate(()=>tab('Kingdom'));await page.screenshot({path:'audit-results/'+realms[i]+'.png'});
+              pages.push({page,errors,info});
+            }
+            console.log('AUDIT browser contexts',JSON.stringify(pages.map(x=>x.info)));
+            await pages[1].page.evaluate(()=>{tab('Innovations');return upgradeInnovation('mining')});
+            await pages[1].page.waitForFunction(()=>state.research.mining===1);
+            assert.equal(await pages[1].page.evaluate(()=>state.innovations),0);
+            const reread=await ok(viewPath,undefined,tokens[1]);assert.equal(reread.data.state.research.mining,1);
+            assert.ok(pages.every(x=>x.errors.length===0));
+            console.log('AUDIT three actual browser contexts, private build, rival denial, retry, and research passed');
+          }finally{if(browser)await browser.close();await ok(p+'/delete',{confirm:id},tokens[0]);}
+          JS
+      - name: Read-only production health and version
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          for(const [name,url] of [['Worker API','https://kingdoms.swkraths89.workers.dev/api/health'],['Worker UI','https://kingdoms.swkraths89.workers.dev/'],['Pages UI','https://hotfuss-ops.github.io/kingdoms/']]){
+            try{const r=await fetch(url,{signal:AbortSignal.timeout(15000),cache:'no-store'});const body=await r.text();console.log(name,r.status,name.endsWith('API')?body:body.match(/menu-version">([^<]+)/)?.[1]||'version missing');}catch(e){console.log(name,e.message);}
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v54-multiplayer-audit-screens
+          path: audit-results
+          if-no-files-found: warn

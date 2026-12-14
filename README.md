@@ -1,27 +1,28 @@
 # Kingdoms of the Shattered Realm
 
-Persistent multiplayer medieval fantasy strategy game (project goal).
+Persistent multiplayer medieval fantasy strategy game, with local Test Mode.
 
-## Current build: Version 25
+## Current release: V54 (2026-12-14)
 
-A playable local single-player prototype of Solgard. Includes the 912-hex Concept 13 world, settlement management, resource production, marching armies, barbarian raids, intrigue, the Royal Chronicle and configurable game rules.
+- Production: https://kingdoms.swkraths89.workers.dev/
+- Alternate frontend: https://hotfuss-ops.github.io/kingdoms/
+- Authoritative reference: [developer handbook](docs/DEVELOPER-HANDOVER.md).
+- [V54 multiplayer technical and presentation audit](docs/MULTIPLAYER-AUDIT-V54.md) contains the latest test evidence, architecture, findings, and prioritized backlog.
+- [Multiplayer operation and deployment](multiplayer/README.md).
 
-## Run locally
+Three players claim separate kingdoms. A SQLite-backed Cloudflare Durable Object per campaign handles orders, economy, battles, intelligence, persistence and scheduled events. Local Test Mode is separate and never controls a live world. Username-based account recovery is for trusted beta users only; see audit before public exposure.
 
-Clone the repository and run `python -m http.server 8000` from its root, then open http://localhost:8000. No build step or external dependencies are required.
+## Development
+
+Read [AGENTS.md](AGENTS.md) and the handbook first. Run `node --test multiplayer/*.test.mjs`, `node --check game.js`, `node --check multiplayer-client.js` and `sha256sum -c assets/SHA256SUMS`. For isolated multiplayer use Wrangler (`npx wrangler dev --config multiplayer/wrangler.jsonc --local` from repository root). Browser API routing currently points at the production Worker for other origins; explicitly intercept/configure test API calls to the local Worker before testing multiplayer. Never create or delete production campaigns for QA.
 
 ## Project structure
 
-- `index.html`: game interface.
-- `styles.css`: visual styles.
-- `game.js`: game logic, map data, UI rendering and local saves.
-- `assets/`: approved Concept 13 map and five settlement icons.
-- `assets/SHA256SUMS`: checksums of the approved artwork.
+- index.html, styles.css, game.js: browser UI and local simulation.
+- map-v36.js: shared map, seeded layouts, rule helpers and migration utilities.
+- multiplayer-client.js: account/lobby, command and synchronization transport.
+- multiplayer/: Worker, campaign engine, legacy engine, projection cache and tests.
+- savegames.js: local Test Mode save validation and persistence.
+- assets/: approved original artwork; preserve checksums.
 
-## Artwork protection
-
-Keep the approved map and settlement icons unchanged unless explicitly requested. Run `sha256sum -c assets/SHA256SUMS` from the repository root to verify their integrity. Do not regenerate the map or modify binary image files during routine code updates.
-
-## Hosting and multiplayer
-
-Not yet deployed. Railway, the authoritative multiplayer backend, authentication and shared database are future work. The current build uses browser local storage and local time simulation; hosting the static files alone does not provide multiplayer. Local storage is scoped to the website origin, so saves from the standalone HTML do not automatically migrate.
+Keep the map, settlement icons, existing campaign layouts and balances unchanged unless the owner explicitly requests changes. Do not delete compatibility code before testing old saves. Distinguish merged code from verified live release.
