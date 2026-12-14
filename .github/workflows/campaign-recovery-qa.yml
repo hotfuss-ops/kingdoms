@@ -1,0 +1,53 @@
+name: Campaign recovery verification
+on:
+  push:
+    branches: [v56-campaign-recovery]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check multiplayer-client.js
+          node --check multiplayer/worker.mjs
+          node --test multiplayer/*.test.mjs
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Isolated browser recovery
+        run: |
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/recovery-qa >/tmp/recovery-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:8787',publicHost='https://kingdoms.swkraths89.workers.dev',name='recoveryqa';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            const data=await r.json();assert.ok(r.ok,JSON.stringify(data));return data;
+          }
+          const auth=createHash('sha256').update('kingdoms-account-v1:auth:'+name).digest('hex');
+          await call('/api/account',{action:'create'},auth);
+          const created=await call('/api/games',{name:'Recovery isolated QA',temporary:true}),id=created.lobby.id,token=created.sessionToken;
+          const browser=await chromium.launch();
+          try{
+            const cap=await call('/api/capacity');assert.equal(cap.counts.lobby,1);assert.equal(cap.available,3);
+            const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+            await ctx.route(publicHost+'/api/**',async route=>{const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});});
+            await ctx.addInitScript(({id,token,name})=>{if(!localStorage.getItem('kingdoms-beta-username-v1')){localStorage.setItem('kingdoms-beta-username-v1',name);localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token,name:'Older browser campaign'}}));}},{id,token,name});
+            const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+            await page.goto(base);await page.evaluate(()=>Multiplayer.show('resume'));
+            const recovery=page.getByRole('button',{name:'Recover browser campaigns'});await recovery.waitFor();await page.waitForTimeout(500);await recovery.click();
+            await page.getByRole('button',{name:'Reconnect',exact:true}).waitFor();await page.getByRole('button',{name:'Delete campaign',exact:true}).waitFor();
+            const saved=await call('/api/account',undefined,auth);assert.equal(saved.sessions.length,1);assert.equal(saved.sessions[0].id,id);
+            assert.equal(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('kingdoms-multiplayer-sessions-v1'))).length),0);
+            await page.reload();await page.evaluate(()=>Multiplayer.show('resume'));await page.getByRole('button',{name:'Reconnect',exact:true}).waitFor();assert.deepEqual(errors,[]);
+            await ctx.close();console.log('Browser-only campaign recovered, encrypted account save verified, reload preserved host management');
+          }finally{await browser.close();await call('/api/games/'+id+'/delete',{confirm:id},token);}
+          JS

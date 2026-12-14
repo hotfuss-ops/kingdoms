@@ -21,13 +21,13 @@ async function registryRequest(env,action,data){
 async function reconcileCapacity(env){
  const list=await registryRequest(env,'list-slots',{});
  if(!list.ok)throw new LobbyError(503,'REGISTRY_UNAVAILABLE','Campaign capacity is temporarily unavailable.');
- const {slots}=await list.json(),cleaned={staleReservation:0,expiredTest:0,unusedLobby:0};let unverified=0;
+ const {slots}=await list.json(),cleaned={staleReservation:0,expiredTest:0,unusedLobby:0};let unverified=0;const observed=new Map();
  for(const slot of slots){
   try{
    const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(slot.id));
    const r=await stub.fetch(new Request('https://campaign.internal/reconcile-slot/'+slot.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reservedAt:slot.reservedAt})}));
    if(!r.ok){unverified++;continue;}
-   const {reason}=await r.json();if(!reason)continue;
+   const {reason,state}=await r.json();observed.set(slot.id,state);if(!reason)continue;
    const released=await registryRequest(env,'release-campaign',{id:slot.id});
    if(!released.ok){unverified++;continue;}cleaned[reason]++;
   }catch{unverified++;}
@@ -35,7 +35,9 @@ async function reconcileCapacity(env){
  const current=await registryRequest(env,'list-slots',{});
  if(!current.ok)throw new LobbyError(503,'REGISTRY_UNAVAILABLE','Campaign capacity is temporarily unavailable.');
  const {slots:remaining}=await current.json();
- return {used:remaining.length,max:MAX_CAMPAIGNS,available:Math.max(0,MAX_CAMPAIGNS-remaining.length),cleaned,unverified};
+ const counts={running:0,lobby:0,orphaned:0,reservation:0,unknown:0};
+ for(const slot of remaining){const state=observed.get(slot.id);counts[Object.hasOwn(counts,state)?state:'unknown']++;}
+ return {used:remaining.length,max:MAX_CAMPAIGNS,available:Math.max(0,MAX_CAMPAIGNS-remaining.length),cleaned,unverified,counts};
 }
 async function hashToken(token){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
@@ -285,7 +287,7 @@ export class Campaign extends DurableObject {
         const hasWorld=[...this.sql.exec('SELECT singleton FROM world WHERE singleton=1')].length>0;
         const reason=cleanupReason(lobby,hasWorld,Number.isFinite(reservedAt)?reservedAt:Date.now(),Date.now());
         if(reason&&lobby)await this.expireCampaign(lobby);
-        return json({reason});
+        return json({reason,state:lobby?(lobby.status==='running'?(hasWorld?'running':'orphaned'):'lobby'):(hasWorld?'orphaned':'reservation')});
       }
       const existing=this.readLobby(),expiry=temporaryExpiry(existing);
       if(existing&&expiry!==null&&Date.now()>=expiry){await this.expireCampaign(existing);return error(404,'NOT_FOUND','Temporary campaign expired and was deleted.');}

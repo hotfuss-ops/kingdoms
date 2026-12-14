@@ -166,7 +166,7 @@
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
   function capacityNotice(){
     const note=el('p','Checking server campaign slots…','menu-note');body.append(note);
-    request('/api/capacity').then(v=>{if(!note.isConnected)return;const n=Object.values(v.cleaned||{}).reduce((a,b)=>a+b,0);note.textContent=v.used+' / '+v.max+' server campaign slots occupied · '+v.available+' available.'+(n?' Automatically cleared '+n+' unused or test campaign slot'+(n===1?'':'s')+'.':'')+' Continue lists only campaigns linked to your username.';}).catch(()=>{if(note.isConnected)note.textContent='Server capacity could not be checked. The four-slot limit is server-wide.';});
+    request('/api/capacity').then(v=>{if(!note.isConnected)return;const n=Object.values(v.cleaned||{}).reduce((a,b)=>a+b,0);note.textContent=v.used+' / '+v.max+' server campaign slots occupied · '+v.available+' available.'+(n?' Automatically cleared '+n+' unused or test campaign slot'+(n===1?'':'s')+'.':'')+(v.counts?' '+v.counts.running+' running · '+v.counts.lobby+' waiting lobbies.':'')+' Continue lists only campaigns linked to your username.';}).catch(()=>{if(note.isConnected)note.textContent='Server capacity could not be checked. The four-slot limit is server-wide.';});
   }
   function show(which,id=''){
     if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
@@ -207,8 +207,38 @@
     body.append(form);
     if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim()){if(form.requestSubmit)form.requestSubmit();else submitJoin({preventDefault(){}});}});}
   }
+  function renderBrowserRecovery(){
+    if(!accountKey)return;
+    const unlinked=Object.values(loadSessions(KEY)).filter(s=>validSession(s)&&!sessions[s.id]);
+    if(!unlinked.length)return;
+    const row=el('div','','save-row'),detail=el('div','','save-detail');
+    detail.append(el('strong',unlinked.length+' unlinked browser campaign'+(unlinked.length===1?'':'s')),el('small','These older sessions are saved on this browser but not linked to your username.'));
+    const recover=action('Recover browser campaigns',async()=>{
+      if(accountBusy||busy||!confirm('Link the saved browser campaigns to '+accountKey+'?'))return;
+      const key=accountKey,g=generation;accountBusy=true;recover.disabled=true;let linked=0,unavailable=0;
+      try{
+        const remote=await fetchAccount(key);
+        if(key!==accountKey||g!==generation||mode!=='resume')return;
+        const guest=loadSessions(KEY);
+        for(const s of unlinked){
+          if(key!==accountKey||g!==generation||mode!=='resume')break;
+          if(remote[s.id]||sessions[s.id])continue;
+          try{
+            const lobby=await request('/api/games/'+s.id,{token:s.token});
+            if(key!==accountKey||g!==generation||mode!=='resume')break;
+            s.host=lobby.me===lobby.hostId;sessions[s.id]=s;
+            await saveAccountSession(s,key);
+            delete guest[s.id];localStorage.setItem(KEY,JSON.stringify(guest));linked++;
+          }catch{unavailable++;}
+        }
+        if(key===accountKey&&g===generation){body.replaceChildren();renderSessions();message(linked+' campaign'+(linked===1?'':'s')+' recovered.'+(unavailable?' '+unavailable+' could not be linked; their browser sessions were retained.':''));}
+      }catch(e){if(g===generation)message(e.message);}
+      finally{accountBusy=false;recover.disabled=false;}
+    });
+    row.append(detail,recover);body.append(row);
+  }
   function renderSessions(){
-    renderAccount();capacityNotice();
+    renderAccount();capacityNotice();renderBrowserRecovery();
     const items=Object.values(sessions).filter(validSession);
     if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns for this username. Other usernames may still have active server campaigns.':'No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
