@@ -1,0 +1,44 @@
+name: V51 live verification
+on:
+  push:
+    branches: [qa/v51-live-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium
+      - name: Verify live Worker and both frontends
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          let health;
+          for(let i=0;i<8;i++){
+            const r=await fetch('https://kingdoms.swkraths89.workers.dev/api/health',{cache:'no-store'});
+            health=await r.json();console.log('Worker health',JSON.stringify(health));
+            if(health.economyVersion===51)break;
+            await new Promise(r=>setTimeout(r,5000));
+          }
+          assert.equal(health.economyVersion,51);assert.equal(health.gameplay,true);
+          const browser=await chromium.launch();
+          try{
+            for(const [name,url] of [['Pages','https://hotfuss-ops.github.io/kingdoms/'],['Worker','https://kingdoms.swkraths89.workers.dev/']]){
+              const page=await browser.newPage({viewport:{width:1440,height:1000}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+              assert.match(await page.locator('.menu-version').innerText(),/V51/);
+              await page.getByRole('button',{name:/Test Mode/}).click();
+              await page.waitForFunction(()=>!document.getElementById('gameShell').hidden,{},{timeout:30000});
+              const result=await page.evaluate(()=>({gold:economy().gold,counts:['sol','alder','frost'].map(k=>sites.filter(s=>s.r===k&&['mine','forest','harbor'].includes(s.type)).length)}));
+              assert.equal(result.gold,70);assert.deepEqual(result.counts,[4,4,4]);assert.deepEqual(errors,[]);
+              console.log(name+' V51 verified',JSON.stringify(result));await page.close();
+            }
+          }finally{await browser.close();}
+          JS
