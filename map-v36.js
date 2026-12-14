@@ -55,10 +55,10 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  }
  const neutralNames={mire:['Mossbrook'],azure:['Starwell'],gild:['Copperford'],briar:['Rosebank','Foxglade'],red:['Redwater'],karag:['Stonehearth'],stone:['Millford','Hillmarket'],thorn:['Oakcross','Thistlebrook'],white:['Whiteford','Snowbrook']};
  // Campaign seed settings are independent of live campaign state.
- const campaignSeedDefaults=Object.freeze({neutralPopulation:1800,neutralSettlementsMin:2,neutralSettlementsMax:4,neutralPopulationVariation:.15,neutralGarrisonRate:.1,capitalTroops:250,towerTroops:50,otherTownTroops:0,barbPop:0,barbWarriors:50,barbRecruitHourly:3,raidInterval:24,raidFraction:1/3});
+ const campaignSeedDefaults=Object.freeze({neutralPopulation:1800,neutralSettlementsMin:1,neutralSettlementsMax:3,neutralPopulationVariation:.15,neutralGarrisonRate:.1,capitalTroops:250,towerTroops:50,otherTownTroops:0,barbPop:0,barbWarriors:50,barbRecruitHourly:3,raidInterval:24,raidFraction:1/3});
  function campaignPopulationAllocation(total,count,variation=.15,random=Math.random){
-  if(!Number.isInteger(total)||total<count||!Number.isInteger(count)||count<2||count>4||!Number.isFinite(variation)||variation<0||variation>1)throw Error('Invalid settlement allocation');
-  const curves={2:[1200,600],3:[900,600,300],4:[750,500,350,200]};
+  if(!Number.isInteger(total)||total<count||!Number.isInteger(count)||count<1||count>3||!Number.isFinite(variation)||variation<0||variation>1)throw Error('Invalid settlement allocation');
+  const curves={1:[1800],2:[1200,600],3:[900,600,300]};
   const weights=curves[count].map(v=>v*(1+variation*(2*random()-1))),sum=weights.reduce((a,b)=>a+b,0);
   const exact=weights.map(v=>1+(total-count)*v/sum),out=exact.map(Math.floor);
   const order=exact.map((v,i)=>i).sort((a,b)=>(exact[b]-out[b])-(exact[a]-out[a])||a-b);
@@ -66,17 +66,38 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return out.sort((a,b)=>b-a);
  }
  function campaignSettlementCount(min,max,random=Math.random){
-  if(!Number.isInteger(min)||!Number.isInteger(max)||min<2||max>4||min>max)throw Error('Invalid settlement count');
+  if(!Number.isInteger(min)||!Number.isInteger(max)||min<1||max>3||min>max)throw Error('Invalid settlement count');
   return min+Math.floor(random()*(max-min+1));
  }
  const campaignSeedFields=Object.freeze({
- startPopulation:[5000,3,10000000,1],neutralPopulation:[1800,4,10000000,1],neutralSettlementsMin:[2,2,4,1],neutralSettlementsMax:[4,2,4,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[20,20,20,1]});
+ startPopulation:[5000,3,10000000,1],neutralPopulation:[1800,3,10000000,1],neutralSettlementsMin:[1,1,3,1],neutralSettlementsMax:[3,1,3,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[20,20,20,1]});
  function validateCampaignSettings(input={}){
+  if(input.neutralSettlementsMax===4)input={...input,neutralSettlementsMin:input.neutralSettlementsMin===2?1:Math.min(3,input.neutralSettlementsMin??1),neutralSettlementsMax:3};
   const out={};for(const [k,[d,min,max,step]] of Object.entries(campaignSeedFields)){const v=k==='seedSiteDefense'?20:input[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(step===1&&!Number.isInteger(v)))throw Error('Invalid '+k);out[k]=v;}
   if(out.neutralSettlementsMin>out.neutralSettlementsMax||out.neutralPopulation<out.neutralSettlementsMax)throw Error('Invalid neutral settlement range');
   return out;
  }
+
+ // V48 new-campaign territory template. Existing saved layouts keep their original owners and site definitions.
+ const balancedRegions=Object.freeze({"h2_17":"briar","h2_18":"briar","h3_17":"briar","h3_18":"briar","h3_19":"briar","h4_16":"alder","h4_17":"alder","h4_18":"briar","h4_19":"briar","h5_16":"alder","h5_17":"alder","h5_18":"alder","h5_19":"briar","h5_20":"briar","h6_15":"alder","h6_16":"alder","h6_17":"alder","h6_18":"briar","h6_19":"briar","h7_7":"red","h7_8":"red","h7_14":"alder","h7_15":"alder","h7_16":"alder","h7_17":"briar","h7_18":"briar","h7_19":"briar","h8_7":"red","h8_13":"alder","h8_14":"alder","h8_15":"alder","h8_16":"briar","h8_17":"briar","h9_6":"red","h9_7":"alder","h9_13":"briar","h9_14":"alder","h9_15":"briar","h9_16":"briar","h9_17":"briar","h10_1":"thorn","h10_4":"red","h10_5":"red","h10_6":"alder","h10_7":"alder","h10_8":"alder","h10_9":"alder","h10_10":"alder","h10_12":"alder","h10_13":"briar","h10_14":"briar","h10_15":"briar","h10_16":"briar","h11_0":"thorn","h11_1":"thorn","h11_2":"thorn","h11_4":"alder","h11_5":"alder","h11_6":"alder","h11_7":"alder","h11_8":"alder","h11_9":"alder","h11_10":"alder","h11_13":"briar","h11_14":"briar","h11_15":"briar","h11_16":"briar","h12_-1":"thorn","h12_0":"thorn","h12_1":"thorn","h12_2":"thorn","h12_3":"alder","h12_4":"alder","h12_5":"alder","h12_6":"alder","h12_7":"alder","h12_8":"alder","h12_9":"alder","h13_-2":"thorn","h13_-1":"thorn","h13_0":"thorn","h13_1":"thorn","h13_2":"alder","h13_3":"alder","h13_4":"alder","h13_5":"alder","h13_6":"alder","h13_7":"alder","h13_8":"alder","h13_9":"alder","h14_-3":"thorn","h14_-2":"thorn","h14_-1":"thorn","h14_0":"thorn","h14_1":"alder","h14_2":"alder","h14_3":"alder","h14_4":"briar","h14_6":"alder","h14_7":"alder","h14_8":"alder","h15_-4":"thorn","h15_-3":"thorn","h15_-2":"thorn","h15_-1":"thorn","h15_0":"thorn","h15_1":"alder","h15_2":"alder","h15_3":"alder","h15_5":"alder","h15_8":"briar","h15_9":"briar","h15_15":"mire","h15_16":"mire","h15_17":"mire","h16_-7":"karag","h16_-5":"thorn","h16_-4":"thorn","h16_-3":"thorn","h16_-2":"thorn","h16_-1":"thorn","h16_0":"thorn","h16_1":"alder","h16_2":"alder","h16_3":"briar","h16_4":"briar","h16_5":"briar","h16_6":"briar","h16_7":"briar","h16_8":"briar","h16_9":"briar","h16_14":"mire","h16_15":"mire","h16_16":"mire","h17_-7":"karag","h17_-6":"thorn","h17_-5":"thorn","h17_-4":"thorn","h17_-3":"thorn","h17_-2":"thorn","h17_-1":"thorn","h17_0":"briar","h17_1":"briar","h17_2":"briar","h17_3":"briar","h17_4":"briar","h17_5":"briar","h17_6":"briar","h17_7":"briar","h17_14":"mire","h17_15":"mire","h17_16":"mire","h17_17":"mire","h18_-8":"karag","h18_-7":"karag","h18_-6":"thorn","h18_-5":"thorn","h18_-4":"thorn","h18_-3":"thorn","h18_-2":"azure","h18_0":"briar","h18_2":"briar","h18_3":"briar","h18_13":"mire","h18_14":"mire","h19_-6":"thorn","h19_-5":"thorn","h19_-4":"thorn","h19_-3":"azure","h19_-2":"azure","h19_13":"mire","h19_14":"mire","h20_-6":"thorn","h20_-5":"thorn","h20_-4":"thorn","h20_-3":"thorn","h20_-2":"thorn","h20_9":"azure","h20_10":"azure","h20_12":"mire","h20_13":"mire","h21_-7":"thorn","h21_-6":"thorn","h21_-5":"thorn","h21_-4":"thorn","h21_-3":"thorn","h21_-2":"azure","h21_8":"azure","h21_9":"azure","h21_10":"azure","h22_-7":"thorn","h22_-6":"thorn","h22_-5":"thorn","h22_-4":"thorn","h22_-3":"thorn","h22_-2":"thorn","h22_7":"azure","h22_8":"azure","h23_-5":"thorn","h23_-4":"thorn","h23_-3":"thorn","h23_-2":"azure","h23_6":"azure","h24_-3":"azure","h24_-2":"azure","h24_5":"azure","h25_-2":"azure","h25_4":"azure","h27_6":"gild","h27_7":"gild","h27_9":"gild","h27_10":"gild","h28_-9":"frost","h28_-8":"frost","h28_-7":"frost","h28_-6":"frost","h28_-5":"frost","h28_6":"gild","h28_7":"gild","h28_8":"gild","h28_9":"gild","h28_10":"gild","h29_-11":"frost","h29_-10":"frost","h29_-9":"frost","h29_-8":"frost","h29_5":"gild","h29_6":"gild","h29_7":"gild","h29_8":"gild","h29_9":"gild","h30_-12":"frost","h30_-11":"frost","h30_-10":"frost","h30_-9":"frost","h30_-4":"karag","h30_4":"gild","h30_5":"gild","h30_7":"gild","h30_8":"gild","h31_-13":"frost","h31_-12":"frost","h31_-11":"frost","h31_-10":"frost","h31_-9":"frost","h31_-6":"karag","h31_-5":"karag","h31_4":"gild","h31_5":"gild","h31_9":"gild","h32_-14":"frost","h32_-13":"frost","h32_-12":"frost","h32_-11":"frost","h32_-10":"frost","h32_-9":"frost","h32_-8":"frost","h32_-7":"karag","h32_1":"gild","h34_-9":"frost","h34_1":"white","h34_2":"stone","h34_3":"stone","h35_-9":"frost","h35_0":"white","h35_1":"white","h35_2":"white","h35_3":"stone","h36_-10":"frost","h36_-9":"frost","h36_-7":"white","h36_-6":"white","h36_-5":"white","h36_-4":"white","h36_-3":"white","h36_-2":"white","h36_-1":"white","h36_0":"stone","h36_1":"stone","h36_2":"stone","h36_3":"stone","h37_-10":"frost","h37_-9":"white","h37_-8":"white","h37_-7":"white","h37_-6":"white","h37_-5":"white","h37_-4":"white","h37_-3":"white","h37_-2":"white","h37_-1":"stone","h37_0":"stone","h37_1":"stone","h37_2":"stone","h37_3":"stone","h38_-10":"frost","h38_-9":"white","h38_-8":"white","h38_-7":"white","h38_-6":"white","h38_-5":"white","h38_-4":"white","h38_-3":"white","h38_-2":"stone","h38_-1":"stone","h38_0":"stone","h38_1":"stone","h38_2":"stone","h38_3":"stone","h38_4":"stone","h39_-11":"stone","h39_-9":"white","h39_-8":"white","h39_-7":"white","h39_-6":"white","h39_-3":"stone","h39_-2":"stone","h39_-1":"stone","h39_0":"stone","h39_1":"stone","h39_2":"stone","h40_-9":"white","h40_-8":"white","h40_-7":"white","h40_-6":"white","h40_-3":"stone","h40_-2":"stone","h40_-1":"stone","h40_0":"stone","h40_1":"stone","h41_-8":"white","h41_-7":"white","h41_-2":"stone","h41_-1":"stone","h41_0":"stone","h41_1":"stone","h42_-2":"stone","h42_-1":"stone","h43_-2":"stone"});
+ function balancedCampaignSites(sites,hexes,regions){
+  const hexBy=Object.fromEntries(hexes.map(h=>[h.id,h]));
+  const output=sites.map(s=>{const r=balancedRegions[s.hex]??s.r;if(r===s.r)return {...s};return {...s,r,type:'land',name:'Open land',pop:0,def:0,richMine:false};});
+  const byHex=Object.fromEntries(output.map(s=>[s.hex,s]));
+  for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
+   const region=output.filter(s=>s.r===k),border=region.filter(s=>hexBy[s.hex].neighbors.some(n=>playerKeys.includes(byHex[n].r)));
+   if(!border.length)throw Error('Missing player border for '+k);
+   const old=region.find(s=>s.type==='barbarian');
+   if(old)Object.assign(old,{type:'land',name:'Open land',pop:0,def:0});
+   const candidates=border.filter(s=>s.type==='land');
+   const camp=candidates.sort((a,b)=>Math.hypot(a.x-regions[k].hub[0],a.y-regions[k].hub[1])-Math.hypot(b.x-regions[k].hub[0],b.y-regions[k].hub[1])||a.id.localeCompare(b.id))[0]??border[0];
+   Object.assign(camp,{type:'barbarian',name:regions[k].name+' Barbarian Camp',pop:0,def:50,richMine:false});
+   if(!region.some(s=>s.type==='town')){const t=region.filter(s=>s.type==='land').sort((a,b)=>Math.hypot(a.x-regions[k].hub[0],a.y-regions[k].hub[1])-Math.hypot(b.x-regions[k].hub[0],b.y-regions[k].hub[1])||a.id.localeCompare(b.id))[0];Object.assign(t,{type:'town',name:regions[k].name,pop:700,def:0});}
+  }
+  return output;
+ }
  function campaignLayout(sites,hexes,regions,input={},random=Math.random){
+  const original=sites;sites=balancedCampaignSites(sites,hexes,regions);
   const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
   for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
    const count=campaignSettlementCount(cfg.neutralSettlementsMin,cfg.neutralSettlementsMax,random);
@@ -89,8 +110,8 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    }
    const allocation=campaignPopulationAllocation(cfg.neutralPopulation,count,cfg.neutralPopulationVariation,random);
    towns.forEach((s,i)=>pops[s.id]=allocation[i]);
-   // Six civilian/economic locations in total; the permanent camp is separate.
-   const resourceCount=6-count, inRegion=sites.filter(s=>s.r===k);
+   // Five civilian/economic locations in total; the permanent camp is separate.
+   const resourceCount=5-count, inRegion=sites.filter(s=>s.r===k);
    const camps=inRegion.filter(s=>s.type==='barbarian');
    if(camps.length!==1)throw Error('Expected one barbarian camp in '+k);
    const resources=inRegion.filter(s=>['mine','harbor','forest','farm'].includes(s.type));
@@ -107,9 +128,10 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
     if(!chosen.includes(site)){if(site.type!=='land')layout[site.id]={type:'land',name:'Open land'};continue;}
     let type=kind(site);if(!['mine','harbor','forest'].includes(type))type=byHex[site.hex]?.terrain==='forest'?'forest':'mine';
     const name=site.type===type?site.name:type==='forest'?regions[k].name+' Forest '+(chosen.indexOf(site)+1):regions[k].name+' Mine '+(chosen.indexOf(site)+1);
-    layout[site.id]={type,name,richMine:type==='mine'&&!!site.richMine};
+    layout[site.id]={type,name,richMine:false,neutralResource:true};
    }
   }
+  for(let i=0;i<sites.length;i++){const a=original[i],b=sites[i],patch=layout[b.id]||{};if(a.r!==b.r||a.type!==b.type||a.name!==b.name){layout[b.id]={r:b.r,type:b.type,name:b.name,richMine:!!b.richMine,...patch};}}
   return {layout,pops};
  }
  function seedSettlements(sites,hexes,regions,rules){
@@ -136,6 +158,6 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
  }
 goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
