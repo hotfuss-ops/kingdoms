@@ -1,0 +1,83 @@
+name: V50 innovation verification
+on:
+  push:
+    branches: [v50-specialized-innovations]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native Node regression tests and browser syntax
+        run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+          node --check multiplayer-client.js
+      - name: Install local Worker and browser
+        run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install --with-deps chromium
+      - name: Validate isolated multiplayer and browser innovations
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v50-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:8787/api/health || { cat /tmp/worker.log; exit 1; }
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          import './map-v36.js';
+          const base='http://127.0.0.1:8787';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const data=await r.json();if(!r.ok)throw Error(path.split('/').at(-1)+' HTTP '+r.status+' '+(data.error?.code||''));return data;
+          }
+          assert.equal((await call('/api/health')).economyVersion,50);
+          let id,token;
+          try{
+            const c=await call('/api/games',{name:'V50 disposable QA'});id=c.lobby.id;token=c.sessionToken;
+            const p='/api/games/'+id;
+            await call(p+'/claim',{kingdom:'sol'},token);await call(p+'/start',{},token);
+            const view=()=>call(p+'/view?mapVersion=2&economyVersion=50',undefined,token);
+            const v=await view();assert.equal(Object.keys(v.research).length,7);assert.equal(v.research.economy,undefined);
+            const body={commandId:'v50-qa-mining-0001',kind:'RESEARCH',payload:{key:'mining'},mapVersion:2,economyVersion:50};
+            const response=await call(p+'/actions',body,token);
+            assert.equal(response.outcome.ok,true);
+            const after=await view();assert.equal(after.research.mining,1);assert.equal(after.income.gold-v.income.gold,3*v.income.mines);assert.equal(after.resources.innovations,v.resources.innovations-100);
+            await call(p+'/actions',body,token);assert.equal((await view()).research.mining,1);
+            console.log('Isolated Worker mining purchase and retry passed');
+          }finally{if(id&&token)await call('/api/games/'+id+'/delete',{confirm:id},token);}
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage({viewport:{width:1440,height:1000}});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(base,{waitUntil:'domcontentloaded'});assert.match(await page.locator('.menu-version').innerText(),/V50/);
+            await page.getByRole('button',{name:/Test Mode/}).click();
+            await page.waitForFunction(()=>!document.getElementById('gameShell').hidden,{},{timeout:30000});
+            await page.evaluate(()=>tab('Innovations'));
+            assert.equal(await page.locator('.innovation-name').count(),7);
+            for(const name of ['Forestry','Sea Trade','Mining','Provisioning','Warfare','Logistics','Intelligence'])assert.ok(await page.locator('.innovation-name').getByText(name,{exact:true}).isVisible());
+            const before=await page.evaluate(()=>({gold:economy().gold,mines:own().filter(s=>s.type==='mine').length,knowledge:state.innovations}));
+            await page.getByRole('button',{name:/Upgrade Mining/}).click();
+            const after=await page.evaluate(()=>({gold:economy().gold,level:state.research.mining,knowledge:state.innovations}));
+            assert.equal(after.level,1);assert.equal(after.gold-before.gold,3*before.mines);assert.equal(after.knowledge,before.knowledge-100);
+            const bonus=await page.evaluate(()=>{state.research.forestry=2;state.research.seaTrade=3;state.research.provisioning=2;state.research.warfare=3;state.research.logistics=3;state.research.intelligence=3;const actual=economy();return {gold:actual.goldResearch,food:actual.foodResearch,expected:own().reduce((n,s)=>n+({forest:6,harbor:9,mine:3}[s.type]||0),0),strength:royalRates().strength,speed:researchMultiplier('logistics'),detection:researchMultiplier('intelligence')};});
+            assert.equal(bonus.gold,bonus.expected);assert.equal(bonus.food,100);assert.equal(bonus.strength,1.15);assert.equal(bonus.speed,1.15);assert.equal(bonus.detection,1.3);
+            await page.evaluate(()=>{render();update()});
+            await page.screenshot({path:'qa-screenshots/v50-innovations.png',fullPage:true});
+            // Simulate a saved pre-V50 Economy level and confirm restoration refunds once.
+            const migration=await page.evaluate(()=>{state.research.economy=3;state.innovations=17;save();const old=JSON.parse(JSON.stringify(activeTestSave));enterTest(old);const first=state.innovations;const restored=JSON.parse(JSON.stringify(activeTestSave));enterTest(restored);return {first,second:state.innovations,retired:state.research.economy,level:state.research.mining};});
+            assert.equal(migration.first,761);assert.equal(migration.second,761);assert.equal(migration.retired,undefined);assert.equal(migration.level,1);
+            assert.deepEqual(errors,[]);console.log('Browser innovations, dynamic income and saved-campaign refund passed');
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v50-innovation-screenshots
+          path: qa-screenshots
+          if-no-files-found: warn

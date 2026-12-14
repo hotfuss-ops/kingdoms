@@ -294,7 +294,7 @@
     syncToken=packet.token;synced={...next,serverNow:packet.serverNow,revision:++localRevision};return synced;
   }
   async function refreshLive(session,force=false){
-    const path='/api/games/'+session.id+'/view?sync=1&mapVersion=2&economyVersion=49'+(!force&&syncToken?'&since='+encodeURIComponent(syncToken):'');
+    const path='/api/games/'+session.id+'/view?sync=1&mapVersion=2&economyVersion=50'+(!force&&syncToken?'&since='+encodeURIComponent(syncToken):'');
     return request(path,{token:session.token});
   }
   function connection(ok){
@@ -322,7 +322,7 @@
     try{
       let result;
       for(let attempt=0;attempt<2;attempt++){
-        try{result=await request('/api/games/'+s.id+'/actions',{method:'POST',token:s.token,data:{...cmd,syncVersion:1,syncToken,mapVersion:2,economyVersion:49}});break;}
+        try{result=await request('/api/games/'+s.id+'/actions',{method:'POST',token:s.token,data:{...cmd,syncVersion:1,syncToken,mapVersion:2,economyVersion:50}});break;}
         catch(e){if(attempt||e.status&&e.status!==503)throw e;}
       }
       if(!result)throw Error('Command outcome unknown. Retry to recover the result.');
