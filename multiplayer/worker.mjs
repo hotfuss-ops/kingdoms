@@ -6,6 +6,7 @@ import {SITES as legacySites} from './world-v30.mjs';
 const engine=w=>w.version===2?modern:legacy;
 const createWorld=modern.createWorld,advance=(w,...args)=>engine(w).advance(w,...args),apply=(w,...args)=>engine(w).apply(w,...args),view=(w,...args)=>engine(w).view(w,...args),nextEvent=w=>engine(w).nextEvent(w);
 import {ProjectionCache} from './sync.mjs';
+import {TEST_TTL,RESERVATION_GRACE,temporaryExpiry,cleanupReason} from './campaign-lifecycle.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,code,message)=>json({error:{code,message}},status);
 const newToken=()=>crypto.randomUUID()+crypto.randomUUID();
@@ -15,6 +16,26 @@ const codePattern=/^\d{5}$/;
 function registry(env){return env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('invitation-registry-v1'));}
 async function registryRequest(env,action,data){
   return registry(env).fetch(new Request('https://campaign.internal/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}));
+}
+// Reconcile outside the registry object's serialized request, avoiding a registry/campaign lock cycle.
+async function reconcileCapacity(env){
+ const list=await registryRequest(env,'list-slots',{});
+ if(!list.ok)throw new LobbyError(503,'REGISTRY_UNAVAILABLE','Campaign capacity is temporarily unavailable.');
+ const {slots}=await list.json(),cleaned={staleReservation:0,expiredTest:0,unusedLobby:0};let unverified=0;
+ for(const slot of slots){
+  try{
+   const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(slot.id));
+   const r=await stub.fetch(new Request('https://campaign.internal/reconcile-slot/'+slot.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reservedAt:slot.reservedAt})}));
+   if(!r.ok){unverified++;continue;}
+   const {reason}=await r.json();if(!reason)continue;
+   const released=await registryRequest(env,'release-campaign',{id:slot.id});
+   if(!released.ok){unverified++;continue;}cleaned[reason]++;
+  }catch{unverified++;}
+ }
+ const current=await registryRequest(env,'list-slots',{});
+ if(!current.ok)throw new LobbyError(503,'REGISTRY_UNAVAILABLE','Campaign capacity is temporarily unavailable.');
+ const {slots:remaining}=await current.json();
+ return {used:remaining.length,max:MAX_CAMPAIGNS,available:Math.max(0,MAX_CAMPAIGNS-remaining.length),cleaned,unverified};
 }
 async function hashToken(token){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
@@ -45,6 +66,7 @@ export default {
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
       else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:56,syncVersion:1,mapVersion:2,economyVersion:56,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
         response=await registryRequest(env,request.method==='GET'?'get-settings':'save-settings',request.method==='POST'?await payload(request):{});
@@ -61,12 +83,13 @@ export default {
         // Reject malformed names before reserving an invitation.
         if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(body.name.trim()))throw new LobbyError(400,'INVALID_NAME','Use 1–32 printable characters.');
         const id=crypto.randomUUID().replaceAll('-','');
-        const reserved=await registryRequest(env,'reserve-code',{id});
+        let reserved=await registryRequest(env,'reserve-code',{id});
+        if(reserved.status===409){await reconcileCapacity(env);reserved=await registryRequest(env,'reserve-code',{id});}
         if(!reserved.ok)response=reserved;
         else{
           const invitation=await reserved.json();
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
-          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation}),headers:{'Content-Type':'application/json'}}));
+          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation,temporary:body.temporary===true}),headers:{'Content-Type':'application/json'}}));
           if(!response.ok)await registryRequest(env,'release-campaign',{id,code:invitation.code}).catch(()=>{});
         }
       }else if(/^\/api\/join\/\d{5}$/.test(path)&&request.method==='POST'){
@@ -106,6 +129,7 @@ export class Campaign extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS commands (member TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(member,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_tracking (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS deleted_campaign (singleton INTEGER PRIMARY KEY CHECK(singleton=1), host_hash TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS pending_cleanup (singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL)');
   }
   async handleAccount(request){
     // Account credentials select a private Durable Object. Only encrypted campaign
@@ -135,6 +159,7 @@ export class Campaign extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS invite_codes (code TEXT PRIMARY KEY, game_id TEXT NOT NULL, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS invite_attempts (ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_slots (id TEXT PRIMARY KEY)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_reservations (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_slot_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
     return this.storage.transactionSync(()=>{
       // Import the still-known legacy invitations once, including expired codes
@@ -149,6 +174,7 @@ export class Campaign extends DurableObject {
         if(action==='save-settings'){let settings;try{settings=G.validateCampaignSettings(body);}catch(e){return error(400,'INVALID_SETTINGS',e.message);}this.sql.exec('INSERT INTO campaign_settings(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(settings));return json(settings);}
         const row=[...this.sql.exec('SELECT state FROM campaign_settings WHERE singleton=1')][0];return json(G.validateCampaignSettings(row?JSON.parse(row.state):{}));
       }
+      if(action==='list-slots')return json({slots:[...this.sql.exec('SELECT s.id, COALESCE(r.created_at,0) AS reservedAt FROM campaign_slots s LEFT JOIN campaign_reservations r ON r.id=s.id')]});
       if(action==='track-campaign'){
         if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
         this.sql.exec('INSERT OR IGNORE INTO campaign_slots(id) VALUES(?)',body.id);
@@ -157,12 +183,13 @@ export class Campaign extends DurableObject {
       if(action==='release-campaign'){
         if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
         this.sql.exec('DELETE FROM campaign_slots WHERE id=?',body.id);
+        this.sql.exec('DELETE FROM campaign_reservations WHERE id=?',body.id);
         this.sql.exec('DELETE FROM invite_codes WHERE game_id=?',body.id);
         return json({ok:true});
       }
       if(action==='reserve-code'){
         if(!/^[a-f0-9]{32}$/.test(body.id||''))return error(400,'INVALID_ID','Invalid campaign.');
-        if([...this.sql.exec('SELECT COUNT(*) AS n FROM campaign_slots')][0].n>=MAX_CAMPAIGNS)return error(409,'CAMPAIGN_LIMIT','Maximum of four campaigns reached. Delete an existing campaign before creating a new one.');
+        if([...this.sql.exec('SELECT COUNT(*) AS n FROM campaign_slots')][0].n>=MAX_CAMPAIGNS)return error(409,'CAMPAIGN_LIMIT','All four server-wide campaign slots are occupied. Continue lists only campaigns linked to your username. Switch to the host username to manage an existing campaign.');
         this.sql.exec('DELETE FROM invite_codes WHERE expires<=?',now);
         // Choose a random start and probe without ever overwriting another active lobby.
         const start=crypto.getRandomValues(new Uint32Array(1))[0]%100000;
@@ -172,6 +199,7 @@ export class Campaign extends DurableObject {
           const expiresAt=now+CODE_LIFETIME;
           this.sql.exec('INSERT INTO invite_codes(code,game_id,expires) VALUES(?,?,?)',code,body.id,expiresAt);
           this.sql.exec('INSERT INTO campaign_slots(id) VALUES(?)',body.id);
+          this.sql.exec('INSERT INTO campaign_reservations(id,created_at) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET created_at=excluded.created_at',body.id,now);
           return json({code,expiresAt});
         }
         return error(503,'CODES_FULL','No invitation codes available. Try again later.');
@@ -218,20 +246,49 @@ export class Campaign extends DurableObject {
     if(!response.ok)throw new Error('Campaign registry unavailable');
     this.sql.exec('INSERT OR IGNORE INTO campaign_tracking(singleton) VALUES(1)');
   }
+  async expireCampaign(lobby){
+    const host=lobby.players.find(p=>p.id===lobby.hostId);
+    this.storage.transactionSync(()=>{
+      this.worldCache=null;this.lobbyCache=null;
+      this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)',host.tokenHash);
+      this.sql.exec('INSERT OR REPLACE INTO pending_cleanup(singleton,id) VALUES(1,?)',lobby.id);
+      this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');
+    });
+    this.projections=new ProjectionCache();this.alarmAt=null;
+    await this.finishCleanup();
+  }
+  async finishCleanup(){
+    const row=[...this.sql.exec('SELECT id FROM pending_cleanup WHERE singleton=1')][0];if(!row)return;
+    try{
+      const response=await registryRequest(this.env,'release-campaign',{id:row.id});if(!response.ok)throw Error('Slot release failed');
+      this.sql.exec('DELETE FROM pending_cleanup');
+      await this.storage.deleteAlarm();
+    }catch{await this.storage.setAlarm(Date.now()+60000);}
+  }
   async schedule(){
-    const cached=this.readWorld();if(!cached)return;
-    await this.trackCampaign();
-    const t=Math.max(Date.now()+1,cached.due);
+    const cached=this.readWorld(),lobby=this.readLobby(),expiry=temporaryExpiry(lobby);
+    if(!cached&&expiry===null)return;
+    if(cached)await this.trackCampaign();
+    const t=Math.max(Date.now()+1,Math.min(cached?.due??Infinity,expiry??Infinity));
     if(this.alarmAt===t)return;
     const old=await this.storage.getAlarm();if(old===null||old!==t)await this.storage.setAlarm(t);this.alarmAt=t;
   }
-  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{this.alarmAt=null;this.storage.transactionSync(()=>{const w=this.loadWorld();if(w){const a=advance(w,Math.max(Date.now(),w.processedThrough));if(a.steps)this.saveWorld(w);}});await this.schedule();});}
+  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{this.alarmAt=null;if([...this.sql.exec('SELECT id FROM pending_cleanup')].length){await this.finishCleanup();return;}const lobby=this.readLobby(),expiry=temporaryExpiry(lobby);if(lobby&&expiry!==null&&Date.now()>=expiry){await this.expireCampaign(lobby);return;}this.storage.transactionSync(()=>{const w=this.loadWorld();if(w){const a=advance(w,Math.max(Date.now(),w.processedThrough));if(a.steps)this.saveWorld(w);}});await this.schedule();});}
   async fetch(request){return this.ctx.blockConcurrencyWhile(()=>this.handle(request));}
   async handle(request){
     try{
       const url=new URL(request.url),[,action,id]=url.pathname.split('/');
       if(action==='account')return await this.handleAccount(request);
-      if(request.method==='POST'&&['reserve-code','resolve-code','release-code','track-campaign','release-campaign','get-settings','save-settings'].includes(action))return await this.handleRegistry(action,request);
+      if(request.method==='POST'&&['reserve-code','resolve-code','release-code','track-campaign','release-campaign','get-settings','save-settings','list-slots'].includes(action))return await this.handleRegistry(action,request);
+      if(action==='reconcile-slot'&&request.method==='POST'){
+        const {reservedAt}=await payload(request),lobby=this.readLobby();
+        const hasWorld=[...this.sql.exec('SELECT singleton FROM world WHERE singleton=1')].length>0;
+        const reason=cleanupReason(lobby,hasWorld,Number.isFinite(reservedAt)?reservedAt:Date.now(),Date.now());
+        if(reason&&lobby)await this.expireCampaign(lobby);
+        return json({reason});
+      }
+      const existing=this.readLobby(),expiry=temporaryExpiry(existing);
+      if(existing&&expiry!==null&&Date.now()>=expiry){await this.expireCampaign(existing);return error(404,'NOT_FOUND','Temporary campaign expired and was deleted.');}
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
         const lobby=this.readLobby();
@@ -259,6 +316,7 @@ export class Campaign extends DurableObject {
           if(action==='create'){
             if(lobby||[...this.sql.exec('SELECT singleton FROM deleted_campaign WHERE singleton=1')].length)throw new LobbyError(409,'EXISTS','Game already exists or was deleted.');
             lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null);
+            if(body.temporary===true){const override=Number(this.env.TEST_CAMPAIGN_TTL_MS);lobby.temporaryExpiresAt=Date.now()+(Number.isFinite(override)&&override>=1000?Math.min(TEST_TTL,override):TEST_TTL);}
           }else{
             if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
             if(body.code!==undefined&&(!lobby.invitation||lobby.invitation.code!==body.code||lobby.invitation.expiresAt<=Date.now()))throw new LobbyError(404,'INVALID_CODE','Invitation code not found or expired.');
@@ -270,6 +328,7 @@ export class Campaign extends DurableObject {
           if(action==='create')this.sql.exec('INSERT OR IGNORE INTO campaign_tracking(singleton) VALUES(1)');
           return lobbyView(lobby,hash);
         });
+        if(action==='create'&&view.temporaryExpiresAt)await this.schedule();
         return json({sessionToken:token,lobby:view},201);
       }
       const hash=await authHash(request);

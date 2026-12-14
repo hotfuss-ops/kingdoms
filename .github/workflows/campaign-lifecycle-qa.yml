@@ -1,0 +1,53 @@
+name: Campaign lifecycle verification
+on:
+  push:
+    branches: [v56-campaign-lifecycle]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check multiplayer-client.js
+          node --check multiplayer/worker.mjs
+          node --test multiplayer/*.test.mjs
+      - run: npm install --no-save --no-package-lock wrangler
+      - name: Isolated Worker capacity and automatic expiry
+        run: |
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --var TEST_CAMPAIGN_TTL_MS:5000 --persist-to /tmp/lifecycle-qa >/tmp/lifecycle-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='http://127.0.0.1:8787',created=[];
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            return {status:r.status,data:await r.json()};
+          }
+          async function ok(path,body,token){const r=await call(path,body,token);assert.ok(r.status<300,JSON.stringify(r));return r.data;}
+          async function host(name,temporary){const r=await ok('/api/games',{name,temporary});created.push(r);return r;}
+          const capacity=()=>ok('/api/capacity');
+          try{
+            assert.equal((await capacity()).used,0);
+            const real=await host('Normal isolated control',false),p='/api/games/'+real.lobby.id;
+            await ok(p+'/claim',{kingdom:'sol'},real.sessionToken);await ok(p+'/start',{},real.sessionToken);
+            const t=await host('Temporary running test',true),q='/api/games/'+t.lobby.id;
+            await ok(q+'/claim',{kingdom:'sol'},t.sessionToken);await ok(q+'/start',{},t.sessionToken);
+            const u=await host('Temporary lobby test',true),v=await host('Temporary lobby test 2',true);
+            assert.ok(u.lobby.temporaryExpiresAt>Date.now());assert.equal((await capacity()).used,4);
+            assert.equal((await call('/api/games',{name:'Over cap',temporary:true})).status,409);
+            await new Promise(r=>setTimeout(r,7000));
+            const status=await capacity();console.log('After expiry',JSON.stringify(status));assert.equal(status.used,1);assert.equal(status.available,3);
+            assert.equal((await call(q,undefined,t.sessionToken)).status,404);
+            assert.equal((await call('/api/games/'+u.lobby.id,undefined,u.sessionToken)).status,404);
+            assert.equal((await ok(p,undefined,real.sessionToken)).status,'running');
+            const again=await host('Replacement temporary',true);assert.equal((await capacity()).used,2);
+            assert.equal((await ok('/api/games/'+again.lobby.id+'/delete',{confirm:again.lobby.id},again.sessionToken)).deleted,true);
+            assert.equal((await capacity()).used,1);
+            console.log('V56.3 global cap, temporary lobby and world expiry, real campaign preservation, slot reuse passed');
+          }finally{for(const r of created){await call('/api/games/'+r.lobby.id+'/delete',{confirm:r.lobby.id},r.sessionToken).catch(()=>{});}}
+          JS
