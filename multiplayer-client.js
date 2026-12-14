@@ -79,7 +79,7 @@
     const key=accountKey,g=generation;accountBusy=true;
     try{
       const remote=await fetchAccount(key);
-      if(key!==accountKey||g!==generation||mode!=='resume')return;
+      if(key!==accountKey||g!==generation||mode!=='resume'||busy)return;
       for(const s of Object.values(sessions)){
         if(s.unsynced){remote[s.id]=s;continue;}
         if(remote[s.id]&&s.pending)remote[s.id].pending=s.pending;
@@ -111,11 +111,11 @@
         try{
           const remote=await fetchAccount(key);
           if(g!==generation||mode!=='resume')return;
-          const importLocal=local.length>0&&confirm('Link the campaigns saved in this browser to this account? Existing account campaigns will be kept.');
+          const importLocal=local.length>0&&confirm('Move the campaigns saved in this browser into this account? Existing account campaigns will be kept.');
           // Do not expose guest sessions to another account unless the user explicitly links them.
           localStorage.removeItem(ACCOUNT_CACHE);localStorage.setItem(ACCOUNT_KEY,key);
           accountKey=key;sessions=remote;persist();
-          if(importLocal)for(const s of local){if(sessions[s.id])continue;sessions[s.id]=s;await saveAccountSession(s,key);}
+          if(importLocal){const guest=loadSessions(KEY);for(const s of local){if(!sessions[s.id]){sessions[s.id]=s;await saveAccountSession(s,key);}if(sessions[s.id]?.token===s.token){delete guest[s.id];localStorage.setItem(KEY,JSON.stringify(guest));}}}
           message('Account connected.');body.replaceChildren();renderSessions();
         }catch(e){if(g===generation){message('Account: '+e.message);body.replaceChildren();renderSessions();}}
         finally{accountBusy=false;}
@@ -209,7 +209,7 @@
             const result=await request('/api/games/'+s.id+'/delete',{method:'POST',token:s.token,data:{confirm:s.id}});
             if(!result.deleted)throw Error('Deletion was not confirmed.');
             let syncFailed=false;try{await forgetSession(s);}catch{syncFailed=true;delete sessions[s.id];persist();}
-            if(syncFailed){message('World deleted. Account list cleanup failed; use Forget on the stale entry.');return;}
+            if(syncFailed){sessions[s.id]=s;persist();message('World deleted. Account list cleanup failed; use Forget on this stale entry.');return;}
             if(row.isConnected){body.replaceChildren();renderSessions();message('Campaign deleted for all players.');}
           }catch(e){if(row.isConnected)message(e.message);}
           finally{busy=false;remove.disabled=false;}
@@ -218,7 +218,7 @@
     }
   }
   async function resume(id){
-    if(busy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
+    if(busy||accountBusy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
     try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';renderLobby();message('Reconnected.');busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
