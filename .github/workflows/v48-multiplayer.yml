@@ -1,0 +1,91 @@
+name: V48 multiplayer verification
+on:
+  push:
+    branches: [qa/v48-live-verification]
+    paths: ['.github/workflows/v48-multiplayer.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retry live campaign with precise error diagnosis
+        env:
+          QA_BASE: https://kingdoms.swkraths89.workers.dev
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import './map-v36.js';
+          const base=process.env.QA_BASE;
+          async function call(path, body, token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const data=await r.json(); if(!r.ok)throw Error(path.split('/').slice(-1)[0]+' HTTP '+r.status+' '+(data.error?.code||data.code||'')+' '+(data.error?.message||''));return data;
+          }
+          const h=await call('/api/health');console.log('Live health:',JSON.stringify(h));assert.equal(h.economyVersion,48);assert.equal(h.gameplay,true);
+          let id,token;
+          try {
+            const created=await call('/api/games',{name:'V48 QA disposable'});id=created.lobby.id;token=created.sessionToken;
+            const prefix='/api/games/'+id;
+            await call(prefix+'/claim',{kingdom:'sol'},token);
+            await call(prefix+'/start',{},token);
+            const view=await call(prefix+'/view?mapVersion=2&economyVersion=48',undefined,token);
+            assert.equal(view.version,2);assert.ok(view.layout);
+            const map=globalThis.KingdomsV36;
+            const sites=map.sites.map(s=>({...s,...(view.layout[s.id]||{})}));
+            for(const k of Object.keys(map.regions)){
+              const area=sites.filter(s=>s.r===k);
+              if(['sol','alder','frost'].includes(k)){assert.equal(area.length,100);continue;}
+              assert.ok(area.length>=55&&area.length<=81);
+              assert.equal(area.filter(s=>['town','mine','forest','harbor'].includes(s.type)).length,5);
+              assert.equal(area.filter(s=>s.type==='barbarian').length,1);
+              const towns=area.filter(s=>s.type==='town').length;assert.ok(towns>=1&&towns<=3);
+            }
+            console.log('Fresh live campaign map checks passed');
+          } finally {
+            if(id&&token){await call('/api/games/'+id+'/delete',{confirm:id},token);console.log('Disposable campaign deleted; slot released');}
+          }
+          JS
+      - name: Test full campaign lifecycle with isolated local Worker
+        if: always()
+        env:
+          QA_BASE: http://127.0.0.1:8787
+        run: |
+          npm install --no-save --no-package-lock wrangler
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v48-qa > /tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS "$QA_BASE/api/health" >/dev/null 2>&1; then break; fi; sleep 1; done
+          curl -fsS "$QA_BASE/api/health" || { cat /tmp/worker.log; exit 1; }
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import './map-v36.js';
+          const base=process.env.QA_BASE;
+          async function call(path, body, token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const data=await r.json(); if(!r.ok)throw Error(path.split('/').slice(-1)[0]+' HTTP '+r.status+' '+(data.error?.code||data.code||'')+' '+(data.error?.message||''));return data;
+          }
+          const h=await call('/api/health');console.log('Live health:',JSON.stringify(h));assert.equal(h.economyVersion,48);assert.equal(h.gameplay,true);
+          let id,token;
+          try {
+            const created=await call('/api/games',{name:'V48 QA disposable'});id=created.lobby.id;token=created.sessionToken;
+            const prefix='/api/games/'+id;
+            await call(prefix+'/claim',{kingdom:'sol'},token);
+            await call(prefix+'/start',{},token);
+            const view=await call(prefix+'/view?mapVersion=2&economyVersion=48',undefined,token);
+            assert.equal(view.version,2);assert.ok(view.layout);
+            const map=globalThis.KingdomsV36;
+            const sites=map.sites.map(s=>({...s,...(view.layout[s.id]||{})}));
+            for(const k of Object.keys(map.regions)){
+              const area=sites.filter(s=>s.r===k);
+              if(['sol','alder','frost'].includes(k)){assert.equal(area.length,100);continue;}
+              assert.ok(area.length>=55&&area.length<=81);
+              assert.equal(area.filter(s=>['town','mine','forest','harbor'].includes(s.type)).length,5);
+              assert.equal(area.filter(s=>s.type==='barbarian').length,1);
+              const towns=area.filter(s=>s.type==='town').length;assert.ok(towns>=1&&towns<=3);
+            }
+            console.log('Fresh live campaign map checks passed');
+          } finally {
+            if(id&&token){await call('/api/games/'+id+'/delete',{confirm:id},token);console.log('Disposable campaign deleted; slot released');}
+          }
+          JS
