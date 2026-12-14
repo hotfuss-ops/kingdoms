@@ -104,6 +104,21 @@
       const row=el('div','','save-row'), detail=el('div','','save-detail');
       detail.append(el('strong',s.name||'Campaign'),el('small',s.invitation?.code?'Campaign '+s.invitation.code:s.id));
       row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',()=>{if(confirm('Forget this local session? You will lose access to this player unless you have another saved session.')){delete sessions[s.id];persist();body.replaceChildren();renderSessions();}}));body.append(row);
+      // Old saved sessions do not include host metadata; verify with the server.
+      request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
+        if(!row.isConnected||lobby.me!==lobby.hostId)return;
+        const remove=action('Delete campaign',async()=>{
+          if(busy||!confirm('Permanently delete this campaign for ALL players? Its world, armies, and progress will be lost. This cannot be undone.'))return;
+          busy=true;remove.disabled=true;
+          try{
+            const result=await request('/api/games/'+s.id+'/delete',{method:'POST',token:s.token,data:{confirm:s.id}});
+            if(!result.deleted)throw Error('Deletion was not confirmed.');
+            delete sessions[s.id];persist();
+            if(row.isConnected){body.replaceChildren();renderSessions();message('Campaign deleted for all players.');}
+          }catch(e){if(row.isConnected)message(e.message);}
+          finally{busy=false;remove.disabled=false;}
+        });row.append(remove);
+      }).catch(e=>{if(row.isConnected&&e.status===404)detail.append(el('small','Campaign no longer exists.'));});
     }
   }
   async function resume(id){
