@@ -16,3 +16,61 @@ jobs:
           node --check multiplayer-client.js
           node --test multiplayer/*.test.mjs
           sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Desktop, mobile and isolated Worker checks
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v56-qa >/tmp/v56-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:8787',publicHost='https://kingdoms.swkraths89.workers.dev';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            const data=await r.json();assert.ok(r.ok,path+' '+r.status);return data;
+          }
+          const h=await call('/api/health');assert.equal(h.version,56);assert.equal(h.economyVersion,56);
+          const browser=await chromium.launch();
+          const errors=[];
+          try{
+            for(const [width,height] of [[1440,900],[390,844]]){
+              const page=await browser.newPage({viewport:{width,height}});
+              page.on('pageerror',e=>errors.push(e.message));
+              await page.route(publicHost+'/api/**',async route=>{const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});});
+              await page.goto(base);
+              await page.getByRole('button',{name:/Test Mode/}).click();
+              await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+              const stats=await page.evaluate(()=>({gold:economy().gold,food:economy().food,combat:battleModel(110,100).as,zero:battleModel(100,100).ds}));
+              assert.deepEqual(stats,{gold:35,food:600,combat:6,zero:5});
+              await page.evaluate(()=>tab('Kingdom'));
+              await page.locator('.citycard[data-city="sol0"] summary').click();
+              assert.equal(await page.locator('.palace-row').count(),1);
+              assert.match(await page.locator('.palace-row').innerText(),/Palace[\s\S]*\+5[\s\S]*\+200/);
+              await page.screenshot({path:'qa-screenshots/palace-'+width+'.png'});
+              await page.evaluate(()=>tab('Innovations'));
+              const grid=page.locator('.innovation-grid-v55');assert.match(await grid.innerText(),/per forest/);assert.match(await grid.innerText(),/per mine/);assert.match(await grid.innerText(),/per harbor/);assert.doesNotMatch(await grid.innerText(),/\/h/);
+              const geom=await grid.evaluate(e=>{const cells=[...e.children];return {overflow:e.scrollWidth-e.clientWidth,rowBottoms:cells.slice(4,8).map(c=>c.getBoundingClientRect().bottom),header:getComputedStyle(cells[1]).justifyContent,button:cells[7].querySelector('button').getBoundingClientRect().height};});
+              console.log('V56 innovations geometry',width,JSON.stringify(geom));assert.ok(geom.overflow<=2);assert.ok(Math.max(...geom.rowBottoms)-Math.min(...geom.rowBottoms)<1);assert.equal(geom.header,'center');assert.ok(geom.button<=32);
+              await page.screenshot({path:'qa-screenshots/innovations-'+width+'.png'});
+              await page.close();
+            }
+            const c=await call('/api/games',{name:'V56 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+            try{
+              await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
+              const v=await call(p+'/view?mapVersion=2&economyVersion=56',undefined,t);
+              assert.equal(v.income.gold,35);assert.equal(v.income.food,600);assert.ok(!('b' in v.site.alder0));assert.ok(!('troops' in v.site.alder0));
+            }finally{await call(p+'/delete',{confirm:c.lobby.id},t);}
+            assert.deepEqual(errors,[]);
+            console.log('V56 desktop/mobile and isolated multiplayer checks passed');
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v56-interface-screens
+          path: qa-screenshots
+          if-no-files-found: warn
