@@ -36,7 +36,7 @@ function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.f
 function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a);goldReports(a.reports);}return w;}
 
  // V41 food is a production/demand comparison, never a stored resource.
- function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}if(r.buildingEconomyVersion!==45){r.barracksOutput=5;r.academyOutput=10;r.granaryOutput=50;r.tradepostOutput=10;r.buildGoldQuadratic=51;r.buildingEconomyVersion=45;}for(const k of ['barracks','academy','granary','tradepost','spies'])r[k+'Upkeep']=0;delete r.spiesOutput;delete r.outputRetention;if(r.councilEconomyVersion!==46){Object.assign(r,{treasurer:.1,steward:.2,loremaster:.25,spymaster:.4,tradeFactor:1.25,baseDetection:6,researchCost:100,startInnovations:100,councilEconomyVersion:46});}delete r.provisioner;r.neutralFoodDeficit??=.1;r.researchBonus??=.1;for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];return r;}
+ function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}if(r.buildingEconomyVersion!==45){r.barracksOutput=5;r.academyOutput=10;r.granaryOutput=50;r.tradepostOutput=10;r.buildGoldQuadratic=51;r.buildingEconomyVersion=45;}for(const k of ['barracks','academy','granary','tradepost','spies'])r[k+'Upkeep']=0;delete r.spiesOutput;delete r.outputRetention;if(r.councilEconomyVersion!==46){Object.assign(r,{treasurer:.1,steward:.2,loremaster:.25,spymaster:.4,tradeFactor:1.25,baseDetection:6,researchCost:100,startInnovations:100,councilEconomyVersion:46});}delete r.provisioner;r.neutralFoodDeficit??=.1;delete r.researchBonus;for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];return r;}
  function foodGrowthRate(production,demand,base=.05){return Math.max(0,base)*(demand>0?Math.max(0,production)/demand:1);}
  function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
  function growthByTown(entries,production,demand,base=.05,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
@@ -45,6 +45,27 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function councilLocked(c,role,now){return !!c.seats?.[role]&&(c.locks?.[role]??0)>now;}
  function councilAppointment(c,role,id,now){cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
  function councilTradePartner(c,role,partner,now){cleanCouncil(c);if((c.partners[role]||'')===partner)return false;if(councilLocked(c,role,now))throw Error('Ambassador locked for 24 hours after appointment.');if(!partner&&c.seats[role])throw Error('Vacate ambassador first.');c.partners[role]=partner;if(c.seats[role])c.locks[role]=now+councilLockMs;return true;}
+ // V50: specialized research is linear; resource income uses current site ownership.
+ const innovationKeys=Object.freeze(['warfare','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
+ const innovationSiteKeys=Object.freeze({forest:'forestry',harbor:'seaTrade',mine:'mining'});
+ function innovationMultiplier(k,level=0){return 1+(k==='intelligence'?.10:k==='warfare'||k==='logistics'?.05:0)*(level||0);}
+ function innovationSiteGold(type,research){return 3*(research?.[innovationSiteKeys[type]]||0);}
+ function innovationFood(research){return 50*(research?.provisioning||0);}
+ function innovationGold(sites,research){return sites.reduce((n,s)=>n+innovationSiteGold(s.type,research),0);}
+ function migrateInnovations(a){
+  const q=a.research??={};let changed=false;
+  if(Object.hasOwn(q,'economy')){
+   // The historical server did not store expenditure per level. Reconstruct the
+   // standard V46–V49 cost curve; deleting the retired key makes this idempotent.
+   const levels=Math.max(0,Math.floor(Number(q.economy)||0));let refund=0;
+   for(let l=0;l<Math.min(levels,200);l++)refund+=Math.floor(100*(l+1)*1.17**l);
+   a.innovations=(a.innovations??a.knowledge??0)+refund;delete q.economy;changed=true;
+  }
+  for(const k of innovationKeys)if(!Object.hasOwn(q,k)){q[k]=0;changed=true;}
+  if(Object.hasOwn(q,'prosperity')){delete q.prosperity;changed=true;}
+  return changed;
+ }
+ function migrateWorldInnovations(w){let changed=false;for(const a of Object.values(w.realms||{}))if(migrateInnovations(a))changed=true;return changed;}
  function foodLocal(s){s.food=0;if(s.council)cleanCouncil(s.council);delete s.foreignFood;if(s.research){delete s.research.prosperity;s.research.logistics??=0;}return s;}
  function foodWorld(w){for(const a of Object.values(w.realms||{})){a.food=0;if(a.council)cleanCouncil(a.council);if(a.research){delete a.research.prosperity;a.research.logistics??=0;}}return w;}
 
@@ -172,6 +193,6 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
  }
 goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
-globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
