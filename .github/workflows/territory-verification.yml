@@ -62,7 +62,7 @@ jobs:
           const h=await call('/api/health');assert.equal(h.economyVersion,49);assert.equal(h.gameplay,true);
           let id,token;
           try{
-            const created=await call('/api/games',{name:'V49 QA disposable'});id=created.lobby.id;token=created.sessionToken;
+            const created=await call('/api/games',{name:'V49 QA disposable',temporary:true});id=created.lobby.id;token=created.sessionToken;
             const prefix='/api/games/'+id;
             await call(prefix+'/claim',{kingdom:'sol'},token);await call(prefix+'/start',{},token);
             const v=await call(prefix+'/view?mapVersion=2&economyVersion=49',undefined,token);

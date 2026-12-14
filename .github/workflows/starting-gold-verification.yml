@@ -31,7 +31,7 @@ jobs:
             const data=await r.json();if(!r.ok)throw Error(path+' '+r.status);return data;
           }
           assert.equal((await call('/api/health')).economyVersion,54);
-          const c=await call('/api/games',{name:'V54 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+          const c=await call('/api/games',{name:'V54 disposable QA',temporary:true}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
           try{
             await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
             const v=await call(p+'/view?mapVersion=2&economyVersion=54',undefined,t);

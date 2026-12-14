@@ -39,7 +39,7 @@ jobs:
           assert.equal((await call('/api/health')).economyVersion,50);
           let id,token;
           try{
-            const c=await call('/api/games',{name:'V50 disposable QA'});id=c.lobby.id;token=c.sessionToken;
+            const c=await call('/api/games',{name:'V50 disposable QA',temporary:true});id=c.lobby.id;token=c.sessionToken;
             const p='/api/games/'+id;
             await call(p+'/claim',{kingdom:'sol'},token);await call(p+'/start',{},token);
             const view=()=>call(p+'/view?mapVersion=2&economyVersion=50',undefined,token);

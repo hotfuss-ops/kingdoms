@@ -93,7 +93,7 @@ jobs:
             await page.screenshot({path:'qa-screenshots/battle-preview.png'});
             await page.close();
             const mobile=await startTest(390,844);await city(mobile,'mobile-city');await mobile.close();
-            const c=await call('/api/games',{name:'V55 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+            const c=await call('/api/games',{name:'V55 disposable QA',temporary:true}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
             try{
               await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
               const v=await call(p+'/view?mapVersion=2&economyVersion=54',undefined,t);

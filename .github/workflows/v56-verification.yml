@@ -58,7 +58,7 @@ jobs:
               await page.screenshot({path:'qa-screenshots/innovations-'+width+'.png'});
               await page.close();
             }
-            const c=await call('/api/games',{name:'V56 disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+            const c=await call('/api/games',{name:'V56 disposable QA',temporary:true}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
             try{
               await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
               const v=await call(p+'/view?mapVersion=2&economyVersion=56',undefined,t);

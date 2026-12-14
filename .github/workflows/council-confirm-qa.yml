@@ -62,7 +62,7 @@ jobs:
             for(const [width,height] of [[1440,900],[390,844]]){
               const ctx=await browser.newContext({viewport:{width,height}});await wire(ctx);const page=await ctx.newPage();await page.goto(base);await page.getByRole('button',{name:/Test Mode/}).click();await check(page);await ctx.close();
             }
-            const c=await call('/api/games',{name:'Council disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+            const c=await call('/api/games',{name:'Council disposable QA',temporary:true}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
             try{
               await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
               const ctx=await browser.newContext({viewport:{width:1440,height:900}});await wire(ctx);

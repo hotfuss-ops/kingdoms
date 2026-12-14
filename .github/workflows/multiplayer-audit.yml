@@ -42,7 +42,7 @@ jobs:
           }
           async function ok(path,body,token){const r=await call(path,body,token);assert.ok(r.status>=200&&r.status<300,path.split('/').at(-1)+' '+r.status);return r;}
           const health=(await ok('/api/health')).data;assert.equal(health.economyVersion,54);
-          const created=(await ok('/api/games',{name:'Audit host'})).data,id=created.lobby.id,p='/api/games/'+id;
+          const created=(await ok('/api/games',{name:'Audit host',temporary:true})).data,id=created.lobby.id,p='/api/games/'+id;
           const tokens=[created.sessionToken],realms=['sol','alder','frost'];
           let browser;
           try{
