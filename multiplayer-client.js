@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const WORKER = 'https://kingdoms.swkraths89.workers.dev';
-  const API = location.origin===WORKER?'':WORKER;
+  const API = location.origin===WORKER||['localhost','127.0.0.1'].includes(location.hostname)?'':WORKER;
   const KEY = 'kingdoms-multiplayer-sessions-v1';
   const JOIN_KEY='kingdoms-pending-join-v1';
   const pendingJoins=new Map();
@@ -13,6 +13,8 @@
   let synced=null,syncToken=null,syncEpoch=0,localRevision=0,failures=0,syncMono=0;
   // New unseen movements can appear at any time: never assume an empty map is safe.
   const GAMEPLAY_POLL=15*60*1000;
+  const ECONOMY_VERSION=54, MAP_VERSION=2, SYNC_VERSION=1;
+  let terminalConnection=false,lastSyncAt=0;
   function livePollDelay(snapshot,elapsed=0,errors=0){
     if(errors)return Math.min(120000,15000*2**Math.min(errors-1,3));
     if(!snapshot)return 2000;
@@ -158,12 +160,12 @@
       const result=await response.json().catch(()=>null);
       if(!response.ok||!result){const e=new Error(result?.error?.message||('Server returned HTTP '+response.status+'.'));e.code=result?.error?.code;e.status=response.status;throw e;}
       return result;
-    }catch(e){if(e.name==='AbortError')throw Error('The server did not respond. Try again; your join request can be safely retried.');if(e instanceof TypeError)throw Error('Cannot reach the game server. Check your connection and try again.');throw e;}finally{clearTimeout(timeout);}
+    }catch(e){if(e.name==='AbortError')throw Error('Server response timed out. The outcome may be unknown.');if(e instanceof TypeError)throw Error('Cannot reach the game server. Check your connection and try again.');throw e;}finally{clearTimeout(timeout);}
   }
-  function stop(){generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
+  function stop(){terminalConnection=false;lastSyncAt=0;generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
-  async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
+  async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true&&health.economyVersion===ECONOMY_VERSION&&health.mapVersion===MAP_VERSION;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
   function show(which,id=''){
     if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
@@ -184,9 +186,9 @@
       if(gameId&&validSession(sessions[gameId])){await resume(gameId);return;}
       if(validCode(gameId)){const saved=Object.values(sessions).find(s=>validSession(s)&&s.invitation?.code===gameId&&s.invitation.expiresAt>Date.now()&&s.name.toLowerCase()===player.toLowerCase());if(saved){await resume(saved.id);return;}}
       const g=generation;busy=true;submit.disabled=true;submit.textContent=which==='host'?'Creating…':'Joining…';message(which==='host'?'Creating campaign…':'Joining campaign '+gameId+'…');
-      const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():null;
+      const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():'host|'+(accountKey||'guest')+'|'+player.toLowerCase();
       try{
-        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
+        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(which==='host'?{createToken:pendingJoin(attemptKey)}:{joinToken:pendingJoin(attemptKey)})}});
         const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null,host:result.lobby.me===result.lobby.hostId};
         if(!validSession(s))throw Error('Invalid session returned by server.');
         sessions[s.id]=s;let saved=persist();
@@ -294,11 +296,12 @@
     syncToken=packet.token;synced={...next,serverNow:packet.serverNow,revision:++localRevision};return synced;
   }
   async function refreshLive(session,force=false){
-    const path='/api/games/'+session.id+'/view?sync=1&mapVersion=2&economyVersion=54'+(!force&&syncToken?'&since='+encodeURIComponent(syncToken):'');
+    const path='/api/games/'+session.id+'/view?sync='+SYNC_VERSION+'&mapVersion='+MAP_VERSION+'&economyVersion='+ECONOMY_VERSION+(!force&&syncToken?'&since='+encodeURIComponent(syncToken):'');
     return request(path,{token:session.token});
   }
   function connection(ok){
-    failures=ok?0:failures+1;window.KingdomsLive?.connection?.(ok);
+    if(ok){lastSyncAt=Date.now();terminalConnection=false;}
+    failures=ok?0:failures+1;window.KingdomsLive?.connection?.(ok,lastSyncAt);
     const clock=by('campaignDay');if(clock)clock.title=ok?'Server connected':'Connection interrupted; orders require the server';
   }
   async function enterLive(){
@@ -308,35 +311,86 @@
       const packet=await refreshLive(s,true);
       if(g!==generation)return;
       if(!window.KingdomsLive)throw Error('Refresh the game to load the latest version.');
-      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);mode='live';connection(true);message('');poll();
+      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);mode='live';connection(true);message('');if(s.pending){void recoverPending();}else poll();
     }catch(e){if(g===generation){mode='lobby';renderLobby();message(e.message);}}
   }
+  // A command receipt and a world projection are separate facts. Never turn
+  // a committed order into a rejection merely because refreshing its view failed.
+  function commandStatus(phase,cmd,detail=''){
+    window.KingdomsLive?.commandStatus?.({phase,kind:cmd?.kind||'',detail});
+  }
+  function classifyFailure(e){
+    if(e.status===426)return 'update';
+    if(e.status===401||e.status===403)return 'auth';
+    if(e.status===404)return 'missing';
+    if(e.code==='COMMAND_CONFLICT')return 'conflict';
+    if(e.status===400||e.status===413)return 'rejected';
+    return 'unknown';
+  }
+  function stopFor(e){
+    const type=classifyFailure(e);
+    if(['update','auth','missing'].includes(type)){
+      terminalConnection=true;
+      commandStatus(type,active?.pending,e.message);
+      connection(false);
+      return true;
+    }
+    return false;
+  }
+  async function transmit(cmd,s,g){
+    let result;
+    for(let attempt=0;attempt<2;attempt++){
+      try{result=await request('/api/games/'+s.id+'/actions',{method:'POST',token:s.token,data:{...cmd,syncVersion:SYNC_VERSION,syncToken,mapVersion:MAP_VERSION,economyVersion:ECONOMY_VERSION}});break;}
+      catch(e){if(attempt||classifyFailure(e)!=='unknown')throw e;}
+    }
+    if(!result||typeof result.outcome?.ok!=='boolean')throw Error('Server did not return a definitive order receipt.');
+    // Clear only the exact pending ID; a successful receipt is authoritative.
+    if(s.pending?.commandId===cmd.commandId){delete s.pending;persist();}
+    if(g!==generation)return {...result,state:null};
+    commandStatus(result.outcome.ok?'confirmed':'rejected',cmd,result.outcome.message||'');
+    try{result.state=acceptSync(result.state);connection(true);}
+    catch{
+      try{const packet=await refreshLive(s,true);if(g!==generation)return {...result,state:null};result.state=acceptSync(packet);connection(true);}
+      catch(e){result.state=null;result.stale=true;connection(false);if(!stopFor(e))commandStatus(result.outcome.ok?'confirmed-stale':'rejected',cmd,result.outcome.message||'World refresh failed.');}
+    }
+    return result;
+  }
+  async function runCommand(cmd,s,g,recovery=false){
+    commandBusy=true;syncEpoch++;commandStatus(recovery?'recovering':'sending',cmd);
+    try{return await transmit(cmd,s,g);}
+    catch(e){
+      if(g===generation){
+        const type=classifyFailure(e);
+        if(['rejected','conflict'].includes(type)){
+          if(s.pending?.commandId===cmd.commandId){delete s.pending;persist();}
+          commandStatus(type,cmd,e.message);
+        }else if(!stopFor(e)){connection(false);commandStatus('unknown',cmd,'No definitive receipt. Retry the same order safely.');}
+      }
+      throw e;
+    }finally{if(g===generation){commandBusy=false;if(mode==='live')poll();}}
+  }
+  async function recoverPending(){
+    if(mode!=='live'||!active?.pending||commandBusy||terminalConnection)return;
+    const g=generation,s=active,cmd=s.pending;
+    try{const result=await runCommand(cmd,s,g,true);if(g===generation&&result.state)window.KingdomsLive.receive(result.state);}
+    catch{/* status is persistent in the Chronicle; retain uncertain commands. */}
+  }
   async function dispatch(kind,payload){
-    if(mode!=='live'||!active)throw Error('Campaign not connected.');
+    if(mode!=='live'||!active||terminalConnection)throw Error('Campaign not connected. Reconnect or refresh the client.');
     if(commandBusy)throw Error('An order is already being processed.');
     const g=generation,s=active,old=s.pending;
-    commandBusy=true;syncEpoch++;
-    const equal=old&&JSON.stringify([old.kind,old.payload])===JSON.stringify([kind,payload]);
-    const cmd=old||{commandId:crypto.randomUUID(),kind,payload};
-    s.pending=cmd;persist();
-    try{
-      let result;
-      for(let attempt=0;attempt<2;attempt++){
-        try{result=await request('/api/games/'+s.id+'/actions',{method:'POST',token:s.token,data:{...cmd,syncVersion:1,syncToken,mapVersion:2,economyVersion:54}});break;}
-        catch(e){if(attempt||e.status&&e.status!==503)throw e;}
-      }
-      if(!result)throw Error('Command outcome unknown. Retry to recover the result.');
-      delete s.pending;persist();
-      if(g!==generation)throw Error('Campaign disconnected.');
-      try{result.state=acceptSync(result.state);}catch{const packet=await refreshLive(s,true);if(g!==generation)throw Error('Campaign disconnected.');result.state=acceptSync(packet);}
-      connection(true);
-      if(old&&!equal){if(result.state)window.KingdomsLive.receive(result.state);throw Error('Previous order reconciled. Review the current state and repeat your new order.');}
-      return result;
-    }catch(e){if(g===generation&&!e.status)connection(false);throw e;}finally{if(g===generation){commandBusy=false;if(mode==='live')poll();}}
+    if(old){
+      const equal=JSON.stringify([old.kind,old.payload])===JSON.stringify([kind,payload]);
+      if(!equal){await recoverPending();throw Error('Previous order reconciled or still pending. Review the receipt before issuing another order.');}
+      return runCommand(old,s,g,true);
+    }
+    const cmd={commandId:crypto.randomUUID(),kind,payload};s.pending=cmd;
+    if(!persist()){delete s.pending;commandStatus('rejected',cmd,'Browser storage unavailable. Order was not sent.');throw Error('Cannot safely save the order for retry. Free browser storage before submitting.');}
+    return runCommand(cmd,s,g);
   }
   function poll(delay=null){
     clearTimeout(timer);timer=null;const g=generation;
-    if(document.hidden)return;
+    if(document.hidden||terminalConnection)return;
     timer=setTimeout(async()=>{
       if(g!==generation||!active||!['lobby','live'].includes(mode))return;
       if(!busy&&!commandBusy&&!pollInFlight&&!document.hidden){pollInFlight=true;try{
@@ -344,7 +398,7 @@
           const epoch=syncEpoch,session=active,packet=await refreshLive(session);
           if(g!==generation||commandBusy||epoch!==syncEpoch){if(g===generation)poll();return;}
           let next;try{next=acceptSync(packet);}catch{const full=await refreshLive(session,true);if(g!==generation||commandBusy||epoch!==syncEpoch){if(g===generation)poll();return;}next=acceptSync(full);}
-          if(next)window.KingdomsLive.receive(next);connection(true);
+          if(next)window.KingdomsLive.receive(next);connection(true);if(session.pending){pollInFlight=false;void recoverPending();return;}
         }else{
           const next=await request('/api/games/'+active.id,{token:active.token});if(g!==generation||busy||next.revision<(view?.revision??0)){if(g===generation)poll();return;}
           const changed=!view||next.revision!==view.revision;view=next;
@@ -352,14 +406,14 @@
           if(changed||gameplay!==before)renderLobby();
           if(view.status==='running')await enterLive();
         }
-      }catch(e){if(g===generation){if(mode==='lobby')message('Refresh failed: '+e.message);else connection(false);}}
+      }catch(e){if(g===generation){if(mode==='lobby')message('Refresh failed: '+e.message);else if(!stopFor(e))connection(false);}}
       finally{if(g===generation)pollInFlight=false;}}
       if(g===generation)poll();
     },delay??(mode==='live'?livePollDelay(synced,performance.now()-syncMono,failures):5000));
   }
   function onResume(){if(document.hidden){clearTimeout(timer);timer=null;return;}if(active&&['lobby','live'].includes(mode)&&!pollInFlight&&!commandBusy&&!busy)poll(0);}
   document.addEventListener('visibilitychange',onResume);window.addEventListener('focus',onResume);
-  window.Multiplayer={show,back,leaveGame};
+  window.Multiplayer={show,back,leaveGame,recoverPending};
   const id=new URL(location.href).searchParams.get('game');
   if(validCode(id))show('join',id);
   else if(validId(id)){show(validSession(sessions[id.toLowerCase()])?'resume':'join',id.toLowerCase());if(validSession(sessions[id.toLowerCase()]))resume(id.toLowerCase());}
