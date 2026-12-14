@@ -16,7 +16,7 @@ export function createWorld(now,seed){
  const w={version:1,start:now,processedThrough:now,nextTick:Math.floor(now/H)*H+H,revision:0,sequence:0,random:(seed>>>0)||1,site:{},realms:{},orders:[],raids:{},intel:{},worldEvents:[],settlementVersion:43},pops=globalThis.KingdomsV36.playerPopulationSeeds(SITES,R.startPopulation,REALMS);
  for(const k of REALMS){
   w.realms[k]={gold:R.startGold,food:0,innovations:R.startInnovations,research:Object.fromEntries(Q.map(x=>[x,0])),council:{seats:{},partners:{},locks:{}},reserve:0,reports:[]};}
- for(const s of SITES){const p=player(s.r),t=s.type==='town';w.site[s.id]={owner:s.r,pop:s.type==='barbarian'?R.barbPop:t?(pops[s.id]??R['seedPop_'+s.id]??s.pop):s.pop,troops:s.type==='barbarian'?R.barbWarriors:t?(R['seedArmy_'+s.id]??s.def):s.type==='land'?0:p?s.def:R.seedSiteDefense,recruitCarry:0,popCarry:0,b:{barracks:p&&s.id===s.r+'0'?R.startBarracks:0,academy:p&&s.id===s.r+'0'?R.startAcademy:0,granary:p&&t?R.startGranary:0,tradepost:0}};if(s.type==='barbarian')w.raids[s.id]=raidSlot(w,now);}
+ for(const s of SITES){const p=player(s.r),t=s.type==='town';w.site[s.id]={owner:s.r,pop:s.type==='barbarian'?R.barbPop:t?(pops[s.id]??R['seedPop_'+s.id]??s.pop):s.pop,troops:s.type==='barbarian'?R.barbWarriors:t?(R['seedArmy_'+s.id]??s.def):s.type==='land'?0:p?s.def:R.seedSiteDefense,recruitCarry:0,popCarry:0,b:{barracks:p&&s.id===s.r+'0'?R.startBarracks:0,academy:p&&s.id===s.r+'0'?R.startAcademy:0,granary:p&&t?R.startGranary:0,tradepost:p&&s.id===s.r+'0'?R.startTradepost:0}};if(s.type==='barbarian')w.raids[s.id]=raidSlot(w,now);}
  return w;
 }
 export function economy(w,k){
