@@ -68,6 +68,19 @@ try{
  // Rival snapshots remain private, and server-side construction is absent from their Chronicle.
  for(let i=1;i<3;i++){assert.equal((await view(tokens[i])).resources.gold,1000);assert.equal(await pages[i].locator('#orders [data-chronicle-order]').count(),0);}
  await host.evaluate(()=>setChronicleFilter('all'));await host.screenshot({path:'qa-screenshots/chronicle.png'});
+ // Two tabs using the same browser session must not submit concurrently.
+ const other=await contexts[0].newPage();other.on('pageerror',e=>errors.push(e.message));await other.goto(base+'/?game='+id);await other.waitForFunction(()=>multiplayerRunning);
+ let unblock,committed;const held=new Promise(r=>unblock=r),seen=new Promise(r=>committed=r);
+ const pattern='**/api/games/'+id+'/actions';
+ await host.route(pattern,async route=>{const response=await route.fetch();committed();await held;await route.fulfill({response});});
+ const firstBuild=host.evaluate(()=>multiAction('BUILD',{siteId:'sol1',building:'granary'}));
+ await seen;
+ try{assert.equal(await other.evaluate(()=>multiAction('BUILD',{siteId:'sol2',building:'granary'})),false);assert.equal((await view(tokens[0])).orders.filter(o=>o.type==='build').length,2);}
+ finally{unblock();}
+ assert.equal(await firstBuild,true);await host.unroute(pattern);
+ assert.equal((await view(tokens[0])).resources.gold,298);
+ await other.close();await host.reload();await host.waitForFunction(()=>multiplayerRunning&&document.getElementById('chronicleCommand').dataset.phase==='confirmed');assert.equal(await host.evaluate(()=>state.gold),298);
+ console.log('V56 cross-tab lock and durable last receipt passed');
  // Exercise a terminal client mismatch: pending order is NOT executed or deleted.
  await host.route('**/api/games/'+id+'/actions',route=>route.fulfill({status:426,contentType:'application/json',body:JSON.stringify({error:{code:'CLIENT_UPDATE',message:'Refresh required'}})}));
  assert.equal(await host.evaluate(()=>multiAction('RESEARCH',{key:'forestry'})),false);assert.equal(await phase(),'update');
