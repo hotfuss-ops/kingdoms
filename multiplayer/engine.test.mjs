@@ -49,18 +49,18 @@ for(const [food,expected] of [[0,0],[5,3],[10,5],[11,6],[15,8],[20,10]])assert.e
 for(const seed of [1,12345,987654]){
  const w=createModern(0,seed);
  for(const k of MODERN_REALMS){
-  const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k),before=towns.reduce((n,s)=>n+w.site[s.id].pop,0),income=economyModern(w,k);
+  const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k),before=towns.reduce((n,s)=>n+w.site[s.id].pop,0),income=economyModern(w,k);
   assert.equal(before,5000);assert.equal(income.food,400);assert.equal(income.consume,500);assert.equal(income.armyFood,0);
   assert.equal(income.pop,200);
   for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,.04));
   w.realms[k].food=100000;
  }
  advanceModern(w,modernHour);
- for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,400);assert.equal(income.pop,200);const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
+ for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,400);assert.equal(income.pop,200);const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
  advanceModern(w,23*modernHour);
- for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
+ for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
  advanceModern(w,24*modernHour);
- for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>s.type==='town'&&w.site[s.id].owner===k);const p=towns.reduce((n,s)=>n+w.site[s.id].pop,0);assert.equal(p,5200);}
+ for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);const p=towns.reduce((n,s)=>n+w.site[s.id].pop,0);assert.equal(p,5200);}
 }
 console.log('V45 food and growth regression tests passed');
 
