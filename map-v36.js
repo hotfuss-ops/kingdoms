@@ -84,6 +84,20 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   const hexBy=Object.fromEntries(hexes.map(h=>[h.id,h]));
   const output=sites.map(s=>{const r=balancedRegions[s.hex]??s.r;if(r===s.r)return {...s};return {...s,r,type:'land',name:'Open land',pop:0,def:0,richMine:false};});
   const byHex=Object.fromEntries(output.map(s=>[s.hex,s]));
+  // Keep one watchtower on each new player-neutral frontier, retaining the original
+  // tower where possible and moving only displaced towers to a nearby empty hex.
+  for(const k of playerKeys){
+   const region=output.filter(s=>s.r===k),towers=region.filter(s=>s.type==='watchtower'),partners=[...new Set(region.flatMap(s=>hexBy[s.hex].neighbors.map(n=>byHex[n].r)))].filter(r=>r!==k);
+   const used=new Set();
+   for(const p of partners){const keep=towers.find(s=>!used.has(s)&&hexBy[s.hex].neighbors.some(n=>byHex[n].r===p));if(keep){keep.border=p;used.add(keep);}}
+   const assigned=new Set([...used].map(s=>s.border));
+   for(const p of partners.filter(p=>!assigned.has(p))){
+    const old=towers.find(s=>!used.has(s));if(!old)throw Error('Missing tower for '+k);
+    const candidates=region.filter(s=>s.type==='land'&&hexBy[s.hex].neighbors.some(n=>byHex[n].r===p));
+    const dst=candidates.sort((a,b)=>Math.hypot(a.x-old.x,a.y-old.y)-Math.hypot(b.x-old.x,b.y-old.y)||a.id.localeCompare(b.id))[0];if(!dst)throw Error('Missing border land '+k+' '+p);
+    Object.assign(dst,{type:'watchtower',name:regions[p].name+' Watchtower',pop:0,def:50,border:p,richMine:false});Object.assign(old,{type:'land',name:'Open land',pop:0,def:0,border:undefined,richMine:false});used.add(old);
+   }
+  }
   for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
    const region=output.filter(s=>s.r===k),border=region.filter(s=>hexBy[s.hex].neighbors.some(n=>playerKeys.includes(byHex[n].r)));
    if(!border.length)throw Error('Missing player border for '+k);
@@ -131,7 +145,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
     layout[site.id]={type,name,richMine:false,neutralResource:true};
    }
   }
-  for(let i=0;i<sites.length;i++){const a=original[i],b=sites[i],patch=layout[b.id]||{};if(a.r!==b.r||a.type!==b.type||a.name!==b.name){layout[b.id]={r:b.r,type:b.type,name:b.name,richMine:!!b.richMine,...patch};}}
+  for(let i=0;i<sites.length;i++){const a=original[i],b=sites[i],patch=layout[b.id]||{};if(a.r!==b.r||a.type!==b.type||a.name!==b.name||a.border!==b.border){layout[b.id]={r:b.r,type:b.type,name:b.name,richMine:!!b.richMine,border:b.border??null,...patch};}}
   return {layout,pops};
  }
  function seedSettlements(sites,hexes,regions,rules){
