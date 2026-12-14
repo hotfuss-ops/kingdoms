@@ -1,0 +1,58 @@
+name: V56.2 combat presentation QA
+on:
+  push:
+    branches: [v56-battle-results]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check game.js
+          node --test multiplayer/*.test.mjs
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Battle presentation desktop and mobile
+        run: |
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/battle-ui-qa >/tmp/battle-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch();
+          try{
+           for(const [width,height] of [[1440,900],[390,844]]){
+            const page=await browser.newPage({viewport:{width,height}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto('http://127.0.0.1:8787');await page.getByRole('button',{name:/Test Mode/}).click();await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+            const result=await page.evaluate(()=>{
+             const s=sites.find(s=>!playerRealms.has(state.site[s.id].owner)&&['mine','forest','harbor'].includes(s.type));state.site[s.id].def=100;
+             const markup=battlePreviewCard(s,{hours:0},110),node=document.createElement('div');node.innerHTML=markup;
+             const summary=node.querySelector('.battle-victor-summary').textContent,loss=node.querySelectorAll('.battle-loss:last-of-type b');
+             const base={site:s.id,attacker:'Solgard',defender:'Rival',a:110,d:100,al:104,dl:100,as:6,ds:0,won:true,victorSide:'attacker',p:0.65,oldOwner:state.site[s.id].owner,newOwner:'sol',gain:'Territory captured',delta:{gold:5},retreat:'',army:''};
+             const r={id:'qa-result',msg:'Victory · QA',t:world(),battle:base};state.reports.unshift(r);openReport(r.id);
+             const detail=document.getElementById('reportBody').textContent,chronicle=reportRows([r]);$('battleModal').close();
+             const prev=multiplayerRunning;multiplayerRunning=true;const original=myRealm;myRealm=base.oldOwner;
+             const historical={...r,battle:{...base,victorSide:undefined,won:false}};const v=reportVictor(historical);
+             const hidden=battlePreviewCard(byId('alder0'),{hours:0},110);myRealm=original;multiplayerRunning=prev;
+             const aborted=reportVictor({...r,msg:'Barbarian raid aborted',battle:{...base,aborted:true}});
+             const lab=document.createElement('div');lab.innerHTML=scenarioCard(battleModel(110,100),110,100);
+             return {summary,detail,chronicle,v,hidden,aborted,lab:lab.textContent};
+            });
+            assert.match(result.summary,/Predicted victor.*Solgard.*6 surviving troops/i);
+            assert.match(result.detail,/Victor.*Solgard.*6 surviving troops/i);
+            assert.doesNotMatch(result.detail,/probability|chance|65%/i);
+            assert.match(result.chronicle,/Solgard.*6 survivors/);
+            assert.equal(result.v.name,'Solgard');assert.equal(result.v.survivors,6);
+            assert.match(result.hidden,/Outcome unavailable/);assert.match(result.hidden,/Unknown/);
+            assert.equal(result.aborted.aborted,true);assert.match(result.lab,/Predicted victor.*Attacker.*6 surviving troops/i);
+            assert.deepEqual(errors,[]);await page.close();
+           }
+           console.log('V56.2 winner/survivor displays, historical defender perspective and privacy passed desktop and mobile');
+          }finally{await browser.close();}
+          JS
