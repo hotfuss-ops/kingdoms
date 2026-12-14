@@ -1,17 +1,17 @@
 # Kingdoms developer handover
-Updated 2026-12-13. Source baseline: [0b2c5123](https://github.com/hotfuss-ops/kingdoms/commit/0b2c512328f0189e97476c9234277c8c06e5fedb). Read [daily history](daily/2026-12-13.md) for change rationale. This is a source-based onboarding guide, not proof of deployed behavior.
+Updated 2026-12-14. Source baseline: [0b2c5123](https://github.com/hotfuss-ops/kingdoms/commit/0b2c512328f0189e97476c9234277c8c06e5fedb). Read [daily history](daily/2026-12-13.md) for change rationale. This is a source-based onboarding guide, not proof of deployed behavior.
 
 ## Kingdoms Agent — operating instructions
 When addressed as Kingdoms Agent, load this document first. It is the authoritative onboarding index and description of current implemented behavior, subject to the source baseline above. Use the repository code for details not captured here or whenever the source has changed. Read the latest daily handover only for deltas. Do not ask the owner to restate decisions recorded here. Work only in hotfuss-ops/kingdoms. Preserve existing campaigns, artwork and layouts unless requested; avoid unrelated changes. For implementation requests, inspect, implement, test, commit/merge and verify deployment where access permits; do not stop after an intermediate commit. Distinguish tests run from tests merely inspected, merged source from deployed behavior, and pending decisions from actual implementation. Update this handbook and daily notes after meaningful changes, including exact formulas, defaults, affected files, rationale, test evidence, deployment status and limitations. Never record private tokens, passwords or credentials.
 
-## Quick answers — building and Kingdom overview (2026-12-14)
-Source: [e551221d](https://github.com/hotfuss-ops/kingdoms/commit/e551221df95b9d9d77a0f5dcf71648904536eeaa).
-- One economy tick is one real-world hour. A level-zero building has zero output and upkeep; the old +0 swords / −0 coins chips displayed current values, not prospective output. A level-one Barracks produces 5 footmen/h and costs 4 gold/h upkeep; level two produces 9 footmen/h total and costs 8 gold/h total. Troops consume no food.
-- Default construction costs 300 gold once per level. Level one takes 300 minutes (5h); level two takes 351 minutes (5h 51m). Outputs and upkeep change after completion.
-- Level-one defaults, base output before realm bonuses: Barracks 5 footmen/h, upkeep 4 gold/h; Academy 8 innovations/h, upkeep 5; Granary 100 food/h, upkeep 3; Spies' Guild 0.5 detection hours, upkeep 4; Trade Post 5 gold/h, upkeep 3. Outputs diminish per level and upkeep increases linearly.
-- Kingdom overview retains State of the realm, Military readiness, Settlements and Controlled resource sites, plus the classic layout map overview. Redundant stats, Hourly economy and Population growth panels removed. Chronicle economy links point to State of the realm. Simulation unchanged.
-- Both settlement and map construction previews show before/after levels, output and upkeep, plus incremental effects, one-time cost and duration. Current values explicitly use units. Base output excludes realm bonuses.
-- Verification: game.js syntax compiled; targeted Barracks level 1 and 2 preview tests with stubbed outputs and static assertions for both entry points and removed panels passed. Source committed to main; browser and live deployment not independently verified.
+## Quick answers — V45 building economy and territory (2026-12-14)
+- One economy tick = one real-world hour. Four buildings: Barracks +5 footmen/h, Academy +10 innovation points/h, Granary +50 food/h, Trade Post +10 gold/h per level. Total base output = level × rate. No upkeep. Level zero produces zero. Spies' Guild retired: existing levels no longer contribute detection; pending guild builds do not complete or refund gold. Detection = base 4h × (1 + Spymaster bonus if assigned) × 1.10^Intelligence level.
+- Cost per upgrade = 300 + 51 × (target level − 1)² gold, time = 300 + 51 × (target level − 1)² minutes. Level 1 = 300 gold/5h; level 2 = 351 gold/5h51m; level 3 = 504 gold/8h24m. Cap unchanged at settlement tier + 1. Both server engines and local Test Mode use the new rates.
+- Settlement and map construction cards use the same resource icons as city output; compare current vs next level with one-time cost and time, no upkeep row.
+- Fresh modern realm: base food production 400/h, demand 500/h, coverage 80%, daily population growth 4% (200 total at 5000 citizens before bonuses). V44 seed settings and existing layout/ownership are preserved. Rates apply to existing worlds too.
+- After modern capture, shared capturePlan additionally absorbs empty hostile land entirely enclosed by the captor's territory. Uncaptured named sites, occupied land and components open to the coast/map boundary are not auto-absorbed by the enclosure step. Existing adjacent-land/corridor behavior remains.
+- V45 UI and cache-busted scripts, matching economyVersion=45 on worker and browser; old clients must refresh. World schema stays version 2 (legacy 1), settlementVersion 43, mapVersion 2 and syncVersion 1. No reset.
+- Verification: executed four repository regression suites through an isolated JavaScript module/assertion adapter (not native Node). All passed, including level 1–6 outputs/costs/timing, no upkeep, retired guild, V44 dynamic settlement seeds, synchronization/detection, warfare and lobby. Added passing focused enclosure checks. Browser game/client syntax checked; real browser, native Node, Worker integration and live deploy not independently verified at time of writing.
 
 ## Architecture and file map
 - index.html: browser entry, menu, persistent game shell, toolbar, drawer and Chronicle. styles.css: base styles plus versioned overrides; last matching scoped rules win. game.js: browser rendering, local Test Mode simulation, rules editor, map interactions and multiplayer projection adapter. No root package.json found.
@@ -19,7 +19,7 @@ Source: [e551221d](https://github.com/hotfuss-ops/kingdoms/commit/e551221df95b9d
 - multiplayer/worker.mjs: Cloudflare Worker and Campaign Durable Object, lobby registry, authenticated commands, authoritative storage and event alarms. multiplayer/lobby.mjs: lobby validation. multiplayer/sync.mjs: ProjectionCache, diffProjection and mergeProjection, sparse list updates for orders/reports/worldEvents. multiplayer-client.js: menu/lobby, authenticated client commands, polling, delta merging and reconnect. savegames.js: local TestSaves. Do not mix local test saves with authoritative multiplayer worlds.
 - Three playable realms sol/alder/frost. V36 graph has 912 hexes, 912 sites, 12 regions. Ownership is live state, not baked into artwork. Each player starts with 13 named sites including 3 border watchtowers. Named locations can hold troops; open land cannot be a player attack/transfer endpoint.
 
-## Simulation and economy (V43, both server engines unless noted)
+## Simulation and economy (V43 historical baseline; V45 quick answers above supersede building rates, upkeep, construction costs, detection and food example)
 H=3,600,000 ms; economy ticks hourly. advance(w,now,limit=500) processes due ticks, order arrivals, raid slots and detection events. Server owns time and random state (xorshift32). Gold floors at zero; innovations accumulate. Food is a production/demand comparison, never a stored or consumed resource; food compatibility field is zero. Timber is removed as a resource.
 - Settlement tiers: Village 0–999, Town 1000–1999, City 2000–4999, Great City 5000–9999, Metropolis >=10000; fortification 1–5. Building cap = tier+1 (2–6), not the retained unused maxBuildingLevel=5 rule. Total size = sum of owned town tiers.
 - Gold/h = (population × .01 + 20 if treasurer + 5 per standard mine/harbor + 20 per rich mine + trade post output + ambassador trade) × 1.10^economy level. Net subtracts unchanged upkeep. Trade per occupied ambassador = floor(3 × sqrt(own total size × partner total size)); distinct foreign partners.
@@ -194,7 +194,7 @@ The following is the underlying V43 map rule dictionary retained for backward co
 }
 ```
 
-## V44 — campaign initialization, Admin and beta accounts (2026-12-14)
+## V44 — campaign initialization (historical; V45 protocol/version above supersedes V44 release markers), Admin and beta accounts (2026-12-14)
 ### New campaign configuration
 Source: map-v36.js campaignSeedFields, validateCampaignSettings, campaignLayout, campaignPopulationAllocation; multiplayer/engine-v36.mjs createWorld; game.js initial.
 | Field | Default | Meaning |

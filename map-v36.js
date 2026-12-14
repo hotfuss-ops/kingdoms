@@ -11,6 +11,19 @@ function capturePlan(hexBy,siteBy,world,realm,target,capital){
  let dest=siteBy[capital]&&world[capital]?.owner===realm?siteBy[capital].hex:null;
  if(!dest||!tree.dist.has(dest)){const candidates=Object.values(siteBy).filter(s=>s.type==='town'&&world[s.id].owner===realm&&tree.dist.has(s.hex)).sort((a,b)=>tree.dist.get(a.hex)-tree.dist.get(b.hex)||a.id.localeCompare(b.id));dest=candidates[0]?.hex||null;}
  const corridor=dest?pathTo(tree,dest):[start],claimed=new Set([target]);for(const h of [...hexBy[start].neighbors,...corridor]){const s=siteBy[hexBy[h].site];if(s.type==='land'&&world[s.id].owner!==realm)claimed.add(s.id);}
+ // Absorb only enclosed, unoccupied land. A missing neighbor is an open coast/boundary.
+ const owns=id=>claimed.has(id)||world[id]?.owner===realm;
+ const seen=new Set();
+ for(const startHex of Object.values(hexBy)){
+  if(seen.has(startHex.id)||owns(startHex.site))continue;
+  const component=[startHex.id];seen.add(startHex.id);let open=false;
+  for(let i=0;i<component.length;i++){
+   const h=hexBy[component[i]];
+   if(h.neighbors.length<6)open=true;
+   for(const n of h.neighbors){const next=hexBy[n];if(!next){open=true;continue;}if(!owns(next.site)&&!seen.has(n)){seen.add(n);component.push(n);}}
+  }
+  if(!open)for(const id of component){const site=siteBy[hexBy[id].site],a=world[site.id];if(site.type==='land'&&!(a.troops>0)&&!(a.def>0))claimed.add(site.id);}
+ }
  return [...claimed];
 }
 
@@ -23,7 +36,7 @@ function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.f
 function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a);goldReports(a.reports);}return w;}
 
  // V41 food is a production/demand comparison, never a stored resource.
- function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}r.neutralFoodDeficit??=.1;r.researchBonus??=.1;for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];return r;}
+ function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}if(r.buildingEconomyVersion!==45){r.barracksOutput=5;r.academyOutput=10;r.granaryOutput=50;r.tradepostOutput=10;r.buildGoldQuadratic=51;r.buildingEconomyVersion=45;}for(const k of ['barracks','academy','granary','tradepost','spies'])r[k+'Upkeep']=0;delete r.spiesOutput;delete r.outputRetention;r.neutralFoodDeficit??=.1;r.researchBonus??=.1;for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];return r;}
  function foodGrowthRate(production,demand,base=.05){return Math.max(0,base)*(demand>0?Math.max(0,production)/demand:1);}
  function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
  function growthByTown(entries,production,demand,base=.05,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
