@@ -253,6 +253,11 @@
     });
     row.append(detail,recover);body.append(row);
   }
+  function campaignPlayerSummary(lobby){
+    const players=Array.isArray(lobby?.players)?lobby.players:[];
+    return players.filter(p=>p&&typeof p.name==='string').map(p=>
+      (Object.hasOwn(kingdoms,p.kingdom)?kingdoms[p.kingdom]:'Selecting kingdom')+': '+p.name+(p.id===lobby.me?' (you)':'')+(p.id===lobby.hostId?' · host':''));
+  }
   function renderSessions(){
     renderAccount();capacityNotice();renderBrowserRecovery();
     const items=Object.values(sessions).filter(validSession);
@@ -260,6 +265,7 @@
     for(const s of items){
       const row=el('div','','save-row'), detail=el('div','','save-detail');
       detail.append(el('strong',s.name||'Campaign'),el('small',(s.invitation?.code?'Campaign '+s.invitation.code:s.id)+(s.unsynced?' · Not synced':'')));
+      const roster=el('small','Loading players…');detail.append(roster);
       row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
       // Old saved sessions do not include host metadata; verify with the server.
       const addDelete=()=>{
@@ -278,22 +284,29 @@
         });row.append(remove);
       };
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
-        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;persist();if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
-      }).catch(e=>{if(row.isConnected&&e.status===404){detail.append(el('small','Campaign no longer exists.'));if(s.host)addDelete();}});
+        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;persist();const players=campaignPlayerSummary(lobby);roster.textContent=(lobby.status==='running'?'Running':'Waiting in lobby')+' · '+players.length+'/3 players'+(players.length?' — '+players.join(' | '):'');if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
+      }).catch(e=>{if(!row.isConnected)return;roster.textContent=e.status===404?'Campaign no longer exists.':'Player list unavailable.';if(e.status===404&&s.host)addDelete();});
     }
   }
   async function resume(id){
     if(busy||accountBusy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
-    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';renderLobby();message('Reconnected.');busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}}
+    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode=view.status==='running'?'review':'lobby';renderLobby();message('Reconnected.');busy=false;if(mode==='lobby'){poll();await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}}
     catch(e){if(g===generation)message(e.message);}
     finally{if(g===generation)busy=false;}
   }
   function renderLobby(){
-    if(!active||!view||mode!=='lobby')return;
+    if(!active||!view||!['lobby','review'].includes(mode))return;
     by('multiplayerTitle').textContent='Campaign lobby';body.replaceChildren();
     const me=view.players.find(p=>p.id===view.me);
     body.append(el('p',view.players.length+' / 3 players · '+(view.status==='lobby'?'Waiting in lobby':view.status),'muted'));
     if(view.temporaryExpiresAt)body.append(el('p','Temporary test campaign · automatically deletes at '+new Date(view.temporaryExpiresAt).toLocaleString()+'.','menu-note'));
+    if(view.status==='running'){
+      const list=el('div','','menu-actions');
+      for(const player of campaignPlayerSummary(view))list.append(el('p',player));
+      body.append(el('h3','Campaign players'),list);
+      const enter=action('Enter campaign',()=>enterLive());enter.className='menu-button primary';body.append(enter);
+      return;
+    }
     const info=view.invitation;
     if(info&&validCode(info.code)&&info.expiresAt>Date.now()&&view.status==='lobby'){
       const label=el('div','','invite-code');
@@ -313,7 +326,6 @@
     if(me?.kingdom&&view.status==='lobby')body.append(action('Release kingdom',()=>command('claim',{kingdom:null})));
     const list=el('div','','menu-actions');for(const p of view.players)list.append(el('p',p.name+(p.id===view.hostId?' (host)':'')+' · '+(kingdoms[p.kingdom]||'Selecting kingdom')));
     body.append(el('h3','Players'),list);
-    if(view.status==='running'){body.append(action('Enter campaign',()=>enterLive()));return;}
     if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':(checkedHealth?'Start campaign — server not enabled':'Start campaign — checking server'),()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
     body.append(el('p',gameplay?'Start with 1–3 players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
@@ -361,7 +373,7 @@
       if(g!==generation)return;
       if(!window.KingdomsLive)throw Error('Refresh the game to load the latest version.');
       const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);showCampaignPlayers(view);mode='live';connection(true);message('');poll();
-    }catch(e){if(g===generation){mode='lobby';renderLobby();message(e.message);}}
+    }catch(e){if(g===generation){mode=view?.status==='running'?'review':'lobby';renderLobby();message(e.message);}}
   }
   async function dispatch(kind,payload){
     if(mode!=='live'||!active)throw Error('Campaign not connected.');
