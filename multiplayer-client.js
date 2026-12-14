@@ -26,12 +26,104 @@
   }
   const panel=by('menuMultiplayer'), home=by('menuHome'), cont=by('menuContinue');
   const status=by('multiplayerStatus'), body=by('multiplayerBody');
-  let sessions={};
-  try {const saved=JSON.parse(localStorage.getItem(KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))sessions=saved;}catch{}
+  const ACCOUNT_KEY='kingdoms-private-account-v1', ACCOUNT_CACHE='kingdoms-account-cache-v1';
+  const isKey=k=>typeof k==='string'&&/^[a-f0-9]{64}$/.test(k);
+  let accountKey=null;
+  try{const k=localStorage.getItem(ACCOUNT_KEY);if(isKey(k))accountKey=k;}catch{}
+  function loadSessions(key){
+    try{const saved=JSON.parse(localStorage.getItem(key)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))return saved;}catch{}
+    return {};
+  }
+  let sessions=loadSessions(accountKey?ACCOUNT_CACHE:KEY);
+  let accountBusy=false;
   const validCode=code=>typeof code==='string'&&/^\d{5}$/.test(code);
   const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/i.test(id);
   const validSession=s=>s&&validId(s.id)&&typeof s.token==='string'&&/^[0-9a-f-]{72}$/i.test(s.token);
-  function persist(){try{localStorage.setItem(KEY,JSON.stringify(sessions));return true;}catch{return false;}}
+  function persist(){try{localStorage.setItem(accountKey?ACCOUNT_CACHE:KEY,JSON.stringify(sessions));return true;}catch{return false;}}
+  const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  const encoder=new TextEncoder(), decoder=new TextDecoder();
+  async function accountDigest(key,purpose){return new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode('kingdoms-account-v1:'+purpose+':'+key)));}
+  async function accountAuth(key){return hex(await accountDigest(key,'auth'));}
+  async function cipherKey(key){return crypto.subtle.importKey('raw',await accountDigest(key,'encryption'),'AES-GCM',false,['encrypt','decrypt']);}
+  async function encryptSession(key,s){
+    const iv=crypto.getRandomValues(new Uint8Array(12)),data=encoder.encode(JSON.stringify({id:s.id,token:s.token,name:s.name,invitation:s.invitation??null}));
+    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(s.id)},await cipherKey(key),data));
+    const packed=new Uint8Array(iv.length+cipher.length);packed.set(iv);packed.set(cipher,iv.length);
+    return btoa(String.fromCharCode(...packed));
+  }
+  async function decryptSession(key,row){
+    const packed=Uint8Array.from(atob(row.ciphertext),c=>c.charCodeAt(0));
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:packed.slice(0,12),additionalData:encoder.encode(row.id)},await cipherKey(key),packed.slice(12));
+    const s=JSON.parse(decoder.decode(plain));
+    if(!validSession(s)||s.id!==row.id)throw Error('Invalid account record.');
+    return s;
+  }
+  async function fetchAccount(key){
+    const r=await request('/api/account',{token:await accountAuth(key)});
+    const items=await Promise.all(r.sessions.map(row=>decryptSession(key,row)));
+    return Object.fromEntries(items.map(s=>[s.id,s]));
+  }
+  async function saveAccountSession(s,key=accountKey){
+    if(!key)return true;
+    s.unsynced=true;persist();
+    await request('/api/account',{method:'POST',token:await accountAuth(key),data:{action:'save',id:s.id,ciphertext:await encryptSession(key,s)}});
+    if(key===accountKey){delete s.unsynced;persist();}
+    return true;
+  }
+  async function removeAccountSession(s,key=accountKey){
+    if(!key)return;
+    await request('/api/account',{method:'POST',token:await accountAuth(key),data:{action:'remove',id:s.id}});
+  }
+  async function refreshAccount(){
+    if(!accountKey||accountBusy)return;
+    const key=accountKey,g=generation;accountBusy=true;
+    try{
+      const remote=await fetchAccount(key);
+      if(key!==accountKey||g!==generation||mode!=='resume')return;
+      for(const s of Object.values(sessions)){
+        if(s.unsynced){remote[s.id]=s;continue;}
+        if(remote[s.id]&&s.pending)remote[s.id].pending=s.pending;
+      }
+      sessions=remote;persist();body.replaceChildren();renderSessions();
+    }catch(e){if(g===generation&&mode==='resume')message('Account sync failed: '+e.message);}
+    finally{accountBusy=false;}
+  }
+  async function forgetSession(s){
+    await removeAccountSession(s);delete sessions[s.id];persist();
+  }
+  function renderAccount(){
+    const box=el('div','','save-row'),detail=el('div','','save-detail');
+    detail.append(el('strong',accountKey?'Private account connected':'Cross-device account'));
+    if(accountKey){
+      detail.append(el('small','Save your private sign-in key. There is no email recovery.'));
+      box.append(detail,action('Show key',()=>{prompt('Save this private sign-in key securely. Anyone with it can access your campaigns.',accountKey);}),
+        action('Sync',async()=>{if(accountBusy||busy)return;accountBusy=true;try{for(const s of Object.values(sessions).filter(s=>s.unsynced))await saveAccountSession(s);message('Account synced.');}catch(e){message(e.message);}finally{accountBusy=false;}await refreshAccount();}),
+        action('Sign out',()=>{if(accountBusy||busy)return;if(Object.values(sessions).some(s=>s.unsynced)){message('Sync unsaved campaigns before signing out.');return;}if(!confirm('Sign out of this account on this browser? Keep your private key to reconnect.'))return;try{localStorage.removeItem(ACCOUNT_KEY);localStorage.removeItem(ACCOUNT_CACHE);}catch{message('Could not clear the account from this browser.');return;}accountKey=null;sessions=loadSessions(KEY);body.replaceChildren();renderSessions();}));
+    }else{
+      detail.append(el('small','Create an account or sign in with your private key on another device.'));
+      const connect=async(create)=>{
+        if(accountBusy||busy)return;
+        const key=create?hex(crypto.getRandomValues(new Uint8Array(32))):(prompt('Enter your private account sign-in key:')||'').trim().toLowerCase();
+        if(!isKey(key)){if(key)message('Enter the complete 64-character key.');return;}
+        if(create&&!confirm('Create an account? Keep the private sign-in key somewhere safe. There is no password reset.'))return;
+        if(create)prompt('Save this private sign-in key before continuing.',key);
+        const local=Object.values(sessions).filter(validSession),g=generation;accountBusy=true;
+        try{
+          const remote=await fetchAccount(key);
+          if(g!==generation||mode!=='resume')return;
+          const importLocal=local.length>0&&confirm('Link the campaigns saved in this browser to this account? Existing account campaigns will be kept.');
+          // Do not expose guest sessions to another account unless the user explicitly links them.
+          localStorage.removeItem(ACCOUNT_CACHE);localStorage.setItem(ACCOUNT_KEY,key);
+          accountKey=key;sessions=remote;persist();
+          if(importLocal)for(const s of local){if(sessions[s.id])continue;sessions[s.id]=s;await saveAccountSession(s,key);}
+          message('Account connected.');body.replaceChildren();renderSessions();
+        }catch(e){if(g===generation){message('Account: '+e.message);body.replaceChildren();renderSessions();}}
+        finally{accountBusy=false;}
+      };
+      box.append(detail,action('Create account',()=>connect(true)),action('Sign in',()=>connect(false)));
+    }
+    body.append(box);
+  }
   function message(t){status.textContent=t||'';status.hidden=!t;}
   function pendingJoin(key){
     let saved=pendingJoins.get(key);
@@ -66,7 +158,7 @@
   function show(which,id=''){
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
-    if(which==='resume'){renderSessions();return;}
+    if(which==='resume'){renderSessions();void refreshAccount();return;}
     const form=el('form');form.className='menu-actions';form.noValidate=true;
     const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';name.setAttribute('aria-label','Player name');
     const nameLabel=el('label','Player name');nameLabel.htmlFor=name.id;form.append(nameLabel,name);
@@ -86,9 +178,11 @@
         const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
         const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null};
         if(!validSession(s))throw Error('Invalid session returned by server.');
-        sessions[s.id]=s;const saved=persist();if(attemptKey&&saved)clearPending(attemptKey);
+        sessions[s.id]=s;let saved=persist();
+        if(accountKey){try{await saveAccountSession(s);saved=true;}catch{saved=false;}}
+        if(attemptKey&&saved)clearPending(attemptKey);
         if(g!==generation)return;
-        active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Browser could not save your session. Keep this tab open.');
+        active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Account or browser could not save your session. Keep this tab open and use Sync under Continue Game.');
         busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
       }catch(e){if(g===generation)message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);}
       finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
@@ -98,22 +192,24 @@
     if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim()){if(form.requestSubmit)form.requestSubmit();else submitJoin({preventDefault(){}});}});}
   }
   function renderSessions(){
+    renderAccount();
     const items=Object.values(sessions).filter(validSession);
     if(!items.length){body.append(el('p','No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
       const row=el('div','','save-row'), detail=el('div','','save-detail');
-      detail.append(el('strong',s.name||'Campaign'),el('small',s.invitation?.code?'Campaign '+s.invitation.code:s.id));
-      row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',()=>{if(confirm('Forget this local session? You will lose access to this player unless you have another saved session.')){delete sessions[s.id];persist();body.replaceChildren();renderSessions();}}));body.append(row);
+      detail.append(el('strong',s.name||'Campaign'),el('small',(s.invitation?.code?'Campaign '+s.invitation.code:s.id)+(s.unsynced?' · Not synced':'')));
+      row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
       // Old saved sessions do not include host metadata; verify with the server.
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
         if(!row.isConnected||lobby.me!==lobby.hostId)return;
         const remove=action('Delete campaign',async()=>{
-          if(busy||!confirm('Permanently delete this campaign for ALL players? Its world, armies, and progress will be lost. This cannot be undone.'))return;
+          if(busy||accountBusy||!confirm('Permanently delete this campaign for ALL players? Its world, armies, and progress will be lost. This cannot be undone.'))return;
           busy=true;remove.disabled=true;
           try{
             const result=await request('/api/games/'+s.id+'/delete',{method:'POST',token:s.token,data:{confirm:s.id}});
             if(!result.deleted)throw Error('Deletion was not confirmed.');
-            delete sessions[s.id];persist();
+            let syncFailed=false;try{await forgetSession(s);}catch{syncFailed=true;delete sessions[s.id];persist();}
+            if(syncFailed){message('World deleted. Account list cleanup failed; use Forget on the stale entry.');return;}
             if(row.isConnected){body.replaceChildren();renderSessions();message('Campaign deleted for all players.');}
           }catch(e){if(row.isConnected)message(e.message);}
           finally{busy=false;remove.disabled=false;}
