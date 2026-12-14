@@ -1,0 +1,36 @@
+name: Verify approved lobby reset
+on:
+  push:
+    paths:
+      - '.github/workflows/verify-approved-lobby-reset.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check multiplayer/worker.mjs
+          node --test multiplayer/*.test.mjs
+      - name: Confirm live reset and available slots
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://kingdoms.swkraths89.workers.dev/api/capacity';
+          let latest;
+          for(let i=0;i<36;i++){
+            try{
+              const response=await fetch(url+'?verify=approved-reset-'+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(6000)});
+              if(response.ok){
+                latest=await response.json();
+                console.log('Live capacity '+JSON.stringify(latest));
+                if(Number.isInteger(latest.cleaned?.approvedReset)&&latest.used===0&&latest.max===4&&latest.available===4&&latest.unverified===0){console.log('Verified live reset: 0/4 occupied, 4 available.');process.exit(0);}
+              }
+            }catch(e){console.log(e.message);}
+            await new Promise(r=>setTimeout(r,4000));
+          }
+          assert.fail('Live reset not confirmed: '+JSON.stringify(latest));
+          JS
