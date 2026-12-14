@@ -1,0 +1,46 @@
+name: Multiplayer stabilization verification
+on:
+  push:
+    branches: [v56-multiplayer-stabilization]
+    paths-ignore: ['docs/**','README.md','multiplayer/README.md','AGENTS.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Native simulation, migration and projection regressions
+        run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+          node --check multiplayer-client.js
+          sha256sum -c assets/SHA256SUMS
+      - name: Deterministic V55 gameplay parity (both map engines)
+        run: |
+          git worktree add --detach /tmp/kingdoms-v55 b05ebbf3607cb2df44b8691a7ce310d00e990c7d
+          cp multiplayer/replay-parity.mjs /tmp/kingdoms-v55/multiplayer/replay-parity.mjs
+          (cd /tmp/kingdoms-v55 && node multiplayer/replay-parity.mjs) > /tmp/v55-replay.json
+          node multiplayer/replay-parity.mjs > /tmp/v56-replay.json
+          node -e "const fs=require('fs'),assert=require('assert/strict');assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/v56-replay.json')),JSON.parse(fs.readFileSync('/tmp/v55-replay.json')));console.log('V55/V56 six deterministic 7-day replays match exactly')"
+      - name: Install test dependencies
+        run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Isolated Worker and three-browser fault injection
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v56-qa >/tmp/v56-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node multiplayer/stabilization.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stabilization-screens
+          path: qa-screenshots
+          if-no-files-found: warn
