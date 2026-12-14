@@ -584,3 +584,14 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
   grid-template-areas:"toolbar" "view";
 }
 #gameShell:not(.strategy-layout) #content .map-workspace > .site-sidebar{display:none}
+
+/* Campaign roster uses only existing lobby metadata; visible in both layouts. */
+#campaignPlayers{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0;font-size:11px;line-height:1.35;color:var(--ink);padding:3px 0}
+#campaignPlayers[hidden]{display:none!important}
+.campaign-player-label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.campaign-player{display:inline-flex;align-items:baseline;gap:4px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.campaign-player strong{font-weight:600;min-width:0}
+.campaign-player-kingdom{color:var(--gold);flex:none}
+.campaign-player[data-kingdom="alder"] .campaign-player-kingdom{color:#e29587}
+.campaign-player[data-kingdom="frost"] .campaign-player-kingdom{color:#a1c4e6}
+@media(max-width:650px){#campaignPlayers{font-size:10px;gap:2px 7px;padding:1px 0}.campaign-player-label{font-size:9px}}
