@@ -377,7 +377,7 @@
     try{result.state=acceptSync(result.state);connection(true);}
     catch{
       try{const packet=await refreshLive(s,true);if(g!==generation)return {...result,state:null};result.state=acceptSync(packet);connection(true);}
-      catch(e){result.state=null;result.stale=true;connection(false);if(!stopFor(e))commandStatus(result.outcome.ok?'confirmed-stale':'rejected',cmd,result.outcome.message||'World refresh failed.');}
+      catch(e){result.state=null;result.stale=true;connection(false);stopFor(e);commandStatus(result.outcome.ok?'confirmed-stale':'rejected',cmd,(result.outcome.message||'World refresh failed.')+' '+e.message);}
     }
     return result;
   }
