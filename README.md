@@ -2,12 +2,12 @@
 
 Persistent multiplayer medieval fantasy strategy game, with local Test Mode.
 
-## Current release: V55 (2026-12-14)
+## Current release: V56 (2026-12-14)
 
 - Production: https://kingdoms.swkraths89.workers.dev/
 - Alternate frontend: https://hotfuss-ops.github.io/kingdoms/
 - Authoritative reference: [developer handbook](docs/DEVELOPER-HANDOVER.md).
-- [V54 multiplayer technical and presentation audit](docs/MULTIPLAYER-AUDIT-V54.md) contains the technical baseline, test evidence, architecture, findings, and prioritized backlog. V55 applies the visual standards in AGENTS.md; economy protocol remains V54.
+- [V54 multiplayer technical and presentation audit](docs/MULTIPLAYER-AUDIT-V54.md) contains the technical baseline, test evidence, architecture, findings, and prioritized backlog. V56 adds the capital Palace, deterministic combat and compact innovation comparisons; see handbook.
 - [Multiplayer operation and deployment](multiplayer/README.md).
 
 Three players claim separate kingdoms. A SQLite-backed Cloudflare Durable Object per campaign handles orders, economy, battles, intelligence, persistence and scheduled events. Local Test Mode is separate and never controls a live world. Username-based account recovery is for trusted beta users only; see audit before public exposure.

@@ -550,3 +550,14 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* V56: align innovation headings and full-width row rules; compact cost controls. */
+#gameShell .innovation-grid-v55{grid-template-columns:minmax(74px,1.35fr) minmax(53px,1fr) minmax(53px,1fr) minmax(47px,.72fr);gap:0;align-items:stretch}
+#gameShell .innovation-grid-v55>div{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-width:0;padding:7px 3px;border-bottom:1px solid var(--line);text-align:center}
+#gameShell .innovation-grid-v55>div:nth-child(4n+1){justify-content:flex-start;text-align:left}
+#gameShell .innovation-grid-v55 .innovation-head{font-size:10px;padding:5px 2px;white-space:nowrap}
+#gameShell .innovation-grid-v55 .innovation-name{gap:4px;flex-direction:row}
+#gameShell .innovation-grid-v55 .innovation-impact .city-output{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px;line-height:1.15;white-space:normal}
+#gameShell .innovation-grid-v55 .city-output small{font-size:9px;white-space:nowrap;flex-basis:100%;text-align:center;color:var(--muted)}
+#gameShell .innovation-grid-v55 .innovation-upgrade{width:auto;min-width:0;padding:3px 5px;font-size:11px;line-height:1.2;min-height:23px}
+#gameShell .palace-row .city-current{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
