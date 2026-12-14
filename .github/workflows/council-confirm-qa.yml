@@ -1,0 +1,74 @@
+name: V56.1 council confirmation QA
+on:
+  push:
+    branches: [v56-council-confirm]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check game.js
+          node --test multiplayer/*.test.mjs
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Council confirmation browser checks
+        run: |
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/council-qa >/tmp/council-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:8787',publicHost='https://kingdoms.swkraths89.workers.dev';
+          async function call(path,body,token){
+            const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+            const data=await r.json();assert.ok(r.ok,path+' '+r.status);return data;
+          }
+          const browser=await chromium.launch();
+          const errors=[];
+          async function wire(ctx){
+            await ctx.route(publicHost+'/api/**',async route=>{const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});});
+          }
+          async function check(page){
+            page.on('pageerror',e=>errors.push(e.message));
+            await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+            await page.evaluate(()=>tab('Kingdom Council'));
+            const dialog=page.locator('#councilConfirmModal');
+            const seat=page.locator('#advisor-treasurer:visible,#advisor-mobile-treasurer:visible').first();
+            const snapshot=()=>page.evaluate(()=>JSON.stringify(state.council));
+            const initial=await snapshot();
+            await seat.click();assert.ok(await dialog.isVisible());assert.match(await dialog.innerText(),/24 hours/);assert.equal(await snapshot(),initial);
+            await dialog.getByRole('button',{name:'Cancel'}).click();assert.ok(!await dialog.isVisible());assert.equal(await snapshot(),initial);
+            await seat.click();await page.keyboard.press('Escape');assert.ok(!await dialog.isVisible());assert.equal(await snapshot(),initial);
+            await seat.click();await dialog.getByRole('button',{name:'Confirm',exact:true}).click();
+            await page.waitForFunction(()=>state.council.seats.treasurer&&councilLocked('treasurer'));
+            assert.ok(await seat.isDisabled());assert.ok(await page.evaluate(()=>state.council.locks.treasurer-world()>23.99*3600000));
+            const prior=await snapshot();
+            const p=await page.locator('#seat-amb1 option').evaluateAll(options=>options.find(o=>o.value&&!o.disabled).value);
+            await page.locator('#seat-amb1').selectOption(p);assert.ok(await dialog.isVisible());assert.equal(await snapshot(),prior);
+            await dialog.getByRole('button',{name:'Cancel'}).click();assert.equal(await snapshot(),prior);assert.equal(await page.locator('#seat-amb1').inputValue(),'');
+            await page.locator('#seat-amb1').selectOption(p);
+            await dialog.getByRole('button',{name:'Confirm',exact:true}).click();
+            await page.waitForFunction(()=>state.council.seats.amb1&&councilLocked('amb1'));
+            assert.equal(await page.evaluate(()=>state.council.partners.amb1),p);
+          }
+          try{
+            for(const [width,height] of [[1440,900],[390,844]]){
+              const ctx=await browser.newContext({viewport:{width,height}});await wire(ctx);const page=await ctx.newPage();await page.goto(base);await page.getByRole('button',{name:/Test Mode/}).click();await check(page);await ctx.close();
+            }
+            const c=await call('/api/games',{name:'Council disposable QA'}),p='/api/games/'+c.lobby.id,t=c.sessionToken;
+            try{
+              await call(p+'/claim',{kingdom:'sol'},t);await call(p+'/start',{},t);
+              const ctx=await browser.newContext({viewport:{width:1440,height:900}});await wire(ctx);
+              await ctx.addInitScript(({id,t})=>{localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token:t,name:'Audit'}}));},{id:c.lobby.id,t});
+              const page=await ctx.newPage();await page.goto(base+'/?game='+c.lobby.id);await page.waitForFunction(()=>multiplayerRunning);await check(page);await ctx.close();
+            }finally{await call(p+'/delete',{confirm:c.lobby.id},t);}
+            assert.deepEqual(errors,[]);console.log('V56.1 council confirm/cancel/Escape, ambassador and 24-hour lock passed desktop, mobile and isolated multiplayer');
+          }finally{await browser.close();}
+          JS
