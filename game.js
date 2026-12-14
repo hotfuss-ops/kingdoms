@@ -203,6 +203,34 @@ const COUNCIL_SEATS=[
 function councilLocked(k){return KingdomsV36.councilLocked(state.council,k,world());}
 function councilLockLabel(k){return councilLocked(k)?'Locked · '+time(Math.max(0,state.council.locks[k]-world())):'';}
 function updateCouncilLocks(){for(const k of Object.keys(councilRoles)){const locked=councilLocked(k),label=councilLockLabel(k);for(const id of ['advisor-'+k,'advisor-mobile-'+k]){const el=$(id);if(el){el.disabled=locked;const tag=el.querySelector('[data-council-lock]');if(tag){tag.textContent=label;tag.hidden=!locked;}}}const select=$('seat-'+k);if(select)select.disabled=locked;}}
+let councilConfirmation=null,councilConfirmationBusy=false;
+function openCouncilConfirmation(k,id,partner=null,changePartner=false){
+ if(councilConfirmationBusy)return;
+ const m=$('councilConfirmModal'),person=courtiers.find(c=>c.id===id);
+ if(!m||m.open||!person||!Object.hasOwn(councilRoles,k))return;
+ councilConfirmation={k,id,partner,changePartner,realm:myRealm,multiplayer:multiplayerRunning,reassign:filled(k)};
+ $('councilConfirmTitle').textContent=filled(k)?'Confirm reassignment':'Confirm appointment';
+ $('councilConfirmName').textContent=person.name+' — '+councilRoles[k].name+(partner?' · '+regions[partner].name:'');
+ m.showModal();
+}
+function cancelCouncilConfirmation(){councilConfirmation=null;const m=$('councilConfirmModal');if(m?.open)m.close();}
+async function confirmCouncilAppointment(){
+ const p=councilConfirmation;if(!p||councilConfirmationBusy)return;
+ cancelCouncilConfirmation();
+ if(p.realm!==myRealm||p.multiplayer!==multiplayerRunning||(!testRunning&&!multiplayerRunning))return;
+ if(!multiplayerRunning)process();
+ const {k,id,partner,changePartner,reassign}=p;
+ if(councilLocked(k)||(reassign?state.council.seats[k]!==id:filled(k)||roleOf(id))){notify('Council has changed. Please select the advisor again.');render();return;}
+ if(ambassadorSlots.includes(k)&&(!partner||partner===myRealm||!regions[partner]||!realmSize(partner)||duplicatePartner(k,partner)||(!changePartner&&state.council.partners[k]!==partner))){notify('Trade partner has changed. Please select again.');render();return;}
+ councilConfirmationBusy=true;
+ try{
+  if(changePartner){
+   if(multiplayerRunning){if(!await multiAction('PARTNER',{role:k,partner}))return;}
+   else councilPartner(k,partner);
+  }
+  if(!reassign&&p.realm===myRealm&&p.multiplayer===multiplayerRunning&&(testRunning||multiplayerRunning))await appointCouncil(k,id);
+ }finally{councilConfirmationBusy=false;}
+}
 function councilToggle(k){
  if(!Object.hasOwn(councilRoles,k))return;
  if(councilLocked(k)){notify(councilLockLabel(k));return;}
@@ -210,15 +238,20 @@ function councilToggle(k){
  let free=courtiers.find(c=>!roleOf(c.id));
  if(!free){notify('Two advisors already active. Click an active advisor to deactivate them first.');return;}
  if(ambassadorSlots.includes(k)&&(!state.council.partners[k]||!realmSize(state.council.partners[k])||duplicatePartner(k,state.council.partners[k]))){let el=$('seat-'+k);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.focus({preventScroll:true});}notify('Select a trade partner for '+councilRoles[k].name+'.');return;}
- appointCouncil(k,free.id);
+ openCouncilConfirmation(k,free.id,ambassadorSlots.includes(k)?state.council.partners[k]:null);
 }
 async function councilSelectPartner(k,p){
- if(councilLocked(k)){notify(councilLockLabel(k));render();return;}
- if(multiplayerRunning){if(!p&&filled(k)&&!await multiAction('COUNCIL',{role:k,id:''}))return;if(!await multiAction('PARTNER',{role:k,partner:p}))return;if(p&&!filled(k))councilToggle(k);return;}
- if(!p){if(filled(k))appointCouncil(k,'');councilPartner(k,'');return;}
- if(!regions[p]||!realmSize(p)||duplicatePartner(k,p)){notify('That trade partner is unavailable.');render();return;}
- councilPartner(k,p);
- if(!filled(k))councilToggle(k);
+ if(councilLocked(k)||councilConfirmationBusy){if(councilLocked(k))notify(councilLockLabel(k));render();return;}
+ if(p===(state.council.partners[k]||''))return;
+ if(p){
+  if(p===myRealm||!regions[p]||!realmSize(p)||duplicatePartner(k,p)){notify('That trade partner is unavailable.');render();return;}
+  const id=state.council.seats[k]||courtiers.find(c=>!roleOf(c.id))?.id;
+  if(id){const select=$('seat-'+k);if(select)select.value=state.council.partners[k]||'';openCouncilConfirmation(k,id,p,true);return;}
+ }
+ // Clearing an unlocked seat or choosing a partner without a free courtier does not create an appointment.
+ if(multiplayerRunning){if(!p&&filled(k)&&!await multiAction('COUNCIL',{role:k,id:''}))return;if(!await multiAction('PARTNER',{role:k,partner:p}))return;}
+ else{if(!p&&filled(k))appointCouncil(k,'');councilPartner(k,p);}
+ if(p&&!filled(k))notify('Two advisors already active. Click an active advisor to deactivate them first.');
 }
 function councilSeatEffect(k){let p=state.council.partners[k];return ambassadorSlots.includes(k)?(p?`+${tradeValue(p)} gold/h`:'Select trade partner'):councilEffect(k);}
 function councilChamber(){
@@ -562,6 +595,7 @@ async function startTest(){
  }catch(e){menuStatus('Could not start Test Mode: '+e.message);}
 }
 function openMainMenu(){
+ cancelCouncilConfirmation();
  if(multiplayerRunning){multiplayerRunning=false;multiDispatch=null;multiIncome=null;myRealm='sol';window.Multiplayer?.leaveGame();gameModeUI(false);}
  if(testRunning){process();if(!save()&&!confirm('Browser autosave failed. Return to the menu anyway? Download a save first to keep your progress.'))return;}
  testRunning=false;activeTestSave=null;

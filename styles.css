@@ -561,3 +561,10 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 #gameShell .innovation-grid-v55 .city-output small{font-size:9px;white-space:nowrap;flex-basis:100%;text-align:center;color:var(--muted)}
 #gameShell .innovation-grid-v55 .innovation-upgrade{width:auto;min-width:0;padding:3px 5px;font-size:11px;line-height:1.2;min-height:23px}
 #gameShell .palace-row .city-current{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+
+/* V56.1: concise, themed confirmation before council appointment locks. */
+#councilConfirmModal{width:min(340px,calc(100% - 24px));padding:20px;box-sizing:border-box}
+#councilConfirmModal h3{margin:0 0 12px}
+#councilConfirmName{font-weight:600;margin:0 0 10px}
+#councilConfirmWarning{font-size:13px;line-height:1.45;margin:0 0 20px}
+#councilConfirmWarning strong{display:block;color:#d9bd7a}
