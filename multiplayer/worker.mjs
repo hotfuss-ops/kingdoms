@@ -44,6 +44,13 @@ export default {
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
       else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:43,syncVersion:1,mapVersion:2,economyVersion:43});
+      else if(path==='/api/account'&&['GET','POST'].includes(request.method)){
+        const auth=request.headers.get('Authorization')||'';
+        if(!/^Bearer [a-f0-9]{64}$/.test(auth))throw new LobbyError(401,'ACCOUNT_KEY','A private account key is required.');
+        const accountId=await hashToken('kingdoms-account-v1:'+auth.slice(7));
+        const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('account:'+accountId));
+        response=await stub.fetch(new Request('https://campaign.internal/account',{method:request.method,headers:{'Content-Type':'application/json'},body:request.method==='POST'?request.body:undefined}));
+      }
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names before reserving an invitation.
@@ -91,6 +98,24 @@ export class Campaign extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS lobby (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS world (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS commands (member TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(member,id))');
+  }
+  async handleAccount(request){
+    // Account credentials select a private Durable Object. Only encrypted campaign
+    // records are stored; the encryption key never needs to be stored server-side.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_sessions (id TEXT PRIMARY KEY, ciphertext TEXT NOT NULL)');
+    if(request.method==='GET')return json({sessions:[...this.sql.exec('SELECT id,ciphertext FROM account_sessions')]});
+    if(request.method!=='POST')return error(405,'METHOD','Method not allowed.');
+    const body=await payload(request);
+    if(typeof body.id!=='string'||! /^[a-f0-9]{32}$/.test(body.id))return error(400,'INVALID_ID','Invalid campaign ID.');
+    if(body.action==='remove'){
+      this.sql.exec('DELETE FROM account_sessions WHERE id=?',body.id);
+    }else if(body.action==='save'){
+      if(typeof body.ciphertext!=='string'||body.ciphertext.length>3000||! /^[A-Za-z0-9+/=]+$/.test(body.ciphertext))return error(400,'INVALID_RECORD','Invalid encrypted session.');
+      const count=[...this.sql.exec('SELECT COUNT(*) AS n FROM account_sessions')][0].n;
+      if(count>=100&&! [...this.sql.exec('SELECT id FROM account_sessions WHERE id=?',body.id)].length)return error(409,'ACCOUNT_FULL','Account campaign limit reached.');
+      this.sql.exec('INSERT INTO account_sessions(id,ciphertext) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET ciphertext=excluded.ciphertext',body.id,body.ciphertext);
+    }else return error(400,'INVALID_ACTION','Invalid account action.');
+    return json({ok:true});
   }
   async handleRegistry(action,request){
     const body=await payload(request),now=Date.now();
@@ -159,6 +184,7 @@ export class Campaign extends DurableObject {
   async handle(request){
     try{
       const url=new URL(request.url),[,action,id]=url.pathname.split('/');
+      if(action==='account')return await this.handleAccount(request);
       if(request.method==='POST'&&['reserve-code','resolve-code','release-code'].includes(action))return await this.handleRegistry(action,request);
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
