@@ -25,8 +25,8 @@ export function createWorld(now,seed,seedSettings={}){
 function economyInner(w,k){
  const a=w.realms[k],q=a.research,c=a.council.seats,list=own(w,k),ts=list.filter(s=>s.type==='town'),total=size(w,k),population=pop(w,k),growth={};let trade=0;
  for(const role of A)if(c[role])trade+=Math.floor(R.tradeFactor*Math.sqrt(total*size(w,a.council.partners[role])));
- const civilianFood=population*R.civilFood,armyFood=0,royalGold=population*R.taxRate,royalFood=R.baseFood,councilInnovation=0;
- const e={gold:royalGold+trade,royalGold,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,forests:0};
+ const civilianFood=population*R.civilFood,armyFood=0,royalFood=R.baseFood,councilInnovation=0;
+ const e={gold:trade,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,forests:0};
  for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=s.neutralResource?5:R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=s.neutralResource?5:R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=s.neutralResource?5:R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost);e.food+=output('granary',b.granary);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
  const goldBase=e.gold,foodBase=e.food;
  e.gold+=globalThis.KingdomsV36.innovationGold(list,q);e.food+=globalThis.KingdomsV36.innovationFood(q);e.goldResearch=e.gold-goldBase;e.foodResearch=e.food-foodBase;e.goldCouncil=e.gold*(c.treasurer?R.treasurer:0);e.foodCouncil=e.food*(c.steward?R.steward:0);e.councilInnovation=e.innovations*(c.loremaster?R.loremaster:0);e.gold+=e.goldCouncil;e.food+=e.foodCouncil;e.innovations+=e.councilInnovation;
