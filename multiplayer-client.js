@@ -26,8 +26,9 @@
   }
   const panel=by('menuMultiplayer'), home=by('menuHome'), cont=by('menuContinue');
   const status=by('multiplayerStatus'), body=by('multiplayerBody');
-  const ACCOUNT_KEY='kingdoms-private-account-v1', ACCOUNT_CACHE='kingdoms-account-cache-v1';
-  const isKey=k=>typeof k==='string'&&/^[a-f0-9]{64}$/.test(k);
+  const ACCOUNT_KEY='kingdoms-beta-username-v1', ACCOUNT_CACHE='kingdoms-beta-account-cache-v1';
+  const isKey=k=>typeof k==='string'&&/^[a-z0-9_-]{3,32}$/.test(k);
+  let afterAccount=null;
   let accountKey=null;
   try{const k=localStorage.getItem(ACCOUNT_KEY);if(isKey(k))accountKey=k;}catch{}
   function loadSessions(key){
@@ -93,34 +94,42 @@
   }
   function renderAccount(){
     const box=el('div','','save-row'),detail=el('div','','save-detail');
-    detail.append(el('strong',accountKey?'Private account connected':'Cross-device account'));
+    detail.append(el('strong',accountKey?'Playing as '+accountKey:'Enter your username'));
     if(accountKey){
-      detail.append(el('small','Save your private sign-in key. There is no email recovery.'));
-      box.append(detail,action('Show key',()=>{prompt('Save this private sign-in key securely. Anyone with it can access your campaigns.',accountKey);}),
-        action('Sync',async()=>{if(accountBusy||busy)return;accountBusy=true;try{for(const s of Object.values(sessions).filter(s=>s.unsynced))await saveAccountSession(s);message('Account synced.');}catch(e){message(e.message);}finally{accountBusy=false;}await refreshAccount();}),
-        action('Sign out',()=>{if(accountBusy||busy)return;if(Object.values(sessions).some(s=>s.unsynced)){message('Sync unsaved campaigns before signing out.');return;}if(!confirm('Sign out of this account on this browser? Keep your private key to reconnect.'))return;try{localStorage.removeItem(ACCOUNT_KEY);localStorage.removeItem(ACCOUNT_CACHE);}catch{message('Could not clear the account from this browser.');return;}accountKey=null;sessions=loadSessions(KEY);body.replaceChildren();renderSessions();}));
+      detail.append(el('small','Testing only · anyone using this username can access these campaigns.'));
+      box.append(detail,action('Sync',async()=>{if(accountBusy||busy)return;accountBusy=true;try{for(const s of Object.values(sessions).filter(s=>s.unsynced))await saveAccountSession(s);message('Campaigns synced.');}catch(e){message(e.message);}finally{accountBusy=false;}await refreshAccount();}),
+        action('Switch username',()=>{if(accountBusy||busy)return;if(Object.values(sessions).some(s=>s.unsynced)){message('Sync unsaved campaigns before switching username.');return;}try{localStorage.removeItem(ACCOUNT_KEY);localStorage.removeItem(ACCOUNT_CACHE);}catch{message('Could not clear the username from this browser.');return;}accountKey=null;sessions=loadSessions(KEY);body.replaceChildren();renderSessions();}));
     }else{
-      detail.append(el('small','Create an account or sign in with your private key on another device.'));
-      const connect=async(create)=>{
-        if(accountBusy||busy)return;
-        const key=create?hex(crypto.getRandomValues(new Uint8Array(32))):(prompt('Enter your private account sign-in key:')||'').trim().toLowerCase();
-        if(!isKey(key)){if(key)message('Enter the complete 64-character key.');return;}
-        if(create&&!confirm('Create an account? Keep the private sign-in key somewhere safe. There is no password reset.'))return;
-        if(create)prompt('Save this private sign-in key before continuing.',key);
-        const local=Object.values(sessions).filter(validSession),g=generation;accountBusy=true;
+      detail.append(el('small','Use the same username on any device. No password or email. Testing only: usernames are not private.'));
+      const form=el('form');form.className='menu-actions';
+      const field=el('input');field.placeholder='Your username';field.autocomplete='username';field.required=true;field.minLength=3;field.maxLength=32;field.setAttribute('aria-label','Username');form.append(field);
+      const submit=el('button','Continue','menu-button primary');submit.type='submit';form.append(submit);
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();if(accountBusy||busy)return;
+        const key=field.value.trim().toLowerCase();
+        if(!isKey(key)){message('Use 3–32 letters, numbers, underscores or hyphens.');return;}
+        const local=Object.values(sessions).filter(validSession),g=generation;accountBusy=true;submit.disabled=true;
         try{
+          await request('/api/account',{method:'POST',token:await accountAuth(key),data:{action:'create'}});
           const remote=await fetchAccount(key);
           if(g!==generation||mode!=='resume')return;
-          const importLocal=local.length>0&&confirm('Move the campaigns saved in this browser into this account? Existing account campaigns will be kept.');
-          // Do not expose guest sessions to another account unless the user explicitly links them.
+          const importLocal=local.length>0&&confirm('Move the campaigns saved in this browser to '+key+'?');
           localStorage.removeItem(ACCOUNT_CACHE);localStorage.setItem(ACCOUNT_KEY,key);
           accountKey=key;sessions=remote;persist();
-          if(importLocal){const guest=loadSessions(KEY);for(const s of local){if(!sessions[s.id]){sessions[s.id]=s;await saveAccountSession(s,key);}if(sessions[s.id]?.token===s.token){delete guest[s.id];localStorage.setItem(KEY,JSON.stringify(guest));}}}
-          message('Account connected.');body.replaceChildren();renderSessions();
-        }catch(e){if(g===generation){message('Account: '+e.message);body.replaceChildren();renderSessions();}}
-        finally{accountBusy=false;}
-      };
-      box.append(detail,action('Create account',()=>connect(true)),action('Sign in',()=>connect(false)));
+          if(importLocal){
+            const guest=loadSessions(KEY);
+            for(const s of local){
+              if(!sessions[s.id]){sessions[s.id]=s;await saveAccountSession(s,key);}
+              if(sessions[s.id]?.token===s.token){delete guest[s.id];localStorage.setItem(KEY,JSON.stringify(guest));}
+            }
+          }
+          message('Username connected.');
+          const next=afterAccount;afterAccount=null;
+          if(next){accountBusy=false;show(next.which,next.id);}else{body.replaceChildren();renderSessions();}
+        }catch(e){if(g===generation){message(e.message);body.replaceChildren();renderSessions();}}
+        finally{accountBusy=false;submit.disabled=false;}
+      });
+      box.append(detail,form);
     }
     body.append(box);
   }
@@ -152,15 +161,16 @@
     }catch(e){if(e.name==='AbortError')throw Error('The server did not respond. Try again; your join request can be safely retried.');if(e instanceof TypeError)throw Error('Cannot reach the game server. Check your connection and try again.');throw e;}finally{clearTimeout(timeout);}
   }
   function stop(){generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
-  function back(){stop();panel.hidden=true;mode='';menuPage('home');}
+  function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
   function show(which,id=''){
+    if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
     stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
     if(which==='resume'){renderSessions();void refreshAccount();return;}
     const form=el('form');form.className='menu-actions';form.noValidate=true;
-    const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';name.setAttribute('aria-label','Player name');
+    const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';if(accountKey)name.value=accountKey;name.setAttribute('aria-label','Player name');
     const nameLabel=el('label','Player name');nameLabel.htmlFor=name.id;form.append(nameLabel,name);
     let code;
     if(which==='join'){code=el('input');code.id='mpInviteCode';code.required=true;code.type='text';code.autocomplete='off';code.spellcheck=false;code.placeholder='e.g. 48271';code.value=id;code.setAttribute('aria-label','Campaign code');const codeLabel=el('label','5-digit invitation code or link');codeLabel.htmlFor=code.id;form.append(codeLabel,code);}
