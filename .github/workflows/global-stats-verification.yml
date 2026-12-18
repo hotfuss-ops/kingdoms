@@ -43,8 +43,11 @@ jobs:
           set -e
           for i in {1..32}; do
             if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 56 and .gameplay == true' >/dev/null &&
-               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=global-stats-56.9' | grep -q 'global-stats.js?v=56.9' &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=global-stats-56.9' | grep -q 'global-stats.js?v=56.9'; then
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=global-stats-56.9' | grep -q 'global-stats.js?v=56.10.1' &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=global-stats-56.9' | grep -q 'global-stats.js?v=56.10.1' &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/global-stats.js?v=56.10.1' -o /tmp/pages-stats.js &&
+               cmp /tmp/worker-stats.js /tmp/pages-stats.js && grep -q 'KingdomsGlobalStats' /tmp/worker-stats.js; then
               echo 'Production Worker, health projection contract and GitHub Pages frontend verified.'
               exit 0
             fi
