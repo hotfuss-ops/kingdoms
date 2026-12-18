@@ -46,8 +46,10 @@ jobs:
         run: |
           gameAsset=$(grep -o 'game.js?v=[^"]*' index.html | head -1)
           styleAsset=$(grep -o 'styles.css?v=[^"]*' index.html | head -1)
+          mapAsset=$(grep -o 'map-v36.js?v=[^"]*' index.html | head -1)
+          saveAsset=$(grep -o 'savegames.js?v=[^"]*' index.html | head -1)
           for i in {1..32}; do
-            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.multipleArmyOrdersVersion == 1 and .globalStatsVersion == 1 and .economyVersion == 56 and .mapVersion == 2 and .gameplay == true' >/dev/null &&
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.fortificationVersion == 1 and .multipleArmyOrdersVersion == 1 and .globalStatsVersion == 1 and .economyVersion == 56 and .mapVersion == 2 and .gameplay == true' >/dev/null &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10.1' &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10.1' &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/map-six.js?v=56.10.1' -o /tmp/worker-six.js &&
@@ -65,7 +67,9 @@ jobs:
                cmp /tmp/worker-game.js /tmp/pages-game.js && cmp game.js /tmp/worker-game.js &&
                curl -fsS "https://kingdoms.swkraths89.workers.dev/$styleAsset" -o /tmp/worker-style.css &&
                curl -fsS "https://hotfuss-ops.github.io/kingdoms/$styleAsset" -o /tmp/pages-style.css &&
-               cmp styles.css /tmp/worker-style.css && cmp styles.css /tmp/pages-style.css && grep -Fq 'const currentTerrainArt=()=>TERRAIN_ART;' /tmp/worker-game.js &&
+               cmp styles.css /tmp/worker-style.css && cmp styles.css /tmp/pages-style.css &&
+               curl -fsS "https://kingdoms.swkraths89.workers.dev/$mapAsset" -o /tmp/worker-map.js && curl -fsS "https://hotfuss-ops.github.io/kingdoms/$mapAsset" -o /tmp/pages-map.js && cmp map-v36.js /tmp/worker-map.js && cmp map-v36.js /tmp/pages-map.js &&
+               curl -fsS "https://kingdoms.swkraths89.workers.dev/$saveAsset" -o /tmp/worker-save.js && curl -fsS "https://hotfuss-ops.github.io/kingdoms/$saveAsset" -o /tmp/pages-save.js && cmp savegames.js /tmp/worker-save.js && cmp savegames.js /tmp/pages-save.js && grep -Fq 'const currentTerrainArt=()=>TERRAIN_ART;' /tmp/worker-game.js &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=expanded-56.12' | grep -Fq "$gameAsset" &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=expanded-56.12' | grep -Fq "$gameAsset" &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&

@@ -213,16 +213,18 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
 goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
  // V56: capital fixtures are derived from immutable site IDs; no save migration or build order needed.
  function hasPalace(site){return !!site&&site.type==='town'&&['sol0','alder0','frost0'].includes(site.id);}
- // Integer hundredths eliminate floating point tie errors. Partial survivors round up.
- function deterministicBattle(a,d,attMultiplier=1,defMultiplier=1){
+ // Fixed-point combat eliminates floating point tie errors. Partial survivors round up.
+ function fortificationBonus(level=0){return Math.max(0,Math.floor(Number(level)||0))*.025;}
+ function deterministicBattle(a,d,attMultiplier=1,defMultiplier=1,fortificationLevel=0){
   a=Math.max(0,Math.floor(a));d=Math.max(0,Math.floor(d));
-  const A=a*100,D=d*105,ap=Math.max(1,Math.round(attMultiplier*100)),dp=Math.max(1,Math.round(defMultiplier*100));
+  // Thousandths preserve the exact half-percent damage multiplier without floating-point ties.
+  const A=a*1000,D=d*1050,ap=Math.max(1,Math.round(attMultiplier*1000)),dp=Math.max(1,Math.round((defMultiplier+fortificationBonus(fortificationLevel))*1000));
   if(!a)return {won:false,al:0,dl:0,as:0,ds:d,rounds:0};
   if(!d)return {won:true,al:0,dl:0,as:a,ds:0,rounds:0};
   const ra=Math.ceil(D/ap),rd=Math.ceil(A/dp),won=ra<=rd;
-  const as=won?Math.ceil((A-(ra-1)*dp)/100):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/100));
+  const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
