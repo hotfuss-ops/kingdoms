@@ -89,6 +89,10 @@ try{
  const mobile=await open(390,844);
  await start(mobile,6);await verify(mobile,6);
  await mobile.screenshot({path:'qa-screenshots/six-map-mobile.png'});
+ await mobile.getByRole('button',{name:'Fit',exact:true}).click();
+ const dimensions=await mobile.evaluate(()=>({map:mapWrap().querySelector('.interactive-stage').clientWidth,viewport:mapWrap().clientWidth,zoom:zoomScale}));
+ assert.ok(dimensions.map<=dimensions.viewport+2&&dimensions.zoom<1,JSON.stringify(dimensions));
+ await mobile.screenshot({path:'qa-screenshots/six-map-mobile-fit.png'});
  await stats(mobile,'six-stats-mobile');
  await mobile.close();
  assert.deepEqual(errors,[]);
