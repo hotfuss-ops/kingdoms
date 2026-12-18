@@ -1,7 +1,7 @@
 name: Six-player test map verification
 on:
   push:
-    branches: [qa/six-player-map, qa/six-player-assets, main]
+    branches: [qa/six-player-map, qa/six-player-assets, qa/six-player-original-art, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,8 +48,13 @@ jobs:
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/map-six.js?v=56.10.1' -o /tmp/worker-six.js &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/map-six.js?v=56.10.1' -o /tmp/pages-six.js &&
                cmp /tmp/worker-six.js /tmp/pages-six.js && grep -q 'KingdomsSix' /tmp/worker-six.js &&
-               curl -fsS 'https://kingdoms.swkraths89.workers.dev/assets/map-six.jpg' -o /tmp/worker-six.jpg &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/assets/map-six.jpg' -o /tmp/pages-six.jpg && cmp /tmp/worker-six.jpg /tmp/pages-six.jpg &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/assets/map.jpg' -o /tmp/worker-six.jpg &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/assets/map.jpg' -o /tmp/pages-six.jpg && cmp /tmp/worker-six.jpg /tmp/pages-six.jpg &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/game.js?v=56.11' -o /tmp/worker-game.js &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/game.js?v=56.11' -o /tmp/pages-game.js &&
+               cmp /tmp/worker-game.js /tmp/pages-game.js && grep -Fq 'const currentTerrainArt=()=>TERRAIN_ART;' /tmp/worker-game.js &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=six-art-56.11' | grep -q 'game.js?v=56.11' &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=six-art-56.11' | grep -q 'game.js?v=56.11' &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/global-stats.js?v=56.10.1' -o /tmp/pages-stats.js &&
                cmp /tmp/worker-stats.js /tmp/pages-stats.js && grep -q 'KingdomsGlobalStats' /tmp/worker-stats.js; then
