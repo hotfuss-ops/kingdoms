@@ -1,0 +1,29 @@
+name: Multiple army orders QA
+on:
+  push:
+    branches: [qa/multiple-armies-destination]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check game.js
+          node --check multiplayer/worker.mjs
+          node --test multiplayer/*.test.mjs qa/six-map.test.mjs qa/expanded-map.test.mjs qa/published-assets.test.mjs
+      - run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8787 --bind 127.0.0.1 >/tmp/kingdoms-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          node qa/multiple-armies-browser.mjs
+          node qa/city-army-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multiple-armies-screenshots
+          path: qa-screenshots
