@@ -579,7 +579,7 @@ function refreshArmyInfo(){
  const o=visibleMarches().find(o=>o.id===armyInfoSelection);
  if(!o){modal.close();armyInfoSelection=null;return;}
  const visible=new Set(visibleMarches().map(v=>v.id));const signature=JSON.stringify([state.nextTick,state.site[o.to],state.research,state.orders.filter(x=>x.to===o.to&&(visible.has(x.id)||x.type==='build'&&state.site[o.to].owner===myRealm))]);
- if(modal.dataset.signature!==signature){modal.dataset.signature=signature;$('armyInfoTitle').textContent=regions[o.owner||myRealm].name+' → '+byId(o.to).name;$('armyInfoStats').innerHTML=popupMetric('footmen',fmt(o.n))+popupMetric('hourglass','<span data-end="'+o.end+'">'+time(o.end-world())+'</span>');$('armyInfoForecast').innerHTML=armyForecastMarkup(o);}
+ if(modal.dataset.signature!==signature){modal.dataset.signature=signature;$('armyInfoTitle').textContent='Army → '+byId(o.to).name;$('armyInfoStats').innerHTML=popupMetric('footmen',fmt(o.n))+popupMetric('hourglass','<span data-end="'+o.end+'">'+time(o.end-world())+'</span>');$('armyInfoForecast').innerHTML=armyForecastMarkup(o);}
 }
 function armyInfo(id){const o=visibleMarches().find(o=>o.id===id),modal=$('armyInfoModal');if(!o||!modal)return;armyInfoSelection=id;delete modal.dataset.signature;if(!modal.open)modal.showModal();refreshArmyInfo();}
 

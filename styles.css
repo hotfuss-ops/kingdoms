@@ -668,3 +668,8 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
  #gameShell .citytable-v55 .city-build{padding:3px 4px;font-size:9px;white-space:nowrap;min-height:24px}
  #gameShell .citytable-v55 .actioncol>small{white-space:normal;overflow-wrap:anywhere;font-size:8px}
 }
+/* The map-first drawer is narrow even on desktop: keep the name and controls together. */
+.strategy-layout #content .citycard>summary{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+.strategy-layout #content .citysum{grid-row:1;grid-column:1}
+.strategy-layout #content .city-right{grid-row:1;grid-column:2}
+.strategy-layout #content .city-yields{grid-row:2;grid-column:1/-1;justify-content:flex-start;padding:0 0 3px}

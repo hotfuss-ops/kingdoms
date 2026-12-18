@@ -39,8 +39,9 @@ try{
   await city.locator('summary').click();assert.equal(await city.locator('.building-active').count(),1);assert.equal(await city.getAttribute('open'),null);
   await city.locator('.map-goto').click();assert.equal(await page.evaluate(()=>current),'World Map');assert.equal(await page.evaluate(()=>target),'sol0');
   await page.evaluate(()=>tab('Army'));
+  await page.screenshot({path:'qa-screenshots/army-list-'+file+'.png'});
   await page.locator('.garrison-line .map-goto').first().click();assert.equal(await page.evaluate(()=>current),'World Map');
-  if(file==='desktop'){
+  if(file!=='small-mobile'){
    // An own reinforcement arrives alongside a detected hostile raid.
    const data=await page.evaluate(()=>{
     let dest=byId('sol0'),src=byId('sol1'),end=state.nextTick+H,now=world();
@@ -49,18 +50,19 @@ try{
     const camp=sites.find(s=>s.type==='barbarian'),enemy={...order,id:'qa-raid',type:'enemy',owner:camp.r,from:camp.id,n:80,raid:true,victim:myRealm,detected:true,points:[[camp.x,camp.y],[dest.x,dest.y]],hexes:[camp.hex,dest.hex]};
     state.orders=state.orders.filter(o=>o.type==='build');state.orders.push(order,enemy);
     tab('Army');const result=armyArrivalForecast(order);
-    return {rows:result.rows.map(r=>({kind:r.kind,defenders:r.defenders,m:r.m})),tied:result.tied,expected:KingdomsV36.deterministicBattle(80,130,1,royalRates().strength)};
+    const saved=state.orders;state.orders=[order];const peaceful=armyForecastMarkup(order);state.orders=[enemy,order];const reversed=armyArrivalForecast(order);state.orders=saved;
+    return {rows:result.rows.map(r=>({kind:r.kind,defenders:r.defenders,m:r.m})),tied:result.tied,peaceful,reversed:reversed.rows[0].defenders,expected:KingdomsV36.deterministicBattle(80,130,1,royalRates().strength)};
    });
-   assert.equal(data.tied,true);assert.equal(data.rows[0].kind,'reinforce');assert.equal(data.rows[1].defenders,130); assert.deepEqual(data.rows[1].m,data.expected);
+   assert.match(data.peaceful,/No battle predicted/);assert.equal(data.reversed,30);assert.equal(data.tied,true);assert.equal(data.rows[0].kind,'reinforce');assert.equal(data.rows[1].defenders,130); assert.deepEqual(data.rows[1].m,data.expected);
    await page.locator('.field-line .map-goto').click();assert.equal(await page.evaluate(()=>current),'World Map');
    await page.evaluate(()=>document.getElementById('army-qa-reinforce').dispatchEvent(new MouseEvent('click',{bubbles:true})));
    assert.match(await page.locator('#armyInfoForecast').innerText(),/Predicted victor: Solgard/);
    assert.match(await page.locator('#armyInfoForecast').innerText(),/Simultaneous arrivals/);
-   await page.screenshot({path:'qa-screenshots/army-forecast.png'});
+   await page.screenshot({path:'qa-screenshots/army-forecast-'+file+'.png'});
    await page.getByRole('button',{name:'Close army information'}).click();
-   await page.evaluate(()=>{tab('Kingdom');toggleStrategyLayout()});
+   if(file==='desktop'){await page.evaluate(()=>{tab('Kingdom');toggleStrategyLayout()});
    await page.locator('.citycard[data-city="sol0"] summary').click();
-   await page.screenshot({path:'qa-screenshots/cities-classic.png'});
+   await page.screenshot({path:'qa-screenshots/cities-classic.png'});}
   }
   await page.close();
  }
