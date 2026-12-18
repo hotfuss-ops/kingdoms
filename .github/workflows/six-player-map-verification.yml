@@ -1,7 +1,7 @@
 name: Six-player test map verification
 on:
   push:
-    branches: [qa/six-player-map, main]
+    branches: [qa/six-player-map, qa/six-player-assets, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          node --test multiplayer/*.test.mjs qa/six-map.test.mjs
+          node --test multiplayer/*.test.mjs qa/six-map.test.mjs qa/published-assets.test.mjs
           node --check game.js
           node --check map-v36.js
           node --check map-six.js
@@ -43,13 +43,16 @@ jobs:
         run: |
           for i in {1..32}; do
             if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 56 and .mapVersion == 2 and .gameplay == true' >/dev/null &&
-               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10' &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10' &&
-               curl -fsS 'https://kingdoms.swkraths89.workers.dev/map-six.js?v=56.10' -o /tmp/worker-six.js &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/map-six.js?v=56.10' -o /tmp/pages-six.js &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10.1' &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10.1' &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/map-six.js?v=56.10.1' -o /tmp/worker-six.js &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/map-six.js?v=56.10.1' -o /tmp/pages-six.js &&
                cmp /tmp/worker-six.js /tmp/pages-six.js && grep -q 'KingdomsSix' /tmp/worker-six.js &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/assets/map-six.jpg' -o /tmp/worker-six.jpg &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/assets/map-six.jpg' -o /tmp/pages-six.jpg && cmp /tmp/worker-six.jpg /tmp/pages-six.jpg; then
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/assets/map-six.jpg' -o /tmp/pages-six.jpg && cmp /tmp/worker-six.jpg /tmp/pages-six.jpg &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/global-stats.js?v=56.10.1' -o /tmp/pages-stats.js &&
+               cmp /tmp/worker-stats.js /tmp/pages-stats.js && grep -q 'KingdomsGlobalStats' /tmp/worker-stats.js; then
               echo 'Both production frontends, map data, terrain image and unchanged Worker multiplayer health verified.'; exit 0
             fi
             sleep 10

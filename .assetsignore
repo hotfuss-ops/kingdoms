@@ -1,9 +1,11 @@
-# Only publish browser files and original approved artwork.
+# Only publish browser files and approved artwork.
 /*
 !/index.html
 !/styles.css
 !/game.js
 !/map-v36.js
+!/map-six.js
+!/global-stats.js
 !/savegames.js
 !/multiplayer-client.js
 !/assets/
