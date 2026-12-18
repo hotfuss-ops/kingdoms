@@ -41,8 +41,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
       - name: Verify published map assets and unchanged multiplayer health
         run: |
+          gameAsset=$(grep -o 'game.js?v=[^"]*' index.html | head -1)
+          styleAsset=$(grep -o 'styles.css?v=[^"]*' index.html | head -1)
           for i in {1..32}; do
             if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 56 and .mapVersion == 2 and .gameplay == true' >/dev/null &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10.1' &&
@@ -57,11 +60,14 @@ jobs:
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=expanded-56.12' | grep -q 'map-expanded.js?v=56.12' &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/assets/map.jpg' -o /tmp/worker-six.jpg &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/assets/map.jpg' -o /tmp/pages-six.jpg && cmp /tmp/worker-six.jpg /tmp/pages-six.jpg &&
-               curl -fsS 'https://kingdoms.swkraths89.workers.dev/game.js?v=56.12' -o /tmp/worker-game.js &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/game.js?v=56.12' -o /tmp/pages-game.js &&
-               cmp /tmp/worker-game.js /tmp/pages-game.js && grep -Fq 'const currentTerrainArt=()=>TERRAIN_ART;' /tmp/worker-game.js &&
-               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=expanded-56.12' | grep -q 'game.js?v=56.12' &&
-               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=expanded-56.12' | grep -q 'game.js?v=56.12' &&
+               curl -fsS "https://kingdoms.swkraths89.workers.dev/$gameAsset" -o /tmp/worker-game.js &&
+               curl -fsS "https://hotfuss-ops.github.io/kingdoms/$gameAsset" -o /tmp/pages-game.js &&
+               cmp /tmp/worker-game.js /tmp/pages-game.js && cmp game.js /tmp/worker-game.js &&
+               curl -fsS "https://kingdoms.swkraths89.workers.dev/$styleAsset" -o /tmp/worker-style.css &&
+               curl -fsS "https://hotfuss-ops.github.io/kingdoms/$styleAsset" -o /tmp/pages-style.css &&
+               cmp styles.css /tmp/worker-style.css && cmp styles.css /tmp/pages-style.css && grep -Fq 'const currentTerrainArt=()=>TERRAIN_ART;' /tmp/worker-game.js &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=expanded-56.12' | grep -Fq "$gameAsset" &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=expanded-56.12' | grep -Fq "$gameAsset" &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/global-stats.js?v=56.10.1' -o /tmp/pages-stats.js &&
                cmp /tmp/worker-stats.js /tmp/pages-stats.js && grep -q 'KingdomsGlobalStats' /tmp/worker-stats.js; then
