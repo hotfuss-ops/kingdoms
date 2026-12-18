@@ -55,7 +55,7 @@ try{
  const growth=await page.evaluate(()=>{
   const origin=sites.find(s=>s.id==='sol0'),to=sites.find(s=>s.r==='sol'&&s.type!=='land'&&s.id!=='sol0'&&route('sol0',s.id));
   if(!origin||!to||!route(origin.id,to.id))throw Error('No reachable starting location');
-  upgradeInnovation('mining');build('sol0','barracks');advance(24);
+  upgradeInnovation('mining');build('sol0','barracks');advance(24);advance(1);
   const v=TestSaves.get(localStorage,activeTestSave.id);
   TestSaves.check(v,KingdomsSix.sites.map(s=>s.id),Object.keys(KingdomsSix.regions),Object.keys(buildings),Object.keys(KingdomsSix.rules),Object.keys(DEFAULT_FORMULAS),KingdomsSix.rules);
   return {pop:totalPop(),research:state.research.mining,barracks:state.site.sol0.b.barracks,hexes:hexes.length,rivals:localGlobalStats().length,save:v.state.mapVersion};
