@@ -23,7 +23,8 @@ async function verify(page,n){
  assert.equal(result.version,n===6?3:2);assert.equal(result.hexes,n===6?1826:912);assert.equal(result.sites,result.hexes);assert.equal(result.siteCount,result.hexes);
  assert.equal(result.regions,n===6?24:12);assert.equal(result.realms.length,n);assert.equal(result.food,600);
  for(const row of result.stats)assert.deepEqual([row.controlledHexes,row.innovationLevels,row.goldPerTurn,row.population,row.troops],[100,0,35,5000,400]);
- assert.equal(result.source,n===6?'assets/map-six.jpg':'assets/map.jpg');
+ assert.equal(result.source,'assets/map.jpg');
+ assert.ok(await page.locator('#persistentMap svg image[href="assets/map.jpg"]').count()>=2,'Original illustrated map art must be rendered below both hex grids');
  console.log('Initial map',n,JSON.stringify(result));
 }
 async function viewFit(page,filename){
