@@ -622,3 +622,49 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .six-stats .global-stats-table th:first-child{width:20%}
 @container(max-width:699px){.six-stats .global-stats-table{display:none}.six-stats .global-stats-compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}.six-stats .global-realm-row{border-bottom:1px solid var(--line);min-width:0}.six-stats .global-realm-row h3{min-height:2em;align-items:flex-start}.six-stats .global-stat-line{font-size:11px;gap:3px}.six-stats .global-stat-name .metric-icon{width:14px;height:14px}}
 @container(max-width:339px){.six-stats .global-stats-compact{grid-template-columns:1fr}.six-stats .global-realm-row h3{min-height:0}}
+
+/* V56.13: city costs, construction status, map navigation and marching-army forecast. */
+.city-construction{position:relative;display:inline-grid;place-items:center;flex:none;width:23px;height:23px}
+.city-construction svg{width:21px;height:21px;display:block}
+.city-construction.building-idle{opacity:.42;filter:grayscale(1)}
+.city-construction.building-active{background:#b18f3533;border:1px solid #c5a15b;border-radius:4px}
+.city-construction i{position:absolute;right:-2px;top:-2px;background:#a5d284;width:7px;height:7px;border-radius:50%;border:1px solid #292e24}
+.map-goto{display:inline-grid;place-items:center;color:var(--gold);background:transparent;border:1px solid var(--line);border-radius:4px;min-width:26px;height:26px;padding:3px;flex:none;cursor:pointer}
+.map-goto svg{width:17px;height:17px}
+.map-goto:hover,.map-goto:focus-visible{color:#fff3cb;background:#685737;outline-offset:2px}
+#gameShell .citytable-v55 .cityrow{grid-template-columns:minmax(57px,1.3fr) minmax(43px,.9fr) minmax(48px,.9fr) minmax(43px,.85fr) minmax(40px,auto);gap:5px}
+.city-cost{display:flex;justify-content:flex-end;align-items:center;min-width:0;font-variant-numeric:tabular-nums}
+.citytable-head>span:nth-child(4){text-align:right}
+.citytable-v55 .palace-row .city-current{flex-wrap:wrap;gap:2px 6px}
+.compact-line.garrison-line,.compact-line.field-line{grid-template-columns:minmax(0,1fr) max-content max-content max-content}
+.realm-strip .hud-metric:nth-child(5) .metric-values small{white-space:normal}
+#armyInfoModal{width:min(440px,calc(100% - 24px));max-height:85vh;overflow:auto;padding:17px}
+#armyInfoModal .heading{gap:7px;flex-wrap:nowrap}
+#armyInfoModal .heading h3{overflow-wrap:anywhere;min-width:0}
+#armyInfoStats{display:flex;gap:16px;flex-wrap:wrap;padding:6px 0 12px;border-bottom:1px solid var(--line)}
+#armyInfoStats>span{display:flex;gap:6px;align-items:center}
+#armyInfoForecast h4{margin:12px 0 5px;color:var(--gold);font-size:13px;font-weight:600}
+.army-forecast-row{padding:9px 0;border-bottom:1px solid var(--line);display:grid;gap:5px}
+.army-forecast-arrival{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:12px}
+.army-forecast-arrival small,.army-forecast-row>small{font-size:11px}
+.army-forecast-victor{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:13px;color:var(--gold)}
+.army-forecast-victor .metric-icon{width:17px;height:17px}
+.army-forecast-victor span{display:inline-flex;align-items:center;gap:3px;color:var(--ink)}
+.army-forecast-note{margin-top:10px;font-size:11px;line-height:1.45;color:var(--muted)}
+@media(max-width:850px){
+ #gameShell .citytable-v55 .cityrow{grid-template-columns:minmax(45px,1.15fr) minmax(31px,.9fr) minmax(41px,.9fr) minmax(35px,.8fr) minmax(35px,auto);gap:3px}
+ #gameShell .citytable-v55 .citycell strong{overflow-wrap:anywhere}
+ #gameShell .citytable-v55 .city-output{gap:2px}
+ #gameShell .citytable-v55 .city-output .metric-icon{width:12px;height:12px}
+}
+@media(max-width:520px){
+ .strategy-layout #content .map-goto{min-width:22px;height:22px;padding:2px}
+ .strategy-layout #content .map-goto svg{width:15px;height:15px}
+ .strategy-layout #content .city-construction{width:19px;height:19px}
+ .strategy-layout #content .city-construction svg{width:17px;height:17px}
+ #gameShell .citytable-v55 .cityrow{grid-template-columns:minmax(40px,1.15fr) minmax(28px,.9fr) minmax(38px,.9fr) minmax(32px,.8fr) minmax(31px,auto);gap:2px}
+ #gameShell .citytable-v55 .city-output,#gameShell .citytable-v55 .citycell strong{font-size:9px}
+ #gameShell .citytable-v55 .citytable-head{font-size:8px}
+ #gameShell .citytable-v55 .city-build{padding:3px 4px;font-size:9px;white-space:nowrap;min-height:24px}
+ #gameShell .citytable-v55 .actioncol>small{white-space:normal;overflow-wrap:anywhere;font-size:8px}
+}
