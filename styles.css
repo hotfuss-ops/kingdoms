@@ -595,3 +595,25 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .campaign-player[data-kingdom="alder"] .campaign-player-kingdom{color:#e29587}
 .campaign-player[data-kingdom="frost"] .campaign-player-kingdom{color:#a1c4e6}
 @media(max-width:650px){#campaignPlayers{font-size:10px;gap:2px 7px;padding:1px 0}.campaign-player-label{font-size:9px}}
+
+/* Global Stats: existing HUD icons, aligned comparison; stack the same data in narrow drawers. */
+.global-stats-panel{container-type:inline-size;min-width:0}
+.global-stats-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;line-height:1.3}
+.global-stats-table th,.global-stats-table td{padding:9px 5px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.global-stats-table th:first-child{text-align:left;width:32%}
+.global-stats-table thead th{color:var(--gold);font:600 12px Georgia,serif;vertical-align:bottom}
+.global-stats-table tbody th{color:var(--muted);font-weight:500}
+.global-stats-table tbody td{color:var(--ink);font-weight:600}
+.global-stats-table tr:last-child td,.global-stats-table tr:last-child th{border-bottom:0}
+.global-stat-name{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.global-stat-name .metric-icon{width:18px;height:18px;flex:none}
+.global-realm-dot{display:inline-block;width:8px;height:8px;background:var(--realm-color);border:1px solid #ffffff50;border-radius:50%;margin-right:4px;vertical-align:middle;flex:none}
+.global-stats-compact{display:none}
+.global-realm-row{padding:5px 0;border-bottom:1px solid var(--line)}
+.global-realm-row:last-child{border-bottom:0}
+.global-realm-row h3{display:flex;align-items:center;gap:3px;margin:0 0 3px;color:var(--gold)}
+.global-stat-line{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:20px;font-variant-numeric:tabular-nums}
+.global-stat-line .global-stat-name{color:var(--muted)}
+.global-stat-line b{color:var(--ink);text-align:right;overflow-wrap:anywhere}
+@container(max-width:350px){.global-stats-table{display:none}.global-stats-compact{display:block}.global-stat-line{font-size:11px}.global-stat-line .metric-icon{width:16px;height:16px}}
+@media(max-width:1000px){.strategy-layout #content .global-stat-line{font-size:9px;min-height:17px}.strategy-layout #content .global-stat-line .metric-icon{width:13px;height:13px}.strategy-layout #content .global-realm-row h3{font-size:11px}}

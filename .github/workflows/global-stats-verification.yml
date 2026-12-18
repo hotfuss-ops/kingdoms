@@ -1,0 +1,53 @@
+name: Global Stats verification
+on:
+  push:
+    branches: [qa/global-stats, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs
+          node --check game.js
+          node --check global-stats.js
+          node --check multiplayer/worker.mjs
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test desktop and mobile layouts with isolated projections
+        run: |
+          python3 -m http.server 8787 --bind 127.0.0.1 >/tmp/global-stats-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          node qa/global-stats-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: global-stats-screens
+          path: qa-screenshots
+          if-no-files-found: warn
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify published frontend and Worker projection version
+        run: |
+          set -e
+          for i in {1..32}; do
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 56 and .gameplay == true' >/dev/null &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=global-stats-56.9' | grep -q 'game.js?v=56.9' &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=global-stats-56.9' | grep -q 'game.js?v=56.9'; then
+              echo 'Production Worker, health projection contract and GitHub Pages frontend verified.'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'Expected production release not observed yet'; exit 1
