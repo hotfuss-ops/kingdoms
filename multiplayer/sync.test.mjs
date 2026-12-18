@@ -13,7 +13,7 @@ apply(w,'sol','BUILD',{siteId:'sol0',building:'granary'},0);
 assert.equal(cache.response(w,'alder',10000,a.token,project).sync,'unchanged');
 const own=cache.response(w,'sol',10000,s.token,project);
 assert.equal(own.sync,'delta');assert.equal(Object.keys(own.patch.site).length,0);
-assert.equal(mergeProjection(s.state,own.patch).resources.gold,649);
+assert.equal(mergeProjection(s.state,own.patch).resources.gold,579);
 assert.deepEqual(mergeProjection(s.state,own.patch),cache.current(w,'sol',10000,project).state);
 advance(w,H);const tick=cache.response(w,'sol',H,own.token,project);
 assert.equal(tick.sync,'delta');assert.ok(Object.keys(tick.patch.site).length<50);

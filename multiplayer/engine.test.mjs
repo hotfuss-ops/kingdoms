@@ -11,7 +11,7 @@ for(const realm of REALMS){
  assert.ok(economy(world,realm).food>=0);
 }
 apply(world,'sol','BUILD',{siteId:'sol0',building:'granary'},0);
-assert.equal(world.realms.sol.gold,649);
+assert.equal(world.realms.sol.gold,579);
 assert.equal(world.realms.alder.gold,1000);
 assert.throws(()=>apply(world,'alder','BUILD',{siteId:'sol0',building:'granary'},0));
 assert.throws(()=>apply(world,'sol','FAST_FORWARD',{hours:24},0));
@@ -125,7 +125,7 @@ for(const [create,command,read,detect,step,hour] of [[createWorld,apply,economy,
   assert.equal(e.footmen-base.footmen,5*level);assert.equal(e.innovations-base.innovations,10*level);assert.equal(e.food-base.food,50*level);assert.equal(e.gold-base.gold,10*level);assert.equal(e.upkeep,0);
   const x=create(0,1234);x.raids={};x.site.sol0.pop=10000;x.site.sol0.b.barracks=level-1;x.realms.sol.gold=10000;
   command(x,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
-  assert.equal(x.realms.sol.gold,10000-300-51*(level-1)**2);const order=x.orders.find(o=>o.type==='build');assert.equal(order.end,(300+51*(level-1)**2)*hour/60);
+  assert.equal(x.realms.sol.gold,10000-Math.round((300+51*(level-1)**2)*(100+5*(level+2))/100));const order=x.orders.find(o=>o.type==='build');assert.equal(order.end,(300+51*(level-1)**2)*hour/60);
   step(x,order.end-1);assert.equal(x.site.sol0.b.barracks,level-1);step(x,order.end);assert.equal(x.site.sol0.b.barracks,level);
  }
 }

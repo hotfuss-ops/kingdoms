@@ -27,14 +27,14 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
   const previousEconomy=e.economy(w,'sol');
   v.b.fortification=2;assert.deepEqual(e.economy(w,'sol'),previousEconomy);delete v.b.fortification;
   const before=w.realms.sol.gold;e.apply(w,'sol','BUILD',{siteId:'sol0',building:'fortification'},0);
-  const o=w.orders.at(-1);assert.equal(before-w.realms.sol.gold,300);assert.equal(o.end,5*e.H);
+  const o=w.orders.at(-1);assert.equal(before-w.realms.sol.gold,360);assert.equal(o.end,5*e.H);
   assert.throws(()=>e.apply(w,'sol','BUILD',{siteId:'sol0',building:'fortification'},0),/busy/);
   const land=sites.find(s=>(w.layout?.[s.id]?.type??s.type)==='land'&&w.site[s.id].owner==='sol');
   assert.ok(land);assert.throws(()=>e.apply(w,'sol','BUILD',{siteId:land.id,building:'fortification'},0),/Invalid construction/);
   const clone=JSON.parse(JSON.stringify(w));e.advance(w,o.end);e.advance(clone,o.end);assert.deepEqual(w,clone);assert.equal(v.b.fortification,1);
   assert.equal(e.view(w,'sol',o.end).site.sol0.b.fortification,1);assert.ok(!('b' in e.view(w,'alder',o.end).site.sol0));
   const balance=w.realms.sol.gold;e.apply(w,'sol','BUILD',{siteId:'sol0',building:'fortification'},o.end);
-  assert.equal(balance-w.realms.sol.gold,351);const level2=w.orders.at(-1);e.advance(w,level2.end);assert.equal(v.b.fortification,2);
+  assert.equal(balance-w.realms.sol.gold,439);const level2=w.orders.at(-1);e.advance(w,level2.end);assert.equal(v.b.fortification,2);
   v.b.fortification=4;assert.throws(()=>e.apply(w,'sol','BUILD',{siteId:'sol0',building:'fortification'},level2.end),/maximum level/);
  });
  test(name+' authoritative city combat uses defender fortifications only',()=>{

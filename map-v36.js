@@ -214,6 +214,12 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
  // V56: capital fixtures are derived from immutable site IDs; no save migration or build order needed.
  function hasPalace(site){return !!site&&site.type==='town'&&['sol0','alder0','frost0'].includes(site.id);}
  // Fixed-point combat eliminates floating point tie errors. Partial survivors round up.
+ // City development counts completed constructible levels only (no Palace or retired building keys).
+ function cityBuildingLevels(b={}){return ['barracks','academy','granary','tradepost','fortification'].reduce((sum,k)=>sum+Math.max(0,Math.floor(Number(b?.[k])||0)),0);}
+ function cityDevelopmentCost(base,b){return Math.max(0,Math.round(Math.max(0,Math.round(base))*(100+5*cityBuildingLevels(b))/100));}
+ // Campaign day 2 begins 24 hours after start, then every 72 hours (days 5, 8, 11...).
+ function neutralWarfareLevel(start,at){const day=86400000,elapsed=at-start;return elapsed<day||!Number.isFinite(elapsed)?0:1+Math.floor((elapsed-day)/(3*day));}
+ function neutralWarfareMultiplier(start,at){return innovationMultiplier('warfare',neutralWarfareLevel(start,at));}
  function fortificationBonus(level=0){return Math.max(0,Math.floor(Number(level)||0))*.025;}
  function deterministicBattle(a,d,attMultiplier=1,defMultiplier=1,fortificationLevel=0){
   a=Math.max(0,Math.floor(a));d=Math.max(0,Math.floor(d));
@@ -225,6 +231,6 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
