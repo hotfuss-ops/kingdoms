@@ -5,6 +5,7 @@
 !/game.js
 !/map-v36.js
 !/map-six.js
+!/map-expanded.js
 !/global-stats.js
 !/savegames.js
 !/multiplayer-client.js
