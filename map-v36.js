@@ -131,12 +131,12 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   }
   return output;
  }
- function campaignLayout(sites,hexes,regions,input={},random=Math.random){
-  const original=sites;sites=balancedCampaignSites(sites,hexes,regions);
-  const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
+ function campaignLayout(sites,hexes,regions,input={},random=Math.random,options={}){
+  const original=sites,realms=options.realms??playerKeys;sites=options.preserveGeography?sites.map(s=>({...s})):balancedCampaignSites(sites,hexes,regions);
+  const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation,realms),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
   // V51: four independently drawn resource types, with no minimum of any one type.
   // Prefer existing resource positions; harbors use open-water edges.
-  for(const k of playerKeys){
+  for(const k of realms){
    const region=sites.filter(s=>s.r===k),slots=region.filter(s=>['mine','forest','harbor'].includes(s.type));
    const fixed=region.filter(s=>['town','farm','watchtower'].includes(s.type));
    const reachable=new Set(fixed.flatMap(s=>[...paths(byHex,s.hex,10).dist.keys()]));
@@ -152,7 +152,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    }
    for(const site of slots)if(!used.has(site.id))layout[site.id]={type:'land',name:'Open land',r:k,neutralResource:false};
   }
-  for(const k of Object.keys(regions).filter(k=>!playerKeys.includes(k))){
+  for(const k of Object.keys(regions).filter(k=>!realms.includes(k))){
    const count=campaignSettlementCount(cfg.neutralSettlementsMin,cfg.neutralSettlementsMax,random);
    const towns=sites.filter(s=>s.r===k&&s.type==='town').sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id));
    while(towns.length>count){const s=towns.pop();layout[s.id]={type:'land',name:'Open land'};}

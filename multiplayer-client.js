@@ -186,7 +186,7 @@
   }
   function show(which,id=''){
     if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
-    stop();mode=which;home.hidden=true;cont.hidden=true;panel.hidden=false;body.replaceChildren();message('');
+    stop();mode=which;home.hidden=true;cont.hidden=true;by('menuTest').hidden=true;panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Multiplayer campaigns';
     if(which==='resume'){renderSessions();void refreshAccount();return;}
     if(which==='host')capacityNotice();

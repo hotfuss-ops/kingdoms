@@ -38,6 +38,7 @@ try{
  for(const [w,h,file] of [[1440,900,'desktop'],[390,844,'mobile']]){
   const page=await open(w,h);
   await page.getByRole('button',{name:/Test Mode/}).click();
+  await page.getByRole('button',{name:/3-player map/}).click();
   await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
   await page.getByRole('button',{name:'Global Stats',exact:true}).click();
   let expected=await page.evaluate(()=>localGlobalStats());

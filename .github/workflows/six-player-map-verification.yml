@@ -1,0 +1,57 @@
+name: Six-player test map verification
+on:
+  push:
+    branches: [qa/six-player-map, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs qa/six-map.test.mjs
+          node --check game.js
+          node --check map-v36.js
+          node --check map-six.js
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test six-player and existing three-player layouts, progression, saves and projection
+        run: |
+          python3 -m http.server 8787 --bind 127.0.0.1 >/tmp/six-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          node qa/six-map-browser.mjs
+          node qa/global-stats-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: six-player-map-screens
+          path: qa-screenshots
+          if-no-files-found: warn
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify published map assets and unchanged multiplayer health
+        run: |
+          for i in {1..32}; do
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 56 and .mapVersion == 2 and .gameplay == true' >/dev/null &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10' &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=six-player-map-56.10' | grep -q 'map-six.js?v=56.10' &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/map-six.js?v=56.10' -o /tmp/worker-six.js &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/map-six.js?v=56.10' -o /tmp/pages-six.js &&
+               cmp /tmp/worker-six.js /tmp/pages-six.js && grep -q 'KingdomsSix' /tmp/worker-six.js &&
+               curl -fsS 'https://kingdoms.swkraths89.workers.dev/assets/map-six.jpg' -o /tmp/worker-six.jpg &&
+               curl -fsS 'https://hotfuss-ops.github.io/kingdoms/assets/map-six.jpg' -o /tmp/pages-six.jpg && cmp /tmp/worker-six.jpg /tmp/pages-six.jpg; then
+              echo 'Both production frontends, map data, terrain image and unchanged Worker multiplayer health verified.'; exit 0
+            fi
+            sleep 10
+          done
+          echo 'Expected six-player Test Mode release not observed yet'; exit 1

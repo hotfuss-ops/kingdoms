@@ -617,3 +617,9 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .global-stat-line b{color:var(--ink);text-align:right;overflow-wrap:anywhere}
 @container(max-width:350px){.global-stats-table{display:none}.global-stats-compact{display:block}.global-stat-line{font-size:11px}.global-stat-line .metric-icon{width:16px;height:16px}}
 @media(max-width:1000px){.strategy-layout #content .global-stat-line{font-size:9px;min-height:17px}.strategy-layout #content .global-stat-line .metric-icon{width:13px;height:13px}.strategy-layout #content .global-realm-row h3{font-size:11px}}
+
+/* Six-player map keeps the original illustrated site art and live boundaries. */
+.six-player-map #gameShell.strategy-layout #persistentMap,.six-player-map #gameShell.strategy-layout #persistentMap .mapwrap{background-color:#6997a7;background-image:none}
+.six-stats .global-stats-table th:first-child{width:20%}
+@container(max-width:699px){.six-stats .global-stats-table{display:none}.six-stats .global-stats-compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}.six-stats .global-realm-row{border-bottom:1px solid var(--line);min-width:0}.six-stats .global-realm-row h3{min-height:2em;align-items:flex-start}.six-stats .global-stat-line{font-size:11px;gap:3px}.six-stats .global-stat-name .metric-icon{width:14px;height:14px}}
+@container(max-width:339px){.six-stats .global-stats-compact{grid-template-columns:1fr}.six-stats .global-realm-row h3{min-height:0}}
