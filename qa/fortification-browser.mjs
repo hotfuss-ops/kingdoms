@@ -28,10 +28,10 @@ try{
    });assert.equal(old,0);
   }
   const row=await fortRow(page);
-  assert.match(await row.locator('.city-current').innerText(),/\+0%/);assert.match(await row.locator('.city-upgraded').innerText(),/\+2.5%/);assert.equal(await row.locator('.city-cost').innerText(),'300');
+  assert.match(await row.locator('.city-current').innerText(),/\+0%/);assert.match(await row.locator('.city-upgraded').innerText(),/\+2.5%/);assert.equal(await row.locator('.city-cost') .innerText(),'360');
   await row.scrollIntoViewIfNeeded();await page.screenshot({path:'qa-screenshots/fortification-before-'+file+'.png'});
   const fit=await row.evaluate(r=>({w:r.clientWidth,s:r.scrollWidth,c:[...r.children].map(c=>[c.clientWidth,c.scrollWidth])}));assert.ok(fit.s<=fit.w+2,JSON.stringify(fit));
-  await row.getByRole('button',{name:'Build'}).click();assert.equal(await page.locator('#buildConfirmTitle').innerText(),'Fortification');assert.match(await page.locator('#buildConfirmCost').innerText(),/300/);
+  await row.getByRole('button',{name:'Build'}).click();assert.equal(await page.locator('#buildConfirmTitle').innerText(),'Fortification');assert.match(await page.locator('#buildConfirmCost').innerText(),/360/);
   await page.getByRole('button',{name:'Confirm build'}).click();
   assert.equal(await page.evaluate(()=>state.site.sol0.b.fortification),0);
   assert.match(await page.locator('.citycard[data-city="sol0"] .city-construction').getAttribute('title'),/Fortification/);

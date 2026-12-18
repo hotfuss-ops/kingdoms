@@ -27,7 +27,7 @@ try{
   await city.locator('summary').click();
   assert.equal(await city.locator('.citytable-head').innerText(),'Building\nCurrent\nUpgraded\nCost');
   const barracks=city.locator('.cityrow').filter({hasText:'Barracks'});
-  const expected=await page.evaluate(()=>buildCost(constructionLevel('sol0','barracks')));
+  const expected=await page.evaluate(()=>buildCost(constructionLevel('sol0','barracks'),'sol0'));
   assert.equal(await barracks.locator('.city-cost').innerText(),String(expected));
   assert.equal(await barracks.getByRole('button',{name:'Build'}).count(),1);
   await city.scrollIntoViewIfNeeded();
