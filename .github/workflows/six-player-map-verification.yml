@@ -1,7 +1,7 @@
 name: Six-player test map verification
 on:
   push:
-    branches: [qa/six-player-map, qa/six-player-assets, qa/six-player-original-art, qa/expanded-player-maps, main]
+    branches: [qa/six-player-map, qa/six-player-assets, qa/six-player-original-art, qa/expanded-player-maps, qa/grid-first-atlas, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,11 +13,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          node --test multiplayer/*.test.mjs qa/six-map.test.mjs qa/expanded-map.test.mjs qa/published-assets.test.mjs
+          node --test multiplayer/*.test.mjs qa/six-map.test.mjs qa/expanded-map.test.mjs qa/atlas-map.test.mjs qa/published-assets.test.mjs
           node --check game.js
           node --check map-v36.js
           node --check map-six.js
           node --check map-expanded.js
+          node --check map-atlas.js
           sha256sum -c assets/SHA256SUMS
       - run: |
           npm install --no-save --no-package-lock playwright
@@ -29,6 +30,7 @@ jobs:
           for i in {1..20}; do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
           node qa/six-map-browser.mjs
           node qa/expanded-map-browser.mjs
+          node qa/atlas-map-browser.mjs
           node qa/global-stats-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -69,12 +71,19 @@ jobs:
                curl -fsS "https://hotfuss-ops.github.io/kingdoms/$styleAsset" -o /tmp/pages-style.css &&
                cmp styles.css /tmp/worker-style.css && cmp styles.css /tmp/pages-style.css &&
                curl -fsS "https://kingdoms.swkraths89.workers.dev/$mapAsset" -o /tmp/worker-map.js && curl -fsS "https://hotfuss-ops.github.io/kingdoms/$mapAsset" -o /tmp/pages-map.js && cmp map-v36.js /tmp/worker-map.js && cmp map-v36.js /tmp/pages-map.js &&
-               curl -fsS "https://kingdoms.swkraths89.workers.dev/$saveAsset" -o /tmp/worker-save.js && curl -fsS "https://hotfuss-ops.github.io/kingdoms/$saveAsset" -o /tmp/pages-save.js && cmp savegames.js /tmp/worker-save.js && cmp savegames.js /tmp/pages-save.js && grep -Fq 'const currentTerrainArt=()=>TERRAIN_ART;' /tmp/worker-game.js &&
+               curl -fsS "https://kingdoms.swkraths89.workers.dev/$saveAsset" -o /tmp/worker-save.js && curl -fsS "https://hotfuss-ops.github.io/kingdoms/$saveAsset" -o /tmp/pages-save.js && cmp savegames.js /tmp/worker-save.js && cmp savegames.js /tmp/pages-save.js && grep -Fq 'const currentTerrainArt=()=>mapForVersion(mapVersion)?.art||TERRAIN_ART;' /tmp/worker-game.js &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=expanded-56.12' | grep -Fq "$gameAsset" &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=expanded-56.12' | grep -Fq "$gameAsset" &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/global-stats.js?v=56.10.1' -o /tmp/pages-stats.js &&
                cmp /tmp/worker-stats.js /tmp/pages-stats.js && grep -q 'KingdomsGlobalStats' /tmp/worker-stats.js; then
+              if [ -f map-atlas.js ]; then
+                ok=true
+                for file in map-atlas.js assets/map-atlas-5.webp assets/map-atlas-6.webp assets/map-atlas-8.webp; do
+                  curl -fsS "https://kingdoms.swkraths89.workers.dev/$file" -o /tmp/atlas-worker && curl -fsS "https://hotfuss-ops.github.io/kingdoms/$file" -o /tmp/atlas-pages && cmp "$file" /tmp/atlas-worker && cmp "$file" /tmp/atlas-pages || ok=false
+                done
+                if ! $ok; then sleep 10; continue; fi
+              fi
               echo 'Both production frontends, map data, terrain image and unchanged Worker multiplayer health verified.'; exit 0
             fi
             sleep 10

@@ -15,7 +15,7 @@ async function open(w,h){
 }
 async function start(page,n){
  await page.getByRole('button',{name:/Test Mode/}).click();
- await page.getByRole('button',{name:new RegExp(n+'-player map')}).click();
+ if(n===6)await page.evaluate(()=>startTest(3));else await page.getByRole('button',{name:new RegExp(n+'-player map')}).click();
  await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
 }
 async function verify(page,n){
@@ -46,7 +46,7 @@ try{
  const page=await open(1440,900);
  await page.getByRole('button',{name:/Test Mode/}).click();
  await page.screenshot({path:'qa-screenshots/test-selector.png'});
- await page.getByRole('button',{name:/6-player map/}).click();
+ await page.evaluate(()=>startTest(3));
  await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
  await verify(page,6);
  await viewFit(page,'six-map-desktop');

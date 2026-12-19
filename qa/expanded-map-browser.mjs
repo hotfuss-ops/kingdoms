@@ -11,7 +11,7 @@ async function open(w,h){
 }
 async function start(p,n){
  await p.getByRole('button',{name:/Test Mode/}).click();
- await p.getByRole('button',{name:new RegExp(n+'-player map')}).click();
+ await p.evaluate(n=>startTest(({5:4,6:3,8:5})[n]),n);
  await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
 }
 async function verify(p,n,v,count){
