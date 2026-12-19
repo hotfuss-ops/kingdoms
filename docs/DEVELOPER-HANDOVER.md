@@ -1,5 +1,13 @@
 # Kingdoms developer handover
 
+## 19 December 2026 — closed-day reconciliation (V56.17 frontend)
+Source checkpoint [0d67301](https://github.com/hotfuss-ops/kingdoms/commit/0d67301f6597901cf92c7e015564d921a4c600c8). See [daily log](daily/2026-12-19.md) for all 18 returned commit records. The latest shipped atlas is V56.17 (local map IDs 6/7/8); subsequent grid/biome work is design-only and does not replace these maps. The previous V56.16 checkpoint below is historical. Multiplayer still uses mapVersion 2, economyVersion 56, syncVersion 1; no new gameplay formula or server schema change identified in the atlas release. Existing saves retain their map identities. The mandatory map creation standard supersedes the shipped atlas's land budgets and art process for future designs.
+
+**Outstanding owner requests:** current game.js explicitly returns zero council strength and labels marshal “No combat effect”; both server engines compute player strength solely from Warfare research. Requested Warlord +15% attack is NOT implemented in this snapshot; do not silently restore a general attack/defense bonus. Midpoint border towers, approved replacement artwork and multiplayer-first Continue menu are outstanding, not verified changes. Future terrain movement penalties remain unspecified. Preserve active campaigns and existing maps.
+
+**Verification:** fresh syntax compilation passed for game.js, map-v36.js, map-atlas.js, multiplayer-client.js, savegames.js and global-stats.js. GitHub push workflow metadata for f770c92 confirms success for runs 50525795705 and 50525795722; earlier handbook records 41 native checks and browser QA 50525484245, not rerun here. No fresh native regression, browser or live HTTP test performed. Core engine, worker, sync, world, save and test sources reviewed; see existing V56 sections for unchanged mechanics.
+
+
 ## 19 Dec 2026 — larger major biomes and decorative landmark standard (draft only)
 Owner requested at least twice the snow, desert and swampland area in each new map. Design-only v4 grid plans: 5p 64/78/62; 6p 62/86/50; 8p 82/90/50 snow/desert/swamp hexes respectively; all remain single connected footprints, with water geometry, political regions, allocated sites, mountains, forests and rivers unchanged. The updated new-map default is roughly 40–100 hexes for each of these biomes, replacing the former 20–50 guidance. The design generator uses `docs/map-generation/expand_biomes.py` after cohesive terrain refinement. Six decorative-only landmark placements per draft (desert tower, two windmills, two temple ruins, offshore lighthouse) are assigned in grid metadata before art, never gameplay locations. No game runtime/map assets or active campaigns changed; owner approval of art remains required.
 
