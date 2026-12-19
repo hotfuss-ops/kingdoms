@@ -1,4 +1,6 @@
-# Grid-first expanded Test Mode maps
+# Historical grid-first expanded Test Mode maps (V56.17)
+
+**Superseded design procedure:** read [the mandatory map creation standard](../MAP-CREATION-STANDARD.md). The owner rejected retaining the old six/eight land totals when neutral-region counts were reduced, and requires complete location-matched artwork after center/distance validation. The historical layouts below are preserved solely as implementation history and save compatibility. New default targets: approximately 1,520 / 1,688 / 2,160 land hexes for 5+15 / 6+16 / 8+20 respectively.
 The three terrain plans in this folder were derived directly from separate original axial-hex land masks first. The illustrated backgrounds were then generated using the corresponding plan and the prior art as a style-only reference; each retains the new coastline and lake positions. The previous map data and artwork remain intact for old saves.
 
 - Version 6: 5 player kingdoms, 15 neutral regions, 1,537 land hexes.
