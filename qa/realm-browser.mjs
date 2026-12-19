@@ -36,6 +36,7 @@ try{
   assert.ok((await p.request.get(base+'/'+a.art)).ok());
   await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
   await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
+  await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
   const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as};});
   assert.deepEqual(b,{attack:1.15,defense:1,survivors:9});
   await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));

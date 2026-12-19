@@ -96,7 +96,7 @@
     await removeAccountSession(s);delete sessions[s.id];persist();
   }
   function renderAccount(){
-    const box=el('div','','save-row'),detail=el('div','','save-detail');
+    const box=el('div','','save-row account-row'),detail=el('div','','save-detail');
     detail.append(el('strong',accountKey?'Playing as '+accountKey:'Enter your username'));
     if(accountKey){
       detail.append(el('small','Testing only · anyone using this username can access these campaigns.'));
@@ -106,7 +106,7 @@
       detail.append(el('small','Use the same username on any device. No password or email. Testing only: usernames are not private.'));
       const form=el('form');form.className='menu-actions';
       const field=el('input');field.placeholder='Your username';field.autocomplete='username';field.required=true;field.minLength=3;field.maxLength=32;field.setAttribute('aria-label','Username');form.append(field);
-      const submit=el('button','Continue','menu-button primary');submit.type='submit';form.append(submit);
+      const submit=el('button','Connect username','menu-button primary');submit.type='submit';form.append(submit);
       form.addEventListener('submit',async e=>{
         e.preventDefault();if(accountBusy||busy)return;
         const key=field.value.trim().toLowerCase();
@@ -267,7 +267,7 @@
       (Object.hasOwn(kingdoms,p.kingdom)?kingdoms[p.kingdom]:'Selecting kingdom')+': '+p.name+(p.id===lobby.me?' (you)':'')+(p.id===lobby.hostId?' · host':''));
   }
   function renderSessions(){
-    const tabs=el('div','','continue-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Campaign type');const multi=action('Multiplayer',()=>show('resume'));multi.classList.add('continue-active');multi.setAttribute('aria-pressed','true');tabs.append(multi,action('Test games',showTestSaves));body.append(tabs);
+    const tabs=el('div','','continue-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Campaign type');const multi=action('Multiplayer',()=>show('resume'));multi.classList.add('continue-active');multi.setAttribute('aria-pressed','true');const tests=action('Test games',showTestSaves);tests.setAttribute('aria-pressed','false');tabs.append(multi,tests);body.append(tabs);
     renderAccount();renderBrowserRecovery();
     const items=Object.values(sessions).filter(validSession);
     if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns for this username. Other usernames may still have active server campaigns.':'No multiplayer campaigns saved in this browser.','muted'));return;}
