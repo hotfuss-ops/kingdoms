@@ -9,7 +9,7 @@ const config=[[2,3,9,912],[9,5,15,1520],[10,6,16,1688],[11,8,20,2160]];
 for(const [v,n,neutral,count] of config){
  const m=E.campaignMap(v),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
  const realmKeys=m.playerKeys;
- test(v+' map: geography, midpoint towers, seed economy and 10-hex range',()=>{
+ test(v+' map: geography, midpoint towers, seed economy and 8-hex range',()=>{
   assert.equal(m.hexes.length,count);assert.equal(m.sites.length,count);assert.equal(realmKeys.length,n);assert.equal(Object.keys(m.regions).length,n+neutral);
   assert.equal(G.paths(by,m.hexes[0].id,Infinity).dist.size,count);
   if(v!==2){
@@ -35,17 +35,17 @@ for(const [v,n,neutral,count] of config){
      assert.ok(chain.every((id,i)=>Math.abs(i-center)>=Math.abs(index-center)||byId[id].type!=='land'),'closer unoccupied cell exists');
     }
     const reach=new Set([k+'0']);let changed=true;
-    while(changed){changed=false;for(const id of [...reach]){let d=G.paths(by,byId[id].hex,10).dist;for(const s of loc)if(!reach.has(s.id)&&d.has(s.hex)){reach.add(s.id);changed=true;}}}
+    while(changed){changed=false;for(const id of [...reach]){let d=G.paths(by,byId[id].hex,8).dist;for(const s of loc)if(!reach.has(s.id)&&d.has(s.hex)){reach.add(s.id);changed=true;}}}
     assert.equal(reach.size,loc.length,k+' disconnected site network');
    }
   }
   const w=E.createWorld(0,1234,{},v);w.raids={};
   for(const k of realmKeys){
-   const sites=m.sites.map(s=>({...s,...w.layout[s.id]})),origin=sites.find(s=>s.r===k&&s.type==='watchtower'),dist=G.paths(by,origin.hex).dist;
-   const near=sites.find(s=>s.type!=='land'&&dist.get(s.hex)===10),far=sites.find(s=>s.type!=='land'&&dist.get(s.hex)>10);
-   assert.ok(near&&far);assert.equal(E.expeditionRoute(w,k,origin.id,near.id).legs.length,10);
+   const sites=m.sites.map(s=>({...s,...w.layout[s.id]})),origin=sites.filter(s=>s.r===k&&s.type!=='land').find(s=>{const d=G.paths(by,s.hex).dist;return sites.some(t=>t.type!=='land'&&d.get(t.hex)===8)&&sites.some(t=>t.type!=='land'&&d.get(t.hex)>8)}),dist=G.paths(by,origin.hex).dist;
+   const near=sites.find(s=>s.type!=='land'&&dist.get(s.hex)===8),far=sites.find(s=>s.type!=='land'&&dist.get(s.hex)>8);
+   assert.ok(near&&far);assert.equal(E.expeditionRoute(w,k,origin.id,near.id).legs.length,8);
    assert.equal(E.expeditionRoute(w,k,origin.id,far.id),null);
-   w.realms[k].research.logistics=10;assert.equal(E.logistics(w,k),10);assert.equal(E.expeditionRoute(w,k,origin.id,far.id),null);
+   w.realms[k].research.logistics=10;assert.equal(E.logistics(w,k),8);assert.equal(E.expeditionRoute(w,k,origin.id,far.id),null);
    assert.equal(Object.values(w.site).filter(s=>s.owner===k).reduce((a,s)=>a+s.troops,0),400);
    const proj=E.view(w,k,0);assert.equal(proj.mapVersion,v);assert.equal(Object.keys(proj.site).length,count);assert.equal(proj.globalStats.length,n);
    assert.equal(E.economy(w,k).gold,35);assert.equal(E.economy(w,k).food,600);
@@ -73,7 +73,7 @@ test('real server combat: active Warlord applies +15% on attack only, defense un
  for(const version of [2,9,10,11]){
   function run(attack,defend,appoint=false){
    const w=E.createWorld(0,1234,{},version);w.raids={};const m=E.campaignMap(version),sites=m.sites.map(s=>({...s,...w.layout[s.id]}));
-   // Choose a named destination on an actual <=10 hex route and assign it to another player to isolate defense effects.
+   // Choose a named destination on an actual <=8 hex route and assign it to another player to isolate defense effects.
    const from=sites.find(s=>s.r==='sol'&&s.type==='watchtower');
    const to=sites.find(s=>s.r!=='sol'&&s.type!=='land'&&E.expeditionRoute(w,'sol',from.id,s.id));assert.ok(to);
    w.site[from.id].troops=100;w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[to.id].b={barracks:0,academy:0,granary:0,tradepost:0,fortification:0};

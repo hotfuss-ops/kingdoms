@@ -1,6 +1,8 @@
 import {RULES as R,SITES,HEXES,REALMS,REGIONS} from './world-v30.mjs';
 import '../global-stats.js';
+const G=globalThis.KingdomsV36;
 export const H=3600000;
+for(const s of SITES)if(s.type==='forest')s.name=G.loggingSiteName(s.name);
 const S=Object.fromEntries(SITES.map(s=>[s.id,s])),X=Object.fromEntries(HEXES.map(h=>[h.id,h]));
 const B=['barracks','academy','granary','tradepost','fortification'],Q=globalThis.KingdomsV36.innovationKeys,A=['amb1','amb2','amb3'],C=['marshal','treasurer','steward','loremaster','spymaster',...A];
 const player=k=>REALMS.includes(k),own=(w,k)=>SITES.filter(s=>w.site[s.id].owner===k),towns=(w,k)=>own(w,k).filter(s=>s.type==='town'),tier=p=>p<=R.tier1?1:p<=R.tier2?2:p<=R.tier3?3:p<=R.tier4?4:5,size=(w,k)=>towns(w,k).reduce((n,s)=>n+tier(w.site[s.id].pop)**2,0),pop=(w,k)=>towns(w,k).reduce((n,s)=>n+w.site[s.id].pop,0);
@@ -46,18 +48,18 @@ export function route(w,k,from,to,victim=null){
 }
 function order(w,k,type,from,to,n,r,t,extra={}){w.orders.push({id:id(w),owner:k,type,from,to,n,start:t,end:t+Math.round(r.hours*H),hexes:r.hexes,legs:r.legs,points:r.points,...extra});}
 function retreat(w,k,from,n){if(!n)return;const near=X[S[from].hex].neighbors.map(x=>S[X[x].site]).filter(s=>w.site[s.id].owner===k),dest=near.find(s=>s.type==='town')||near[0];if(dest)w.site[dest.id].troops+=n;else if(player(k))w.realms[k].reserve+=n;}
-function sendBack(w,o,n){if(n)order(w,o.owner,'return',o.to,o.from,n,pathData(o.hexes.slice().reverse(),travelSpeed(w,o.owner)),o.end,o.victim?{victim:o.victim}:{});}
-// Movement is scheduled once; only a capture affecting a remaining route triggers rerouting.
+function sendBack(w,o,n){if(n)order(w,o.owner,'return',o.to,o.from,n,pathData((o.routeHexes||o.hexes).slice().reverse(),travelSpeed(w,o.owner)),o.end,o.victim?{victim:o.victim}:{});}
+// Research accelerates the remaining route in place. Attacks resolve against the owner at arrival.
 function reachedIndex(o,t){let i=0;for(const leg of o.legs||[]){if(o.start+leg.arrivalHours*H>t)break;i++;}return Math.min(i,(o.hexes?.length||1)-1);}
 function permitted(w,o,i){const owner=w.site[X[o.hexes[i]].site].owner,last=i===o.hexes.length-1;
- if(o.type==='march')return last||owner===o.owner;
+ if(o.type==='march')return true;
  if(o.type==='raid')return owner===o.owner||owner===o.victim;
  if(o.type==='return')return owner===o.owner||!!o.victim&&owner===o.victim||i===0&&!last;
  return owner===o.owner;
 }
 function redirect(w,o,t){
- const index=reachedIndex(o,t);let safe=null;
- for(let i=index;i>=0;i--){const s=S[X[o.hexes[i]].site];if(w.site[s.id].owner===o.owner){safe=s;break;}}
+ const index=reachedIndex(o,t),full=o.routeHexes||o.hexes,offset=full.length-o.hexes.length;let safe=null;
+ for(let i=offset+index;i>=0;i--){const s=S[X[full[i]].site];if(w.site[s.id].owner===o.owner){safe=s;break;}}
  const destinations=player(o.owner)?towns(w,o.owner):own(w,o.owner).filter(s=>s.type==='barbarian'||s.type==='town');
  const choices=safe?destinations.map(s=>({s,r:route(w,o.owner,safe.id,s.id)})).filter(x=>x.r).sort((a,b)=>a.r.hours-b.r.hours||a.s.id.localeCompare(b.s.id)):[];
  const c=choices[0];
@@ -83,9 +85,9 @@ const strength=(w,k,at,attacking=false)=>player(k)?researchMultiplier('warfare',
 function battle(w,o,raid){
  const t=w.site[o.to],s=S[o.to],old=t.owner;if(!raid&&old===o.owner){if(s.type==='town')t.troops+=o.n;else sendBack(w,o,o.n);return;}if(raid&&old!==o.victim){sendBack(w,o,o.n);return;}
  const beforeA=balance(w,o.owner),beforeD=balance(w,old);
- const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end,true),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0),p=won?1:0;let loot=0;
+ const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end,true),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0,s.type==='watchtower'),p=won?1:0;let loot=0;
  if(raid){t.troops=ds;if(won&&player(old)){loot=Math.min(w.realms[old].gold,Math.floor(as*R.raidGold));w.realms[old].gold-=loot;}sendBack(w,o,as);}
- else if(won){retreat(w,old,o.to,ds);t.owner=o.owner;t.troops=s.type==='town'?as:0;if(s.type!=='town')sendBack(w,o,as);worldNews(w,o,s,old);revalidateCapture(w,s.hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
+ else if(won){retreat(w,old,o.to,ds);if(s.type==='town'&&player(old)){G.destroyCapturedEconomy(t.b);w.orders=w.orders.filter(x=>x.type!=='build'||x.to!==s.id);t.recruitCarry=0;}t.owner=o.owner;t.troops=s.type==='town'?as:0;if(s.type!=='town')sendBack(w,o,as);worldNews(w,o,s,old);revalidateCapture(w,s.hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
  const result={site:s.id,attacker:REGIONS[o.owner].name,defender:REGIONS[old].name,a,d,al,dl,as,ds,p,won,victorSide:won?'attacker':'defender',oldOwner:old,newOwner:t.owner,raid,gain:raid?loot+' gold looted':won?'Territory captured':'Territory retained',delta:delta(beforeA,balance(w,o.owner)),retreat:'Defeated army destroyed; victorious survivors remain or return according to order type.',army:''};
  report(w,o.owner,(won?'Victory':'Defeat')+' · '+s.name,o.end,result,{site:s.id});report(w,old,(!won?'Victory':'Defeat')+' · '+s.name,o.end,{...result,won:!won,p:1-p,delta:delta(beforeD,balance(w,old))},{site:s.id});
 }
@@ -127,24 +129,26 @@ export function advance(w,now,limit=500){
 export function apply(w,k,kind,p,t){
  if(!player(k)||!p||typeof p!=='object'||Array.isArray(p)||t!==w.processedThrough||nextEvent(w)<=t)fail('Campaign is not ready.');const a=w.realms[k];
  if(kind==='BUILD'){if(!Object.hasOwn(S,p.siteId))fail('Unknown site.');let s=S[p.siteId],v=w.site[s.id],b=p.building;if(s.type!=='town'||v.owner!==k||!B.includes(b))fail('Invalid construction.');const level=v.b[b]??0;if(level>=tier(v.pop)+1||w.orders.some(o=>o.type==='build'&&o.to===s.id))fail('Town busy or maximum level.');const cost=buildCost(level+1,v.b);if(a.gold<cost)fail('Insufficient resources.');a.gold-=cost;let minutes=Math.max(1,Math.round(R.buildMinutes+R.buildQuadratic*level**2));w.orders.push({id:id(w),owner:k,type:'build',to:s.id,building:b,start:t,end:t+minutes*60000});}
- else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;}
+ else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;if(p.key==='logistics')for(const o of w.orders)if(o.owner===k)G.accelerateMarch(o,t,researchMultiplier('logistics',level),researchMultiplier('logistics',level+1));}
  else if(kind==='COUNCIL'){let role=p.role,i=p.id;if(!C.includes(role)||!['','aldric','elara'].includes(i))fail('Invalid council appointment.');if(i&&A.includes(role)){let partner=a.council.partners[role];if(!partner||!size(w,partner)||partner===k||A.some(x=>x!==role&&a.council.seats[x]&&a.council.seats[x]!==i&&a.council.partners[x]===partner))fail('Select a distinct foreign trade partner.');}globalThis.KingdomsV36.councilAppointment(a.council,role,i,t);}
  else if(kind==='PARTNER'){let role=p.role,partner=p.partner;if(!A.includes(role)||typeof partner!=='string')fail('Invalid trade appointment.');if(partner&&(!Object.hasOwn(REGIONS,partner)||partner===k||!size(w,partner)||A.some(x=>x!==role&&a.council.seats[x]&&a.council.partners[x]===partner)))fail('Invalid trade partner.');globalThis.KingdomsV36.councilTradePartner(a.council,role,partner,t);}
- else if(kind==='ATTACK'||kind==='TRANSFER'){if(!Object.hasOwn(S,p.from)||!Object.hasOwn(S,p.to))fail('Unknown site.');let from=S[p.from],to=S[p.to],n=p.n;if(from.id===to.id||from.type!=='town'||w.site[from.id].owner!==k||!Number.isSafeInteger(n)||n<1||n>w.site[from.id].troops)fail('Invalid troop order.');if(kind==='ATTACK'){if(w.site[to.id].owner===k||!X[to.hex].neighbors.some(h=>w.site[X[h].site].owner===k))fail('Invalid frontier target.');}else if(to.type!=='town'||w.site[to.id].owner!==k)fail('Invalid reinforcement target.');let path=route(w,k,from.id,to.id);if(!path||!path.hours)fail('No permitted route.');w.site[from.id].troops-=n;order(w,k,kind==='ATTACK'?'march':'transfer',from.id,to.id,n,path,t);report(w,k,n+' footmen dispatched to '+to.name+'.',t,null,{order:w.orders.at(-1).id,site:to.id});}
+ else if(kind==='ATTACK'||kind==='TRANSFER'){if(!Object.hasOwn(S,p.from)||!Object.hasOwn(S,p.to))fail('Unknown site.');let from=S[p.from],to=S[p.to],n=p.n;if(from.id===to.id||from.type!=='town'||w.site[from.id].owner!==k||!Number.isSafeInteger(n)||n<1||n>w.site[from.id].troops)fail('Invalid troop order.');if(kind==='ATTACK'){if(w.site[to.id].owner===k||!X[to.hex].neighbors.some(h=>w.site[X[h].site].owner===k))fail('Invalid frontier target.');}else if(to.type!=='town'||w.site[to.id].owner!==k)fail('Invalid reinforcement target.');let path=route(w,k,from.id,to.id);if(!path||!path.hours||path.legs.length>8)fail('Location is outside movement range.');w.site[from.id].troops-=n;order(w,k,kind==='ATTACK'?'march':'transfer',from.id,to.id,n,path,t);report(w,k,n+' footmen dispatched to '+to.name+'.',t,null,{order:w.orders.at(-1).id,site:to.id});}
  else fail('Unsupported command.');detect(w,t);w.revision++;return {ok:true};
 }
 // Private hostile projection starts at detection, not the original departure point.
 function spottedOrder(o,t){
- const elapsed=Math.max(0,(t-o.start)/H),legs=o.legs||[];
+ t=Math.max(t,o.start);const elapsed=Math.max(0,(t-o.start)/H),legs=o.legs||[];
  let i=legs.findIndex(l=>elapsed<l.arrivalHours);if(i<0)i=legs.length-1;
  if(i<0)return null;
  const leg=legs[i],f=clamp((elapsed-(leg.arrivalHours-leg.hours))/leg.hours,0,1),a=o.points[i],b=o.points[i+1],p=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
  const remaining=legs.slice(i).map((l,j)=>({hex:l.hex,hours:j===0?l.arrivalHours-elapsed:l.hours,arrivalHours:l.arrivalHours-elapsed}));
- return {id:o.id,owner:o.owner,type:o.type,from:X[o.hexes[i]].site,to:o.to,n:o.n,start:t,end:o.end,points:[p,...o.points.slice(i+1)],hexes:o.hexes.slice(i),legs:remaining,spotted:true};
+ return {id:o.id,owner:o.owner,type:o.type,from:X[o.hexes[i]].site,to:o.to,n:o.n,start:t,end:o.end,points:[p,...o.points.slice(i+1)],hexes:o.hexes.slice(i),legs:remaining,spotted:true,...(o.victim?{victim:o.victim}:{})};
 }
 export function view(w,k,now){
  if(!player(k))fail('Invalid kingdom.');const a=w.realms[k],d=detectionHours(w,k);
  const site=Object.fromEntries(SITES.map(s=>{const v=w.site[s.id];return [s.id,v.owner===k?{owner:v.owner,pop:v.pop,troops:v.troops,b:copy(v.b)}:{owner:v.owner,pop:v.pop,...(!player(v.owner)?{publicTroops:v.troops}:{})}];}));
- const orders=w.orders.flatMap(o=>{if(o.owner===k)return [copy(o)];const at=w.intel?.[k]?.[o.id];if(at===undefined||o.end<=now)return [];const v=spottedOrder(o,at);return v?[v]:[];});
+ const visible=w.orders.filter(o=>o.owner===k||w.intel?.[k]?.[o.id]!==undefined&&o.end>now&&o.type!=='build');
+ const forecasts=G.committedForecasts({realm:k,orderList:visible,siteFor:id=>S[id],stateFor:id=>w.site[id],player,strength:(realm,at,attack)=>strength(w,realm,at,attack),nextTick:w.nextTick,rateFor:(s,owner,level)=>s.type==='town'&&player(owner)?output('barracks',level):s.type==='barbarian'&&owner===s.r?R.barracksOutput*R.barbRecruit:0,modern:false});
+ const orders=visible.flatMap(o=>{const forecast=forecasts.get(o.id),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(forecast?{forecast}:{})}]:[];});
  return {version:w.version,globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d};
 }

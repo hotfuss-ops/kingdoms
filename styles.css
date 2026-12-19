@@ -698,3 +698,19 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 @media(max-width:600px){
  #menuMultiplayer .account-row .save-detail,#menuMultiplayer .account-row form{flex-basis:100%}
 }
+
+/* Compact resource ownership counts and the concise in-game reference. */
+.realm-resource-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px;padding:5px 0 8px;border-top:1px solid var(--line);margin:0 0 5px}
+.realm-site-count{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 5px}
+.realm-site-count .site-mini-art{width:26px;height:26px;flex-shrink:0}
+.realm-site-count b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.realm-site-count small{font-size:10px;color:var(--muted);line-height:1.15}
+.game-overview{line-height:1.5}.game-overview h4{font-family:Georgia,serif;color:var(--gold);margin:17px 0 5px}
+.game-overview p{margin:4px 0 8px;font-size:13px}.game-overview p .metric-icon{width:17px;height:17px;vertical-align:middle}
+.overview-sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:9px 0}
+.overview-sites span{display:flex;align-items:center;gap:4px;font-size:11px}.overview-sites svg{width:23px;height:23px;flex:none}
+#armyInfoModal .committed-battle .battle-columns small,#armyInfoModal .committed-battle .battle-columns>small,#armyInfoModal .committed-battle .battle-victor-summary small{color:var(--muted)}
+#armyInfoModal .battle-preview .battle-victor-summary>strong,#armyInfoModal .battle-preview .battle-heading strong{color:var(--gold)}
+#armyInfoModal .committed-battle .battle-victor-summary{background:#171d1a;border-color:var(--line)}
+#armyInfoModal .selected-arrival .army-forecast-arrival b{color:var(--gold)}
+@media(max-width:480px){.realm-site-count{gap:3px;padding:3px 1px}.realm-site-count .site-mini-art{width:21px;height:21px}.realm-site-count small{font-size:9px}.realm-site-count b{font-size:14px}}

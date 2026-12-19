@@ -35,7 +35,7 @@ for (const [v,n,k,count] of [[6,5,15,1537],[7,6,16,1826],[8,8,20,2460]]) {
    }
   }
  });
- test(n+'-player seed and 10-hex range stress',()=>{
+ test(n+'-player seed and 8-hex range stress',()=>{
   for(let seed=0;seed<=100;seed++){
    let x=seed,random=seed===0?()=>.4:()=>((x=(x*1664525+1013904223)>>>0)/4294967296);
    const count=seed%3+1,cfg={...G.validateCampaignSettings(),neutralSettlementsMin:count,neutralSettlementsMax:count};
@@ -48,12 +48,12 @@ for (const [v,n,k,count] of [[6,5,15,1537],[7,6,16,1826],[8,8,20,2460]]) {
     if(isPlayer(r)){
      assert.equal(towns.length,3);assert.equal(res.length,4);assert.equal(ss.filter(s=>s.type==='watchtower').length,3);assert.equal(ss.filter(s=>s.type==='farm').length,2);if(seed===0)assert.ok(res.every(s=>s.type==='harbor'));
      const loc=ss.filter(s=>s.type!=='land'),reach=new Set([r+'0']);let changed=true;
-     while(changed){changed=false;for(const id of [...reach]){let d=G.paths(by,siteBy[id].hex,10).dist;for(const s of loc)if(!reach.has(s.id)&&d.has(s.hex)){reach.add(s.id);changed=true;}}}
+     while(changed){changed=false;for(const id of [...reach]){let d=G.paths(by,siteBy[id].hex,8).dist;for(const s of loc)if(!reach.has(s.id)&&d.has(s.hex)){reach.add(s.id);changed=true;}}}
      assert.equal(reach.size,loc.length,r);
     }else{assert.equal(towns.length,count);assert.equal(res.length+towns.length,5);assert.equal(ss.filter(s=>s.type==='barbarian').length,1);}
    }
   }
-  assert.equal(m.rules.logisticsBase,10);
-  let routes=G.paths(by,siteBy.sol0.hex,10);assert.ok([...routes.dist.values()].every(x=>x<=10));
+  assert.equal(m.rules.logisticsBase,8);
+  let routes=G.paths(by,siteBy.sol0.hex,8);assert.ok([...routes.dist.values()].every(x=>x<=8));
  });
 }

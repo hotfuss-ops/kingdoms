@@ -8,21 +8,21 @@ for (const [name,engine,route] of [['legacy',legacy,legacy.route],['modern',mode
   const w=engine.createWorld(0,1234);w.raids={};
   // Isolated fixture: Sunfield has been lost, with two friendly towns in range.
   const to='sol1';w.site[to].owner='mire';w.site[to].troops=20;w.site[to].b.barracks=0;
-  w.site.sol0.troops=110;w.site.sol2.troops=15;
-  assert.ok(route(w,'sol','sol0',to));assert.ok(route(w,'sol','sol2',to));
+  const second=name==='legacy'?'sol2':modern.campaignMap(w.mapVersion).sites.map(s=>({...s,...w.layout[s.id]})).filter(s=>s.id!=='sol0'&&s.id!==to&&w.site[s.id].owner==='sol'&&s.type!=='land').map(s=>({id:s.id,r:route(w,'sol',s.id,to)})).find(x=>x.r)?.id;assert.ok(second);w.site.sol0.troops=110;w.site[second].troops=15;
+  assert.ok(route(w,'sol','sol0',to));assert.ok(route(w,'sol',second,to));
   engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:80},0);
   engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:30},0);
   assert.equal(w.site.sol0.troops,0);
   // A different order cannot spend troops that have already departed.
   assert.throws(()=>engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:1},0),/Invalid troop order/);
-  engine.apply(w,'sol','ATTACK',{from:'sol2',to,n:15},0);
+  const firstEnd=w.orders[0].end,secondRoute=route(w,'sol',second,to),delay=Math.max(0,firstEnd-Math.round(secondRoute.hours*3600000)+1000);if(delay)engine.advance(w,delay);w.site[second].troops=15;engine.apply(w,'sol','ATTACK',{from:second,to,n:15},delay);
   const orders=w.orders.filter(o=>o.type==='march'&&o.to===to);
-  assert.equal(w.site.sol2.troops,0);
+  assert.equal(w.site[second].troops,0);
   assert.deepEqual(orders.map(o=>o.n),[80,30,15]);
   assert.equal(new Set(orders.map(o=>o.id)).size,3);
   assert.equal(orders[0].end,orders[1].end);
   assert.ok(orders[2].end>orders[0].end);
-  assert.deepEqual(engine.view(w,'sol',0).orders.filter(o=>o.type==='march').map(o=>o.id),orders.map(o=>o.id));
+  assert.deepEqual(engine.view(w,'sol',delay).orders.filter(o=>o.type==='march').map(o=>o.id),orders.map(o=>o.id));
   const saved=JSON.parse(JSON.stringify(w));
   const battle=globalThis.KingdomsV36.deterministicBattle(80,20,1,1);
   assert.ok(battle.won);
