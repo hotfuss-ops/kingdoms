@@ -3,7 +3,7 @@
 let mapVersion=1,rangeOrigin=null;
 let strategyLayout=true,chronicleCollapsed=false,mapPaintKey=null;
 try{strategyLayout=localStorage.getItem('kingdoms-layout')!=='classic';const stored=localStorage.getItem('kingdoms-chronicle');chronicleCollapsed=stored?stored==='collapsed':!!window.matchMedia?.('(max-width: 650px)').matches;}catch{}
-const testMapCounts={2:3,3:6,4:5,5:8};
+const testMapCounts={2:3,3:6,4:5,5:8,6:5,7:6,8:8};
 const modernMap=()=>Object.hasOwn(testMapCounts,mapVersion);
 const expandedMap=()=>modernMap()&&mapVersion!==2;
 const mapIconScale=()=>expandedMap()?mapForVersion(mapVersion).geometry.hexRadius/35:1;
@@ -393,14 +393,14 @@ const provinceLinks=[['sol0','mire0'],['sol0','azure0'],['sol0','gild0'],['mire0
 const roads=provinceLinks.map(([a,b])=>route(a,b,true)).filter(Boolean);for(const r of roads)for(const id of r.hexes)hexBy[id].road=true;
 const mapClone=x=>JSON.parse(JSON.stringify(x));
 const legacyMap={regions:mapClone(regions),sites:mapClone(sites),hexes:mapClone(hexes),rules:mapClone(DEFAULT_RULES),groups:mapClone(RULE_GROUPS)};
-const mapForVersion=v=>v===3?globalThis.KingdomsSix:v===2?globalThis.KingdomsV36:v===4||v===5?globalThis.KingdomsExpanded?.[v]:legacyMap;
+const mapForVersion=v=>v===3?globalThis.KingdomsSix:v===2?globalThis.KingdomsV36:v===4||v===5?globalThis.KingdomsExpanded?.[v]:v>=6&&v<=8?globalThis.KingdomsAtlas?.[v]:legacyMap;
 const standardColors={...colors};
 function switchMap(v){
  v=Object.hasOwn(testMapCounts,v)?Number(v):1;if(v===mapVersion)return;
  const m=mapForVersion(v);if(!m)throw Error('Refresh to load the new map.');
  mapVersion=v;rangeOrigin=null;
  playerRealms.clear();for(const k of m.playerKeys??standardPlayerKeys)playerRealms.add(k);
- document.body.classList.toggle('six-player-map',v===3);
+ document.body.classList.toggle('six-player-map',v===3||v===7);
  document.body.classList.toggle('expanded-player-map',v>2);
  for(const k of Object.keys(regions))delete regions[k];Object.assign(regions,mapClone(m.regions));
  sites.splice(0,sites.length,...mapClone(m.sites));hexes.splice(0,hexes.length,...mapClone(m.hexes));
@@ -420,7 +420,7 @@ function switchMap(v){
 
 /* V13: continuous illustrated master; live hexes, political borders and labels are separate. */
 const TERRAIN_ART='assets/map.jpg';
-const currentTerrainArt=()=>TERRAIN_ART;
+const currentTerrainArt=()=>mapForVersion(mapVersion)?.art||TERRAIN_ART;
 function stationedTroops(s){let a=state.site[s.id];return Math.max(0,Math.floor((a.owner===myRealm?a.troops:a.def)||0))}
 function mapGarrisonBadges(){return sites.filter(s=>stationedTroops(s)>0).map(s=>{let a=state.site[s.id],n=stationedTroops(s),town=s.type==='town',x=s.x+mapIconScale()*(town?32:s.type==='barbarian'?34:s.type==='land'?0:15),y=s.y+mapIconScale()*(town?4:s.type==='barbarian'?4:s.type==='land'?0:11),scale=mapIconScale()*(town?.83:s.type==='barbarian'?.8:.64);return `<g class="map-garrison stationed-army" data-site="${s.id}" data-count="${n}" transform="translate(${x} ${y}) scale(${scale})" pointer-events="none" ${a.owner===myRealm&&s.type!=='land'?`onclick="mapClick('${s.id}')"`:''}><title>${s.name} · ${fmt(n)} stationed footmen</title>${a.owner===myRealm&&s.type!=='land'?'<rect class="army-hit" x="-25" y="-48" width="50" height="89" fill="transparent" pointer-events="all"/>':''}<ellipse class="garrison-selection" cx="0" cy="-7" rx="30" ry="42" fill="#f8efbb35" stroke="#fff4b1" stroke-width="3" visibility="hidden"/>${armySprite(false,a.owner,!playerRealms.has(a.owner)&&['barbarian','mine','harbor','forest'].includes(s.type),s.type==='barbarian')}<g transform="translate(-19 -15)"><path d="M-7 -7L0 -10 7 -7V0Q6 6 0 9Q-6 6 -7 0Z" fill="#39483b" stroke="#f4d492" stroke-width="1.8"/><path d="M0 -5V4M-4 -1H4" stroke="#f4d492" stroke-width="1.5"/></g><text class="garrison-count" y="${town?-53:36}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="800" fill="#fff1cd" stroke="#29271e" stroke-width="4" paint-order="stroke">${fmt(n)}</text></g>`}).join('')}
 function realmLabels(){
@@ -462,8 +462,8 @@ function updatePopupAttack(){let el=$('popupAttackPreview'),a=state.site[origin]
 window.addEventListener('resize',()=>{if(strategyLayout&&mapWrap())setMapZoom(zoomScale);else positionMapPopup();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('councilConfirmModal')?.open)return;if(e.key==='Escape'&&(strategyLayout||current==='World Map')){if(popupSite)closeMapPopup();else if(strategyLayout&&current!=='World Map')closeStrategyDrawer();}});
 
 function mapWrap(){return document.querySelector(strategyLayout?'#persistentMap .mapwrap':'#content .mapwrap')}
-let oceanTexture=null,oceanTextureLoading=false;
-function applyOceanTexture(){const host=$('persistentMap');if(!host||!desktopMap())return;if(oceanTexture){host.style.setProperty('--ocean-art',oceanTexture);return;}if(oceanTextureLoading||typeof Image==='undefined')return;oceanTextureLoading=true;const img=new Image();img.onload=()=>{try{const w=Math.round(img.naturalWidth*104/1824),h=Math.round(img.naturalHeight*75/1368),x=Math.round(img.naturalWidth*1040/1824),y=Math.round(img.naturalHeight*615/1368),canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;const ctx=canvas.getContext('2d');for(let iy=0;iy<2;iy++)for(let ix=0;ix<2;ix++){ctx.save();ctx.translate(ix?w*2:0,iy?h*2:0);ctx.scale(ix?-1:1,iy?-1:1);ctx.drawImage(img,x,y,w,h,0,0,w,h);ctx.restore();}oceanTexture='url('+canvas.toDataURL('image/png')+')';host.style.setProperty('--ocean-art',oceanTexture);}catch(e){console.warn('Ocean texture unavailable',e);}finally{oceanTextureLoading=false;}};img.onerror=()=>{oceanTextureLoading=false;};img.src=TERRAIN_ART;}
+const oceanTextures=new Map(),oceanTexturesLoading=new Set();
+function applyOceanTexture(){const host=$('persistentMap'),art=currentTerrainArt();if(!host||!desktopMap())return;if(oceanTextures.has(art)){host.style.setProperty('--ocean-art',oceanTextures.get(art));return;}if(oceanTexturesLoading.has(art)||typeof Image==='undefined')return;oceanTexturesLoading.add(art);const img=new Image();img.onload=()=>{try{const w=Math.round(img.naturalWidth*104/1824),h=Math.round(img.naturalHeight*75/1368),x=Math.round(img.naturalWidth*(art===TERRAIN_ART?1040:18)/1824),y=Math.round(img.naturalHeight*(art===TERRAIN_ART?615:18)/1368),canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;const ctx=canvas.getContext('2d');for(let iy=0;iy<2;iy++)for(let ix=0;ix<2;ix++){ctx.save();ctx.translate(ix?w*2:0,iy?h*2:0);ctx.scale(ix?-1:1,iy?-1:1);ctx.drawImage(img,x,y,w,h,0,0,w,h);ctx.restore();}const texture='url('+canvas.toDataURL('image/png')+')';oceanTextures.set(art,texture);if(currentTerrainArt()===art)host.style.setProperty('--ocean-art',texture);}catch(e){console.warn('Ocean texture unavailable',e);}finally{oceanTexturesLoading.delete(art);}};img.onerror=()=>oceanTexturesLoading.delete(art);img.src=art;}
 function desktopMap(){return strategyLayout&&window.matchMedia('(min-width:1001px) and (hover:hover) and (pointer:fine)').matches;}
 function mapBaseWidth(w){return strategyLayout?Math.max(w.clientWidth,w.clientHeight*4/3):w.clientWidth;}
 function mapFitScale(w){return (desktopMap()||expandedMap())&&w?.clientWidth&&w.clientHeight?Math.max(.05,Math.floor(Math.min(w.clientWidth,w.clientHeight*4/3)/mapBaseWidth(w)*20)/20):1;}
@@ -725,7 +725,7 @@ function renderSaveList(){
   let row=document.createElement('div');row.className='save-row';
   let details=document.createElement('div');details.className='save-detail';
   let title=document.createElement('strong');title.textContent=v.name;
-  let sub=document.createElement('small');sub.textContent=(testMapCounts[v.state.mapVersion]?testMapCounts[v.state.mapVersion]+'-player map':'Legacy map')+' · Test Mode · Saved '+new Date(v.savedAt).toLocaleString()+' · World '+new Date(v.worldAt).toLocaleString();
+  let sub=document.createElement('small');sub.textContent=(testMapCounts[v.state.mapVersion]?testMapCounts[v.state.mapVersion]+'-player map'+([3,4,5].includes(v.state.mapVersion)?' (previous layout)':''):'Legacy map')+' · Test Mode · Saved '+new Date(v.savedAt).toLocaleString()+' · World '+new Date(v.worldAt).toLocaleString();
   details.append(title,sub);row.append(details);
   for(const [label,action] of [['Continue',()=>resumeTest(v.id)],['Download',()=>downloadSave(v)],['Delete',()=>{if(confirm('Delete this local save? Downloaded files are not affected.')){try{TestSaves.remove(localStorage,v.id);renderSaveList();}catch(e){menuStatus(e.message);}}}]]){
    let button=document.createElement('button');button.type='button';button.className='action '+(label==='Continue'?'':'secondary');button.textContent=label;button.addEventListener('click',action);row.append(button);
