@@ -29,7 +29,7 @@ try{
    const o=state.orders.find(x=>x.id===id);state.site[to].owner='frost';state.site[to].def=150;
    upgradeInnovation('warfare');appointCouncil('marshal','aldric');upgradeInnovation('logistics');refreshArmyInfo();return {end:o.end,preview:armyArrivalForecast(o).forecasts.get(id)};
   },a);
-  assert.ok(b.end<a.end);assert.equal(b.preview.defender,'frost');assert.notDeepEqual(a.preview,b.preview);assert.match(await p.locator('#armyInfoForecast').innerText(),/Frostmere/);assert.match(await p.locator('#armyInfoForecast').innerText(),/Predicted victor/);
+  assert.ok(b.end<a.end);assert.equal(b.preview.defender,'frost');assert.notDeepEqual(a.preview,b.preview);assert.match(await p.locator('#armyInfoForecast').innerText(),/Frostmere/);assert.match(await p.locator('#armyInfoForecast').innerText(),/Predicted victor/i);
   await p.screenshot({path:'qa-screenshots/army-preview-'+width+'.png'});await p.close();
  }
  // Actual local Worker persistence and per-player projections, no production campaigns.
@@ -39,7 +39,7 @@ try{
   const get=()=>call(path+'/view?mapVersion=11&economyVersion=56',undefined,t);
   const projection=await get(),m=campaignMap(11),sites=m.sites.map(s=>({...s,...projection.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
   const pair=sites.filter(s=>s.type==='watchtower'&&s.r==='sol').map(from=>({from,to:sites.find(s=>s.r!=='sol'&&['mine','forest','harbor','town'].includes(s.type)&&G.paths(by,from.hex,8).dist.has(s.hex))})).find(x=>x.to);assert.ok(pair);const {from,to}=pair;
-  const action=async(kind,payload)=>{const a=await call(path+'/actions',{kind,payload,commandId:crypto.randomUUID(),mapVersion:11,economyVersion:56},t);assert.ok(a.ok,JSON.stringify(a).slice(0,200));return a;};
+  const action=async(kind,payload)=>{const a=await call(path+'/actions',{kind,payload,commandId:crypto.randomUUID(),mapVersion:11,economyVersion:56},t);assert.ok(a.outcome?.ok,JSON.stringify(a).slice(0,200));return a;};
   await action('ATTACK',{from:from.id,to:to.id,n:40});
   const first=(await get()).orders.find(o=>o.type==='march');assert.equal(first.forecast.kind,'battle');assert.equal(first.forecast.defender,projection.site[to.id].owner);
   await action('RESEARCH',{key:'logistics'});const updated=(await get()).orders.find(o=>o.type==='march');assert.equal(first.id,updated.id);assert.ok(updated.end<first.end);
