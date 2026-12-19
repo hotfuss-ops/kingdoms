@@ -288,9 +288,11 @@ if __name__=='__main__':
  if not best:raise SystemExit('No validated terrain plan')
  # Final artwork footprints use the updated owner-approved 5–8-hex rule.
  from refine_terrain_groups import refine
+ from expand_biomes import expand
  for j in range(60):
   try:
-   final_plan=refine(json.loads(json.dumps(best[1])),seed+j);break
+   final_plan=refine(json.loads(json.dumps(best[1])),seed+j)
+   final_plan=expand(final_plan,seed+j+1927);break
   except (AssertionError,ValueError):continue
  else:raise SystemExit('No validated cohesive final terrain plan')
  best=(best[0],final_plan)
