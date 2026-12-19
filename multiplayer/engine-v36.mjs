@@ -1,8 +1,15 @@
-import {RULES as R,SITES,HEXES,REALMS,REGIONS} from './world-v36.mjs';
+import {RULES as baseRules,SITES as baseSites,HEXES as baseHexes,REALMS as baseRealms,REGIONS as baseRegions} from './world-v36.mjs';
+import '../map-realm.js';
 import '../global-stats.js';
 const G=globalThis.KingdomsV36;
 export const H=3600000;
-const S=Object.fromEntries(SITES.map(s=>[s.id,s])),X=Object.fromEntries(HEXES.map(h=>[h.id,h]));
+const baseMap={rules:baseRules,sites:baseSites,hexes:baseHexes,playerKeys:baseRealms,regions:baseRegions};
+export function campaignMap(v=2){if(v===2)return baseMap;const m=globalThis.KingdomsRealmAtlas?.[v];if(!m)throw Error('Unsupported campaign map');return m;}
+const contexts=new Map([2,9,10,11].map(v=>{const m=campaignMap(v);return [v,{m,S:Object.fromEntries(m.sites.map(s=>[s.id,s])),X:Object.fromEntries(m.hexes.map(h=>[h.id,h]))}];}));
+let R,SITES,HEXES,REALMS,REGIONS,S,X,activeMapVersion;
+function setMap(v){const c=contexts.get(v);if(!c)throw Error('Unsupported campaign map');({rules:R,sites:SITES,hexes:HEXES,playerKeys:REALMS,regions:REGIONS}=c.m);({S,X}=c);activeMapVersion=v;}
+setMap(2);
+function withMap(v,fn){const prior=activeMapVersion;setMap(v);try{return fn();}finally{setMap(prior);}}
 const B=['barracks','academy','granary','tradepost','fortification'],Q=globalThis.KingdomsV36.innovationKeys,A=['amb1','amb2','amb3'],C=['marshal','treasurer','steward','loremaster','spymaster',...A];
 const player=k=>REALMS.includes(k),own=(w,k)=>SITES.filter(s=>w.site[s.id].owner===k),towns=(w,k)=>own(w,k).filter(s=>s.type==='town'),tier=p=>p<=R.tier1?1:p<=R.tier2?2:p<=R.tier3?3:p<=R.tier4?4:5,size=(w,k)=>towns(w,k).reduce((n,s)=>n+tier(w.site[s.id].pop)**2,0),pop=(w,k)=>towns(w,k).reduce((n,s)=>n+w.site[s.id].pop,0);
 const copy=x=>JSON.parse(JSON.stringify(x)),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fail=m=>{throw Error(m);};
@@ -13,10 +20,11 @@ const researchMultiplier=globalThis.KingdomsV36.innovationMultiplier;
 function output(k,l){return Math.max(0,(R[k+'Output']||0)*(l||0));}
 function buildCost(level,buildings){return globalThis.KingdomsV36.cityDevelopmentCost(R.buildGold+R.buildGoldQuadratic*(level-1)**2,buildings);}
 function raidSlot(w,t){let hours=w.seedSettings?.raidInterval??R.raidInterval,interval=hours*H;if(w.seedSettings){const day=t===w.start?0:Math.floor((t-w.start-1)/interval)+1;return w.start+day*interval+(1+Math.floor(rand(w)*hours))*H;}let base=Math.floor(t/interval)*interval,slot=base+Math.floor(rand(w)*hours)*H;return slot>t?slot:base+interval+Math.floor(rand(w)*hours)*H;}
-export function createWorld(now,seed,seedSettings={}){
+export function createWorld(now,seed,seedSettings={},mapVersion=2){return withMap(mapVersion,()=>createWorldInner(now,seed,seedSettings,mapVersion));}
+function createWorldInner(now,seed,seedSettings,mapVersion){
  if(!Number.isSafeInteger(now)||now<0)fail('Invalid server clock');
- const w={version:2,start:now,processedThrough:now,nextTick:Math.floor(now/H)*H+H,revision:0,sequence:0,random:(seed>>>0)||1,site:{},realms:{},orders:[],raids:{},intel:{},worldEvents:[],settlementVersion:43,seedSettings:G.validateCampaignSettings(seedSettings)};
- const {layout,pops}=G.campaignLayout(SITES,HEXES,REGIONS,w.seedSettings,()=>rand(w));w.layout=layout;
+ const w={version:2,mapVersion,start:now,processedThrough:now,nextTick:Math.floor(now/H)*H+H,revision:0,sequence:0,random:(seed>>>0)||1,site:{},realms:{},orders:[],raids:{},intel:{},worldEvents:[],settlementVersion:43,seedSettings:G.validateCampaignSettings(seedSettings)};
+ const {layout,pops}=G.campaignLayout(SITES,HEXES,REGIONS,w.seedSettings,()=>rand(w),mapVersion===2?{}:{preserveGeography:true,realms:REALMS});w.layout=layout;
  for(const k of REALMS){
   w.realms[k]={gold:R.startGold,food:0,innovations:R.startInnovations,research:Object.fromEntries(Q.map(x=>[x,0])),council:{seats:{},partners:{},locks:{}},reserve:0,reports:[]};}
  const cfg=w.seedSettings;
@@ -28,7 +36,7 @@ function economyInner(w,k){
  for(const role of A)if(c[role])trade+=Math.floor(R.tradeFactor*Math.sqrt(total*size(w,a.council.partners[role])));
  const civilianFood=population*R.civilFood,armyFood=0,royalFood=R.baseFood,councilInnovation=0;
  const e={gold:trade,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,forests:0};
- for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=s.neutralResource?5:R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=s.neutralResource?5:R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=s.neutralResource?5:R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost)+(globalThis.KingdomsV36.hasPalace(s)?5:0);e.food+=output('granary',b.granary)+(globalThis.KingdomsV36.hasPalace(s)?200:0);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
+ for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=s.neutralResource?5:R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=s.neutralResource?5:R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=s.neutralResource?5:R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost)+((player(s.r)&&s.id===s.r+'0')?5:0);e.food+=output('granary',b.granary)+((player(s.r)&&s.id===s.r+'0')?200:0);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
  const goldBase=e.gold,foodBase=e.food;
  e.gold+=globalThis.KingdomsV36.innovationGold(list,q);e.food+=globalThis.KingdomsV36.innovationFood(q);e.goldResearch=e.gold-goldBase;e.foodResearch=e.food-foodBase;e.goldCouncil=e.gold*(c.treasurer?R.treasurer:0);e.foodCouncil=e.food*(c.steward?R.steward:0);e.councilInnovation=e.innovations*(c.loremaster?R.loremaster:0);e.gold+=e.goldCouncil;e.food+=e.foodCouncil;e.innovations+=e.councilInnovation;
  e.growth=globalThis.KingdomsV36.growthByTown(ts.map(s=>[s.id,w.site[s.id].pop]),e.food,e.consume,R.populationGrowth,0);e.pop=Object.values(e.growth).reduce((a,b)=>a+b,0);return e;
@@ -86,11 +94,11 @@ function worldNews(w,o,s,old,count=1){
  (w.worldEvents??=[]).unshift({id:id(w),msg:'World event · '+REGIONS[o.owner].name+' captured '+s.name+' from '+REGIONS[old].name+' · '+count+' hex'+(count===1?'':'es')+' claimed.',t:o.end,category:'world',battle:null,link:{site:s.id}});
  w.worldEvents.splice(100);
 }
-const strength=(w,k,at)=>player(k)?researchMultiplier('warfare',w.realms[k].research.warfare):globalThis.KingdomsV36.neutralWarfareMultiplier(w.start,at);
+const strength=(w,k,at,attacking=false)=>player(k)?researchMultiplier('warfare',w.realms[k].research.warfare)*(attacking?globalThis.KingdomsV36.warlordAttackMultiplier(w.realms[k].council):1):globalThis.KingdomsV36.neutralWarfareMultiplier(w.start,at);
 function battle(w,o,raid){
  const t=w.site[o.to],s=S[o.to],old=t.owner;if(!raid&&old===o.owner){if(s.type!=='land')t.troops+=o.n;else sendBack(w,o,o.n);return;}if(raid&&old!==o.victim){sendBack(w,o,o.n);return;}
  const beforeA=balance(w,o.owner),beforeD=balance(w,old);
- const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0),p=won?1:0;let loot=0;
+ const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end,true),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0),p=won?1:0;let loot=0;
  if(raid){t.troops=ds;if(won&&player(old)){loot=Math.min(w.realms[old].gold,Math.floor(as*R.raidGold));w.realms[old].gold-=loot;}sendBack(w,o,as);}
  else if(won){retreat(w,old,o.to,ds);const claimed=G.capturePlan(X,S,w.site,o.owner,s.id,o.owner+'0');for(const id of claimed){w.site[id].owner=o.owner;if(id!==s.id)w.site[id].troops=0;}t.troops=as;worldNews(w,o,s,old,claimed.length);for(const id of claimed)revalidateCapture(w,S[id].hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
  const result={site:s.id,attacker:REGIONS[o.owner].name,defender:REGIONS[old].name,a,d,al,dl,as,ds,p,won,victorSide:won?'attacker':'defender',oldOwner:old,newOwner:t.owner,raid,gain:raid?loot+' gold looted':won?'Territory captured':'Territory retained',delta:delta(beforeA,balance(w,o.owner)),retreat:'Defeated army destroyed; victorious survivors remain or return according to order type.',army:''};
@@ -153,13 +161,13 @@ function viewInner(w,k,now){
  if(!player(k))fail('Invalid kingdom.');const a=w.realms[k],d=detectionHours(w,k);
  const site=Object.fromEntries(SITES.map(s=>{const v=w.site[s.id];return [s.id,v.owner===k?{owner:v.owner,pop:v.pop,troops:v.troops,b:copy(v.b)}:{owner:v.owner,pop:v.pop,...(!player(v.owner)?{publicTroops:v.troops}:{})}];}));
  const orders=w.orders.flatMap(o=>{if(o.owner===k)return [copy(o)];const at=w.intel?.[k]?.[o.id];if(at===undefined||o.end<=now)return [];const v=spottedOrder(o,at);return v?[v]:[];});
- return {version:w.version,globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
+ return {version:w.version,mapVersion:w.mapVersion??2,globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
 }
 
 // The legacy engine uses static site references. Install the persisted layout only
 // for a synchronous engine call; restore immediately even if an action fails.
 let activeLayoutWorld=null;
-function withLayout(w,fn){if(activeLayoutWorld===w)return fn();if(activeLayoutWorld)throw Error('Nested engine world');const changes=[];activeLayoutWorld=w;try{for(const [id,patch] of Object.entries(w.layout||{})){const site=S[id];if(!site)throw Error('Unknown layout site');changes.push([site,site.type,site.name,site.r,site.neutralResource]);site.type=patch.type;site.name=patch.name;site.r=patch.r??site.r;site.neutralResource=patch.neutralResource??false;}return fn();}finally{for(const [site,type,name,r,neutralResource] of changes){site.type=type;site.name=name;site.r=r;if(neutralResource===undefined)delete site.neutralResource;else site.neutralResource=neutralResource;}activeLayoutWorld=null;}}
+function withLayout(w,fn){if(activeLayoutWorld===w)return fn();if(activeLayoutWorld)throw Error('Nested engine world');return withMap(w.mapVersion??2,()=>{const changes=[];activeLayoutWorld=w;try{for(const [id,patch] of Object.entries(w.layout||{})){const site=S[id];if(!site)throw Error('Unknown layout site');changes.push([site,site.type,site.name,site.r,site.neutralResource,site.border]);site.type=patch.type;site.name=patch.name;site.r=patch.r??site.r;site.neutralResource=patch.neutralResource??false;if(Object.hasOwn(patch,'border'))site.border=patch.border;}return fn();}finally{for(const [site,type,name,r,neutralResource,border] of changes){site.type=type;site.name=name;site.r=r;site.border=border;if(neutralResource===undefined)delete site.neutralResource;else site.neutralResource=neutralResource;}activeLayoutWorld=null;}});}
 export function economy(w,...args){return withLayout(w,()=>economyInner(w,...args));}
 export function logistics(w,...args){return withLayout(w,()=>logisticsInner(w,...args));}
 export function expeditionRoute(w,...args){return withLayout(w,()=>expeditionRouteInner(w,...args));}

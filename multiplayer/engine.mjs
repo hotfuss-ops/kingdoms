@@ -79,11 +79,11 @@ function worldNews(w,o,s,old){
  (w.worldEvents??=[]).unshift({id:id(w),msg:'World event · '+REGIONS[o.owner].name+' captured '+s.name+' from '+REGIONS[old].name+'.',t:o.end,category:'world',battle:null,link:{site:s.id}});
  w.worldEvents.splice(100);
 }
-const strength=(w,k,at)=>player(k)?researchMultiplier('warfare',w.realms[k].research.warfare):globalThis.KingdomsV36.neutralWarfareMultiplier(w.start,at);
+const strength=(w,k,at,attacking=false)=>player(k)?researchMultiplier('warfare',w.realms[k].research.warfare)*(attacking?globalThis.KingdomsV36.warlordAttackMultiplier(w.realms[k].council):1):globalThis.KingdomsV36.neutralWarfareMultiplier(w.start,at);
 function battle(w,o,raid){
  const t=w.site[o.to],s=S[o.to],old=t.owner;if(!raid&&old===o.owner){if(s.type==='town')t.troops+=o.n;else sendBack(w,o,o.n);return;}if(raid&&old!==o.victim){sendBack(w,o,o.n);return;}
  const beforeA=balance(w,o.owner),beforeD=balance(w,old);
- const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0),p=won?1:0;let loot=0;
+ const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end,true),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0),p=won?1:0;let loot=0;
  if(raid){t.troops=ds;if(won&&player(old)){loot=Math.min(w.realms[old].gold,Math.floor(as*R.raidGold));w.realms[old].gold-=loot;}sendBack(w,o,as);}
  else if(won){retreat(w,old,o.to,ds);t.owner=o.owner;t.troops=s.type==='town'?as:0;if(s.type!=='town')sendBack(w,o,as);worldNews(w,o,s,old);revalidateCapture(w,s.hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
  const result={site:s.id,attacker:REGIONS[o.owner].name,defender:REGIONS[old].name,a,d,al,dl,as,ds,p,won,victorSide:won?'attacker':'defender',oldOwner:old,newOwner:t.owner,raid,gain:raid?loot+' gold looted':won?'Territory captured':'Territory retained',delta:delta(beforeA,balance(w,o.owner)),retreat:'Defeated army destroyed; victorious survivors remain or return according to order type.',army:''};

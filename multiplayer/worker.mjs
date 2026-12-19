@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member} from './lobby.mjs';
+import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member,validMapVersion} from './lobby.mjs';
 import * as legacy from './engine.mjs';
 import * as modern from './engine-v36.mjs';
 import {SITES as legacySites} from './world-v30.mjs';
@@ -70,7 +70,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:56,syncVersion:1,mapVersion:2,economyVersion:56,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:56,syncVersion:1,mapVersion:2,economyVersion:56,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:1,mapVersions:[2,9,10,11],borderMidpointVersion:1,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -85,7 +85,8 @@ export default {
       }
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
-        // Reject malformed names before reserving an invitation.
+        // Reject malformed names or map selectors before reserving an invitation.
+        if(body.mapVersion!==undefined&&!validMapVersion(body.mapVersion))throw new LobbyError(400,'INVALID_MAP','Choose an available campaign map.');
         if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(body.name.trim()))throw new LobbyError(400,'INVALID_NAME','Use 1–32 printable characters.');
         const id=crypto.randomUUID().replaceAll('-','');
         let reserved=await registryRequest(env,'reserve-code',{id});
@@ -94,7 +95,7 @@ export default {
         else{
           const invitation=await reserved.json();
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
-          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation,temporary:body.temporary===true}),headers:{'Content-Type':'application/json'}}));
+          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation,mapVersion:body.mapVersion??2,temporary:body.temporary===true}),headers:{'Content-Type':'application/json'}}));
           if(!response.ok)await registryRequest(env,'release-campaign',{id,code:invitation.code}).catch(()=>{});
         }
       }else if(/^\/api\/join\/\d{5}$/.test(path)&&request.method==='POST'){
@@ -230,7 +231,7 @@ export class Campaign extends DurableObject {
   load(){const lobby=this.readLobby();return lobby?JSON.parse(JSON.stringify(lobby)):null;}
   save(lobby){this.lobbyCache=null;this.sql.exec('INSERT INTO lobby(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(lobby));}
   readWorld(){
-    if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=globalThis.KingdomsV36.foodWorld(globalThis.KingdomsV36.goldWorld(JSON.parse(row.state)));globalThis.KingdomsV36.migrateSettlements(world,world.version===2?globalThis.KingdomsV36.sites:legacySites,true);if(globalThis.KingdomsV36.migrateWorldInnovations(world)){world.revision++;this.saveWorld(world);}this.worldCache={world,due:nextEvent(world)};}
+    if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=globalThis.KingdomsV36.foodWorld(globalThis.KingdomsV36.goldWorld(JSON.parse(row.state)));globalThis.KingdomsV36.migrateSettlements(world,world.version===2?modern.campaignMap(world.mapVersion??2).sites:legacySites,true);if(globalThis.KingdomsV36.migrateWorldInnovations(world)){world.revision++;this.saveWorld(world);}this.worldCache={world,due:nextEvent(world)};}
     return this.worldCache;
   }
   loadWorld(){const cached=this.readWorld();return cached?JSON.parse(JSON.stringify(cached.world)):null;}
@@ -309,7 +310,7 @@ export class Campaign extends DurableObject {
         const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');
         const cached=this.readWorld();if(!cached)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');
         const now=Math.max(Date.now(),cached.world.processedThrough);
-        let world=cached.world;if(url.searchParams.get('economyVersion')!=='56')return error(426,'CLIENT_UPDATE','Refresh the website for the V56 economy and combat rules.');if(world.version===2&&url.searchParams.get('mapVersion')!=='2')return error(426,'CLIENT_UPDATE','Refresh the website to load V36 before entering this campaign.');
+        let world=cached.world;if(url.searchParams.get('economyVersion')!=='56')return error(426,'CLIENT_UPDATE','Refresh the website for the V56 economy and combat rules.');if(world.version===2&&url.searchParams.get('mapVersion')!==String(world.mapVersion??2))return error(426,'CLIENT_UPDATE','Refresh the website to load the correct campaign map before entering.');
         // Quiet polls do not traverse the map, advance orders, or read/write SQLite.
         if(cached.due<=now){
           world=this.storage.transactionSync(()=>{const w=this.loadWorld(),a=advance(w,now);if(a.steps)this.saveWorld(w);return a.caughtUp?w:null;});
@@ -327,7 +328,7 @@ export class Campaign extends DurableObject {
           let lobby=this.load();
           if(action==='create'){
             if(lobby||[...this.sql.exec('SELECT singleton FROM deleted_campaign WHERE singleton=1')].length)throw new LobbyError(409,'EXISTS','Game already exists or was deleted.');
-            lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null);
+            lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null,body.mapVersion??2);
             if(body.temporary===true){const override=Number(this.env.TEST_CAMPAIGN_TTL_MS);lobby.temporaryExpiresAt=Date.now()+(Number.isFinite(override)&&override>=1000?Math.min(TEST_TTL,override):TEST_TTL);}
           }else{
             if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
@@ -366,7 +367,7 @@ export class Campaign extends DurableObject {
         if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','Gameplay is disabled.');
         if(typeof body.commandId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(body.commandId)||typeof body.kind!=='string')throw new LobbyError(400,'INVALID_COMMAND','Invalid command identifier or kind.');
         const requestKey=JSON.stringify([body.kind,body.payload]);
-        const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==56)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V56 economy and combat rules.');if(w.version===2&&body.mapVersion!==2)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load V36.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{outcome={ok:true,...apply(draft,p.kingdom,body.kind,body.payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
+        const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==56)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V56 economy and combat rules.');if(w.version===2&&body.mapVersion!==(w.mapVersion??2))throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load the correct campaign map.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{outcome={ok:true,...apply(draft,p.kingdom,body.kind,body.payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
       }
       let seedSettings;
       if(action==='start'&&this.env.GAMEPLAY_ENABLED==='true'){const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');validateStart(lobby,hash);const config=await registryRequest(this.env,'get-settings',{});if(!config.ok)throw new LobbyError(503,'SETTINGS_UNAVAILABLE','Campaign settings unavailable. Retry starting.');seedSettings=await config.json();await this.storage.setAlarm(Date.now()+1000);this.alarmAt=null;}
@@ -376,7 +377,7 @@ export class Campaign extends DurableObject {
         if(action==='start'){
           validateStart(lobby,hash);
           if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','The multiplayer simulation is not enabled yet.');
-          const now=Date.now(),seed=crypto.getRandomValues(new Uint32Array(1))[0];const w=createWorld(now,seed,seedSettings);lobby.status='running';lobby.startedAt=now;lobby.revision++;this.saveWorld(w);this.save(lobby);return lobbyView(lobby,hash);
+          const now=Date.now(),seed=crypto.getRandomValues(new Uint32Array(1))[0];const w=createWorld(now,seed,seedSettings,lobby.mapVersion??2);lobby.status='running';lobby.startedAt=now;lobby.revision++;this.saveWorld(w);this.save(lobby);return lobbyView(lobby,hash);
         }
         claimKingdom(lobby,hash,body.kingdom);
         this.save(lobby);

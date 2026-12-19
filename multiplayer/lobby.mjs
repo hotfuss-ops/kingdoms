@@ -1,5 +1,8 @@
 export const KINGDOMS=Object.freeze(['sol','alder','frost']);
-export const MAX_PLAYERS=3;
+export const MAX_PLAYERS=3; // legacy/default lobby; selected map determines its actual limit
+export const CAMPAIGN_MAPS=Object.freeze({2:KINGDOMS,9:Object.freeze(['sol','alder','frost','gild','mire']),10:Object.freeze(['sol','alder','frost','azure','gild','mire']),11:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron'])});
+export function validMapVersion(v){return Number.isInteger(v)&&Object.hasOwn(CAMPAIGN_MAPS,v);}
+const seats=lobby=>CAMPAIGN_MAPS[lobby.mapVersion??2];
 export class LobbyError extends Error {
   constructor(status,code,message){super(message);this.status=status;this.code=code;}
 }
@@ -10,8 +13,9 @@ function nameOf(name){
   if(n.length<1||n.length>32||/[\u0000-\u001f\u007f]/.test(n))fail(400,'INVALID_NAME','Use 1–32 printable characters.');
   return n;
 }
-export function createLobby(id,playerId,name,tokenHash,now,invitation=null){
-  return {id,status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
+export function createLobby(id,playerId,name,tokenHash,now,invitation=null,mapVersion=2){
+  if(!validMapVersion(mapVersion))fail(400,'INVALID_MAP','Choose an available campaign map.');
+  return {id,mapVersion,status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
 }
 export function member(lobby,hash){
   const p=lobby.players.find(p=>p.tokenHash===hash);
@@ -20,7 +24,7 @@ export function member(lobby,hash){
 }
 export function joinLobby(lobby,playerId,name,tokenHash){
   if(lobby.status!=='lobby')fail(409,'ALREADY_STARTED','This campaign has started. Reconnect using your existing session.');
-  if(lobby.players.length>=MAX_PLAYERS)fail(409,'LOBBY_FULL','All three player seats are taken.');
+  if(lobby.players.length>=seats(lobby).length)fail(409,'LOBBY_FULL','All player seats are taken.');
   const n=nameOf(name);
   if(lobby.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))fail(409,'NAME_TAKEN','Choose another player name.');
   if(lobby.players.some(p=>p.id===playerId||p.tokenHash===tokenHash))fail(409,'SESSION_EXISTS','Session already exists.');
@@ -31,13 +35,13 @@ export function joinLobby(lobby,playerId,name,tokenHash){
 export function claimKingdom(lobby,hash,kingdom){
   const p=member(lobby,hash);
   if(lobby.status!=='lobby')fail(409,'ALREADY_STARTED','Kingdom assignments are locked.');
-  if(kingdom!==null&&!KINGDOMS.includes(kingdom))fail(400,'INVALID_KINGDOM','Choose Solgard, Alderhold or Frostmere.');
+  if(kingdom!==null&&!seats(lobby).includes(kingdom))fail(400,'INVALID_KINGDOM','Choose a kingdom on this campaign map.');
   if(kingdom&&lobby.players.some(q=>q.id!==p.id&&q.kingdom===kingdom))fail(409,'KINGDOM_TAKEN','Another player already controls this kingdom.');
   if(p.kingdom!==kingdom){p.kingdom=kingdom;lobby.revision++;}
   return lobby;
 }
 export function canStart(lobby){
-  return lobby.status==='lobby'&&lobby.players.length>=1&&lobby.players.length<=MAX_PLAYERS&&lobby.players.every(p=>KINGDOMS.includes(p.kingdom))&&new Set(lobby.players.map(p=>p.kingdom)).size===lobby.players.length;
+  return lobby.status==='lobby'&&lobby.players.length>=1&&lobby.players.length<=seats(lobby).length&&lobby.players.every(p=>seats(lobby).includes(p.kingdom))&&new Set(lobby.players.map(p=>p.kingdom)).size===lobby.players.length;
 }
 export function validateStart(lobby,hash){
   const p=member(lobby,hash);
@@ -48,5 +52,5 @@ export function validateStart(lobby,hash){
 }
 export function lobbyView(lobby,hash){
   const me=member(lobby,hash);
-  return {id:lobby.id,status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
+  return {id:lobby.id,mapVersion:lobby.mapVersion??2,maxPlayers:seats(lobby).length,kingdoms:seats(lobby),status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
 }

@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+const base='http://127.0.0.1:8787',pub='https://kingdoms.swkraths89.workers.dev';
+async function call(path,body,token){
+ const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await r.json();assert.ok(r.ok,path+' '+r.status+' '+JSON.stringify(data).slice(0,400));return data;
+}
+const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11]);assert.equal(health.warlordVersion,1);
+const browser=await chromium.launch(),errors=[];
+async function pageFor(viewport){
+ const p=await browser.newPage({viewport});p.on('pageerror',e=>errors.push(e.message));
+ await p.route(pub+'/api/**',async route=>{const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});});
+ await p.goto(base);return p;
+}
+async function menu(p){
+ await p.getByRole('button',{name:/^Continue Resume/}).click();
+ await p.locator('#menuMultiplayer').waitFor({state:'visible'});
+ assert.ok(!await p.locator('#menuContinue').isVisible());
+ await p.getByRole('button',{name:'Test games',exact:true}).click();
+ await p.locator('#menuContinue').waitFor({state:'visible'});
+ assert.ok(!await p.locator('#menuMultiplayer').isVisible());
+ await p.getByRole('button',{name:'Multiplayer',exact:true}).click();
+ await p.locator('#menuMultiplayer').waitFor({state:'visible'});
+}
+try{
+ for(const [w,h] of [[1440,900],[390,844]]){
+  const p=await pageFor({width:w,height:h});await menu(p);await p.screenshot({path:'qa-screenshots/continue-'+w+'.png'});await p.close();
+ }
+ for(const [v,n,count] of [[2,3,912],[9,5,1520],[10,6,1688],[11,8,2160]]){
+  const p=await pageFor({width:1440,height:900});
+  await p.getByRole('button',{name:/^Test Mode/}).click();await p.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();
+  await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
+  const a=await p.evaluate(()=>({v:mapVersion,n:playerRealms.size,tiles:sites.length,range:logisticsRange(),art:currentTerrainArt(),as:battleModel(100,100).as,ds:battleModel(100,100).ds}));
+  assert.equal(a.v,v);assert.equal(a.n,n);assert.equal(a.tiles,count);assert.equal(a.range,10);assert.equal(a.ds,5);
+  if(n!==3)assert.equal(a.art,'assets/map-realm-'+n+'.webp');
+  assert.ok((await p.request.get(base+'/'+a.art)).ok());
+  await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
+  await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
+  const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as};});
+  assert.deepEqual(b,{attack:1.15,defense:1,survivors:9});
+  await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));
+  await p.close();console.log('Browser map',n,'passed');
+  const c=await call('/api/games',{name:'Realm QA '+n,mapVersion:v,temporary:true}),id=c.lobby.id,path='/api/games/'+id,t=c.sessionToken;
+  try{
+   assert.equal(c.lobby.maxPlayers,n);assert.equal(c.lobby.mapVersion,v);assert.equal(c.lobby.kingdoms.length,n);
+   const participants=[{token:t,realm:c.lobby.kingdoms[0]}];
+   await call(path+'/claim',{kingdom:participants[0].realm},t);
+   for(const [i,realm] of c.lobby.kingdoms.slice(1).entries()){
+    const x=await call(path+'/join',{name:'Realm QA seat '+(i+2)});await call(path+'/claim',{kingdom:realm},x.sessionToken);participants.push({token:x.sessionToken,realm});
+   }
+   await call(path+'/start',{},t);
+   const last=participants.at(-1),projection=await call(path+'/view?mapVersion='+v+'&economyVersion=56',undefined,last.token);
+   assert.equal(projection.mapVersion,v);assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
+   assert.ok('b' in projection.site[last.realm+'0']);assert.ok(!('b' in projection.site[c.lobby.kingdoms[0]+'0']));
+   const wrong=await fetch(base+path+'/view?mapVersion='+(v===2?9:2)+'&economyVersion=56',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
+   if(n===8){
+    const multi=await pageFor({width:1440,height:900});
+    await multi.evaluate(({id,token})=>localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token,name:'Realm QA seat 8',host:false}})),{id,token:last.token});
+    await multi.reload();await multi.getByRole('button',{name:/^Continue Resume/}).click();await multi.getByRole('button',{name:'Reconnect',exact:true}).click();await multi.getByRole('button',{name:'Enter campaign',exact:true}).click();
+    await multi.waitForFunction(()=>!document.getElementById('gameShell').hidden);assert.deepEqual(await multi.evaluate(()=>({mapVersion,myRealm,tiles:sites.length})),{mapVersion:v,myRealm:last.realm,tiles:count});
+    await multi.screenshot({path:'qa-screenshots/multiplayer-8.png'});await multi.close();
+   }
+   console.log('Isolated Worker',n,'seat campaign passed');
+  }finally{await call(path+'/delete',{confirm:id},t);}
+ }
+ const host=await pageFor({width:1440,height:900});await host.evaluate(()=>localStorage.setItem('kingdoms-beta-username-v1','realmqa'));await host.reload();await host.getByRole('button',{name:/^Host game/}).click();await host.waitForFunction(()=>[...document.querySelectorAll('#mpMapVersion option')].length===4&&[...document.querySelectorAll('#mpMapVersion option')].every(o=>!o.disabled));await host.screenshot({path:'qa-screenshots/host.png'});await host.close();
+ assert.deepEqual(errors,[]);console.log('All Realm browser and isolated Worker checks passed');
+}finally{await browser.close();}
