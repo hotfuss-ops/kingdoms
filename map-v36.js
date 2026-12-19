@@ -5,26 +5,85 @@ const MAP={"regions":{"sol":{"name":"Solgard","theme":"Your kingdom","hub":[1248
 // Shared graph rules: shortest hex count, deterministic tie-breaking, no water traversal.
 function paths(hexBy,start,max=Infinity,allow=()=>true){const dist=new Map([[start,0]]),prev=new Map(),q=[start];for(let i=0;i<q.length;i++){const id=q[i],steps=dist.get(id)+1;if(steps>max)continue;for(const n of [...hexBy[id].neighbors].sort())if(!dist.has(n)&&allow(n)){dist.set(n,steps);prev.set(n,id);q.push(n)}}return {dist,prev};}
 function pathTo(tree,end){if(!tree.dist.has(end))return null;const p=[end];while(tree.prev.has(p[0]))p.unshift(tree.prev.get(p[0]));return p;}
-function capturePlan(hexBy,siteBy,world,realm,target,capital){
- const start=siteBy[target].hex,canPass=id=>{const s=siteBy[hexBy[id].site];return s.type==='land'||world[s.id].owner===realm||s.id===target;};
- const tree=paths(hexBy,start,Infinity,canPass);
- let dest=siteBy[capital]&&world[capital]?.owner===realm?siteBy[capital].hex:null;
- if(!dest||!tree.dist.has(dest)){const candidates=Object.values(siteBy).filter(s=>s.type==='town'&&world[s.id].owner===realm&&tree.dist.has(s.hex)).sort((a,b)=>tree.dist.get(a.hex)-tree.dist.get(b.hex)||a.id.localeCompare(b.id));dest=candidates[0]?.hex||null;}
- const corridor=dest?pathTo(tree,dest):[start],claimed=new Set([target]);for(const h of [...hexBy[start].neighbors,...corridor]){const s=siteBy[hexBy[h].site];if(s.type==='land'&&world[s.id].owner!==realm)claimed.add(s.id);}
- // Absorb only enclosed, unoccupied land. A missing neighbor is an open coast/boundary.
- const owns=id=>claimed.has(id)||world[id]?.owner===realm;
- const seen=new Set();
- for(const startHex of Object.values(hexBy)){
-  if(seen.has(startHex.id)||owns(startHex.site))continue;
-  const component=[startHex.id];seen.add(startHex.id);let open=false;
-  for(let i=0;i<component.length;i++){
-   const h=hexBy[component[i]];
-   if(h.neighbors.length<6)open=true;
-   for(const n of h.neighbors){const next=hexBy[n];if(!next){open=true;continue;}if(!owns(next.site)&&!seen.has(n)){seen.add(n);component.push(n);}}
+// V57 territorial pressure. Named, owned locations are the only sources. Painted land
+// never becomes a source. The immutable radius-three geometry is cached per map graph.
+// A maximum, not a sum, decides the paint; ties between realms and no pressure are neutral.
+const UNCLAIMED='unclaimed',pressureNeighborhoods=new WeakMap();
+function resetPressureGeometry(hexBy){pressureNeighborhoods.delete(hexBy);}
+function pressureNeighbors(hexBy,id){
+ let cache=pressureNeighborhoods.get(hexBy);if(!cache){cache=new Map();pressureNeighborhoods.set(hexBy,cache);}
+ if(!cache.has(id))cache.set(id,[...paths(hexBy,id,3).dist].map(([hex,d])=>[hex,4-d]));
+ return cache.get(id);
+}
+function pressureOwners(hexBy,siteBy,world){
+ const claims=new Map();
+ for(const site of Object.values(siteBy)){
+  const owner=world[site.id]?.owner;
+  if(site.type==='land'||!owner||owner===UNCLAIMED)continue;
+  for(const [hex,score] of pressureNeighbors(hexBy,site.hex)){
+   const old=claims.get(hex);
+   if(!old||score>old.score)claims.set(hex,{score,owner});
+   else if(score===old.score&&old.owner!==owner)old.owner=UNCLAIMED;
   }
-  if(!open)for(const id of component){const site=siteBy[hexBy[id].site],a=world[site.id];if(site.type==='land'&&!(a.troops>0)&&!(a.def>0))claimed.add(site.id);}
  }
- return [...claimed];
+ return Object.fromEntries(Object.values(hexBy).map(h=>[h.site,siteBy[h.site].type==='land'?(claims.get(h.id)?.owner??UNCLAIMED):world[h.site].owner]));
+}
+function repaintTerritory(hexBy,siteBy,world){
+ const owners=pressureOwners(hexBy,siteBy,world),changed=[];
+ for(const [id,owner] of Object.entries(owners))if(world[id].owner!==owner){changed.push(id);world[id].owner=owner;}
+ return changed;
+}
+function capturePlan(hexBy,siteBy,world,realm,target){
+ const shadow={...world,[target]:{...world[target],owner:realm}},owners=pressureOwners(hexBy,siteBy,shadow);
+ return [target,...Object.keys(owners).filter(id=>id!==target&&owners[id]===realm&&world[id].owner!==realm)];
+}
+// Canonical reversed paths guarantee opposing marches actually share the same route.
+function symmetricPath(hexBy,from,to,max=8){
+ const reverse=from>to,a=reverse?to:from,b=reverse?from:to;
+ const path=pathTo(paths(hexBy,a,max),b);return path&&reverse?path.slice().reverse():path;
+}
+const isAttack=o=>o.type==='march'||o.type==='enemy'&&!o.raid;
+// Compare opposing marches only if exact start/destination are swapped. Find an exact
+// meeting on a common edge by interpolating time and position along the edge. This also
+// handles historic noncanonical routes, unequal terrain timings and Logistics rebasing.
+function encounterPair(a,b,fromTime=-Infinity){
+ if(!isAttack(a)||!isAttack(b)||a.owner===b.owner||a.from!==b.to||a.to!==b.from)return null;
+ const segs=o=>o.legs?.map((l,i)=>({from:o.hexes[i],to:o.hexes[i+1],start:o.start+(l.arrivalHours-l.hours)*3600000,end:o.start+l.arrivalHours*3600000,p:o.points[i],q:o.points[i+1]}))||[];
+ let best=null;
+ for(const x of segs(a))for(const y of segs(b)){
+  if(x.from!==y.to||x.to!==y.from)continue;
+  const lo=Math.max(x.start,y.start,fromTime),hi=Math.min(x.end,y.end,a.end,b.end);
+  if(hi<lo)continue;
+  const dx=y.q[0]-x.q[0],dy=y.q[1]-x.q[1],axis=Math.abs(dx)>=Math.abs(dy)?0:1;
+  const vx=(x.q[axis]-x.p[axis])/(x.end-x.start),vy=(y.q[axis]-y.p[axis])/(y.end-y.start);
+  const position=(z,t,j)=>z.p[j]+(z.q[j]-z.p[j])*(t-z.start)/(z.end-z.start);
+  const v=vx-vy;if(!Number.isFinite(v)||Math.abs(v)<1e-14)continue;
+  const raw=lo+(position(y,lo,axis)-position(x,lo,axis))/v;
+  if(raw<lo-1.0001||raw>hi+1e-4)continue;
+  const at=Math.max(Math.ceil(lo),Math.min(Math.ceil(raw-1e-6),Math.floor(hi)));
+  if(at>=a.end||at>=b.end)continue; // arrivals are handled by ordinary settlement combat
+  const attacker=a.end!==b.end?(a.end<b.end?a:b):((a.departedAt??a.start)!==(b.departedAt??b.start)?((a.departedAt??a.start)<(b.departedAt??b.start)?a:b):String(a.owner)<String(b.owner)?a:b);
+  const point=[position(x,raw,0),position(x,raw,1)];
+  if(!best||at<best.at)best={at,point,attacker,defender:attacker===a?b:a};
+ }
+ return best;
+}
+function nextEncounter(orders,fromTime=-Infinity){
+ const groups=new Map();let best=null;
+ for(const o of orders)if(isAttack(o)){
+  const opposite=groups.get(o.to+'|'+o.from)||[];
+  for(const other of opposite){const e=encounterPair(o,other,fromTime);if(e&&(!best||e.at<best.at||e.at===best.at&&String(e.attacker.id)+'|'+String(e.defender.id)<String(best.attacker.id)+'|'+String(best.defender.id)))best=e;}
+  const key=o.from+'|'+o.to;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
+ }
+ return best;
+}
+function encounterForecasts(orders,now,strength){
+ const result=new Map(),remaining=orders.filter(isAttack).slice();
+ // Forecast the first visible encounter for each march. Future actions can change it.
+ while(true){const e=nextEncounter(remaining,now);if(!e)break;const a=e.attacker,d=e.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,e.at,true),strength(d.owner,e.at,false));
+ const f={kind:'encounter',at:e.at,attacker:a.owner,defender:d.owner,attackingTroops:a.n,defenders:d.n,won:m.won,as:m.as,ds:m.ds,tower:false};
+ result.set(a.id,f);result.set(d.id,f);remaining.splice(remaining.indexOf(a),1);remaining.splice(remaining.indexOf(d),1);}
+ return result;
 }
 
 // V40 gold economy. Keep IDs, hexes and ownership stable for old saves.
@@ -36,19 +95,23 @@ function goldLocal(s,startingTimber=740,startingGold=2480){goldBalance(s);if(s.f
 function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a);goldReports(a.reports);}return w;}
 
  // V41 food is a production/demand comparison, never a stored resource.
- function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.soldierFood;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}if(r.buildingEconomyVersion!==45){r.barracksOutput=5;r.academyOutput=10;r.granaryOutput=50;r.tradepostOutput=10;r.buildGoldQuadratic=51;r.buildingEconomyVersion=45;}for(const k of ['barracks','academy','granary','tradepost','spies'])r[k+'Upkeep']=0;delete r.spiesOutput;delete r.outputRetention;if(r.councilEconomyVersion!==46){Object.assign(r,{treasurer:.1,steward:.2,loremaster:.25,spymaster:.4,tradeFactor:1.25,baseDetection:6,researchCost:100,startInnovations:100,councilEconomyVersion:46});}delete r.provisioner;r.neutralFoodDeficit??=.1;delete r.researchBonus;delete r.taxRate;r.startTradepost??=1;if(r.startingTreasuryVersion!==54){if(r.startGold===3220||r.startGold==null)r.startGold=1000;r.startingTreasuryVersion=54;}for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];return r;}
- function foodGrowthRate(production,demand,base=.05){return Math.max(0,base)*(demand>0?Math.max(0,production)/demand:1);}
+ function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}if(r.buildingEconomyVersion!==45){r.barracksOutput=5;r.academyOutput=10;r.granaryOutput=50;r.tradepostOutput=10;r.buildGoldQuadratic=51;r.buildingEconomyVersion=45;}for(const k of ['barracks','academy','granary','tradepost','spies'])r[k+'Upkeep']=0;delete r.spiesOutput;delete r.outputRetention;if(r.councilEconomyVersion!==46){Object.assign(r,{treasurer:.1,steward:.2,loremaster:.25,spymaster:.4,tradeFactor:1.25,baseDetection:6,researchCost:100,startInnovations:100,councilEconomyVersion:46});}delete r.provisioner;r.neutralFoodDeficit??=.1;delete r.researchBonus;delete r.taxRate;r.startTradepost??=1;if(r.startingTreasuryVersion!==54){if(r.startGold===3220||r.startGold==null)r.startGold=1000;r.startingTreasuryVersion=54;}for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];if(r.gameplayRulesVersion!==57){Object.assign(r,{tier1:499,tier2:999,tier3:1799,tier4:2999,tier5:4999,tier6:7999,populationGrowth:.04,tradepostOutput:7,mine:3,harbor:3,forestGold:3,civilFood:.1,soldierFood:.1,gameplayRulesVersion:57});}return r;}
+ function foodGrowthRate(production,demand,base=.04){return Math.max(0,base+(demand>0?(Math.max(0,production)/demand-1)*.1:0));}
+ function provisioning(production,demand){const ratio=demand>0?production/demand-1:0;return ratio>=.20-1e-10?{label:'Excellently provisioned',multiplier:1.10}:ratio>=.10-1e-10?{label:'Well provisioned',multiplier:1.05}:ratio<=-.05+1e-10?{label:'Badly provisioned',multiplier:.95}:{label:'Normally provisioned',multiplier:1};}
+ function settlementTier(pop,r={}){return [499,999,1799,2999,4999,7999].findIndex((v,i)=>pop<=(r['tier'+(i+1)]??v))+1||7;}
+ const armyTypes=new Set(['march','transfer','return','raid','enemy','raidReturn']);
+ function armyCount({owner,sites,siteState,orders,reserve=0,troopsAt=v=>v.troops,orderOwner=o=>o.owner}){return sites.reduce((n,s)=>n+(siteState[s.id]?.owner===owner?Math.max(0,Number(troopsAt(siteState[s.id]))||0):0),Math.max(0,reserve||0))+orders.reduce((n,o)=>n+(armyTypes.has(o.type)&&orderOwner(o)===owner?Math.max(0,o.n||0):0),0);}
  function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
- function growthByTown(entries,production,demand,base=.05,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
+ function growthByTown(entries,production,demand,base=.04,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
  const councilLockMs=24*3600000;
  function cleanCouncil(c){c.seats??={};c.partners??={};c.locks??={};delete c.seats.provisioner;delete c.locks.provisioner;return c;}
  function councilLocked(c,role,now){return !!c.seats?.[role]&&(c.locks?.[role]??0)>now;}
  function councilAppointment(c,role,id,now){cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
  function councilTradePartner(c,role,partner,now){cleanCouncil(c);if((c.partners[role]||'')===partner)return false;if(councilLocked(c,role,now))throw Error('Ambassador locked for 24 hours after appointment.');if(!partner&&c.seats[role])throw Error('Vacate ambassador first.');c.partners[role]=partner;if(c.seats[role])c.locks[role]=now+councilLockMs;return true;}
  // V50: specialized research is linear; resource income uses current site ownership.
- const innovationKeys=Object.freeze(['warfare','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
+ const innovationKeys=Object.freeze(['warfare','defensiveTactics','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
  const innovationSiteKeys=Object.freeze({forest:'forestry',harbor:'seaTrade',mine:'mining'});
- function innovationMultiplier(k,level=0){return 1+(k==='intelligence'?.10:k==='warfare'||k==='logistics'?.05:0)*(level||0);}
+ function innovationMultiplier(k,level=0){return 1+(k==='intelligence'?.10:k==='warfare'||k==='defensiveTactics'||k==='logistics'?.05:0)*(level||0);}
  function innovationSiteGold(type,research){return 3*(research?.[innovationSiteKeys[type]]||0);}
  function innovationFood(research){return 50*(research?.provisioning||0);}
  function innovationGold(sites,research){return sites.reduce((n,s)=>n+innovationSiteGold(s.type,research),0);}
@@ -76,7 +139,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  }
  const neutralNames={mire:['Mossbrook'],azure:['Starwell'],gild:['Copperford'],briar:['Rosebank','Foxglade'],red:['Redwater'],karag:['Stonehearth'],stone:['Millford','Hillmarket'],thorn:['Oakcross','Thistlebrook'],white:['Whiteford','Snowbrook']};
  // Campaign seed settings are independent of live campaign state.
- const campaignSeedDefaults=Object.freeze({neutralPopulation:1800,neutralSettlementsMin:1,neutralSettlementsMax:3,neutralPopulationVariation:.15,neutralGarrisonRate:.1,capitalTroops:250,towerTroops:50,otherTownTroops:0,barbPop:0,barbWarriors:50,barbRecruitHourly:3,raidInterval:24,raidFraction:1/3});
+ const campaignSeedDefaults=Object.freeze({neutralPopulation:1300,neutralSettlementsMin:1,neutralSettlementsMax:3,neutralPopulationVariation:.15,neutralGarrisonRate:.1,capitalTroops:250,towerTroops:50,otherTownTroops:0,barbPop:0,barbWarriors:50,barbRecruitHourly:3,raidInterval:24,raidFraction:1/3});
  function campaignPopulationAllocation(total,count,variation=.15,random=Math.random){
   if(!Number.isInteger(total)||total<count||!Number.isInteger(count)||count<1||count>3||!Number.isFinite(variation)||variation<0||variation>1)throw Error('Invalid settlement allocation');
   const curves={1:[1800],2:[1200,600],3:[900,600,300]};
@@ -91,7 +154,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return min+Math.floor(random()*(max-min+1));
  }
  const campaignSeedFields=Object.freeze({
- startPopulation:[5000,3,10000000,1],neutralPopulation:[1800,3,10000000,1],neutralSettlementsMin:[1,1,3,1],neutralSettlementsMax:[3,1,3,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[20,20,20,1]});
+ startPopulation:[5000,3,10000000,1],neutralPopulation:[1300,3,10000000,1],neutralSettlementsMin:[1,1,3,1],neutralSettlementsMax:[3,1,3,1],neutralPopulationVariation:[.15,0,1,.01],neutralGarrisonRate:[.1,0,1,.01],capitalTroops:[250,0,1000000,1],towerTroops:[50,0,1000000,1],otherTownTroops:[0,0,1000000,1],barbWarriors:[50,0,1000000,1],barbRecruitHourly:[3,0,1000000,.1],raidInterval:[24,1,168,1],raidFraction:[1/3,0,1,.01],seedSiteDefense:[20,20,20,1]});
  function validateCampaignSettings(input={}){
   if(input.neutralSettlementsMax===4)input={...input,neutralSettlementsMin:input.neutralSettlementsMin===2?1:Math.min(3,input.neutralSettlementsMin??1),neutralSettlementsMax:3};
   const out={};for(const [k,[d,min,max,step]] of Object.entries(campaignSeedFields)){const v=k==='seedSiteDefense'?20:input[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(step===1&&!Number.isInteger(v)))throw Error('Invalid '+k);out[k]=v;}
@@ -293,12 +356,12 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
     candidates.sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id));const s=candidates[0];if(!s)throw Error('No empty land for neutral settlement in '+k);
     const name=neutralNames[k]?.[added++]||regions[k].name+' Village '+(towns.length+1);Object.assign(s,{type:'town',name,pop:150,def:35,promotedVillage:true});towns.push(s);
    }
-   const allocation=towns.length===3?[850,500,150]:towns.map((s,i)=>i===0?1500-150*(towns.length-1):150);
+   const allocation=towns.length===3?[750,400,150]:towns.map((s,i)=>i===0?1300-150*(towns.length-1):150);
    towns.forEach((s,i)=>{s.pop=allocation[i];rules['seedPop_'+s.id]=s.pop;rules['seedArmy_'+s.id]??=s.def;});
   }
   return sites;
  }
- function neutralGain(pop,base=.05,deficit=.1){return populationGain(pop,base*Math.max(0,1-deficit));}
+ function neutralGain(pop,base=.04,deficit=.1){return populationGain(pop,foodGrowthRate(1-deficit,1,base));}
  function migrateSettlements(w,sites,server=false){
   if(w.settlementVersion===43)return w;
   for(const s of sites){if(!s.promotedVillage)continue;const a=w.site?.[s.id];if(!a||a.pop!==0)continue;a.pop=s.pop;if(!playerKeys.includes(a.owner)){if(server)a.troops=Math.max(a.troops||0,s.def);else a.def=Math.max(a.def||0,s.def);}}
@@ -325,6 +388,6 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warlordAttackMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warlordAttackMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();

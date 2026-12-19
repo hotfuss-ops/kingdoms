@@ -31,14 +31,14 @@ try{
   await p.getByRole('button',{name:/^Test Mode/}).click();await p.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();
   await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
   const a=await p.evaluate(()=>({v:mapVersion,n:playerRealms.size,tiles:sites.length,range:logisticsRange(),art:currentTerrainArt(),as:battleModel(100,100).as,ds:battleModel(100,100).ds}));
-  assert.equal(a.v,v);assert.equal(a.n,n);assert.equal(a.tiles,count);assert.equal(a.range,8);assert.equal(a.ds,5);
+  assert.equal(a.v,v);assert.equal(a.n,n);assert.equal(a.tiles,count);assert.equal(a.range,8);assert.equal(a.ds,0);
   if(n!==3)assert.equal(a.art,'assets/map-realm-'+n+'.webp');
   assert.ok((await p.request.get(base+'/'+a.art)).ok());
   await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
   await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
   await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
-  const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as};});
-  assert.deepEqual(b,{attack:1.15,defense:1,survivors:9});
+  const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as,expected:KingdomsV36.deterministicBattle(100,100,1.05*1.15,1).as};});
+  assert.ok(Math.abs(b.attack-1.05*1.15)<1e-8);assert.equal(b.defense,1.05);assert.equal(b.survivors,b.expected);
   await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));
   await p.close();console.log('Browser map',n,'passed');
   const c=await call('/api/games',{name:'Realm QA '+n,mapVersion:v,temporary:true}),id=c.lobby.id,path='/api/games/'+id,t=c.sessionToken;
@@ -50,10 +50,10 @@ try{
     const x=await call(path+'/join',{name:'Realm QA seat '+(i+2)});await call(path+'/claim',{kingdom:realm},x.sessionToken);participants.push({token:x.sessionToken,realm});
    }
    await call(path+'/start',{},t);
-   const last=participants.at(-1),projection=await call(path+'/view?mapVersion='+v+'&economyVersion=56',undefined,last.token);
+   const last=participants.at(-1),projection=await call(path+'/view?mapVersion='+v+'&economyVersion=57',undefined,last.token);
    assert.equal(projection.mapVersion,v);assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
    assert.ok('b' in projection.site[last.realm+'0']);assert.ok(!('b' in projection.site[c.lobby.kingdoms[0]+'0']));
-   const wrong=await fetch(base+path+'/view?mapVersion='+(v===2?9:2)+'&economyVersion=56',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
+   const wrong=await fetch(base+path+'/view?mapVersion='+(v===2?9:2)+'&economyVersion=57',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
    if(n===8){
     const multi=await pageFor({width:1440,height:900});
     await multi.evaluate(({id,token})=>localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token,name:'Realm QA seat 8',host:false}})),{id,token:last.token});

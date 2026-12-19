@@ -1,3 +1,4 @@
+import {balanceFood} from '../qa/fixture57.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as legacy from './engine.mjs';
@@ -36,19 +37,19 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
   const balance=old.realms.sol.gold;
   e.apply(old,'sol','BUILD',{siteId:'sol0',building:'fortification'},o.end);
   assert.equal(balance-old.realms.sol.gold,439);
-  const other=old.site.sol1.b;const before=old.realms.sol.gold;
+  old.realms.sol.gold+=1000;const other=old.site.sol1.b;const before=old.realms.sol.gold;
   e.apply(old,'sol','BUILD',{siteId:'sol1',building:'fortification'},o.end);
   assert.equal(before-old.realms.sol.gold,Math.round(300*(100+5*G.cityBuildingLevels(other))/100));
  });
- test(name+' neutral defender Warfare uses battle time and does not apply to player kingdoms',()=>{
+ test(name+' neutral Warfare never improves defense',()=>{
   for(const [at,owner,level] of [[DAY-1,'mire',0],[DAY,'mire',1],[4*DAY,'mire',2],[7*DAY,'alder',0]]){
    const start=1234000,w=e.createWorld(start,1234);w.raids={};w.site.sol1.owner=owner;w.site.sol1.b.barracks=0;w.site.sol1.troops=100;
    const route=(name==='modern'?e.expeditionRoute:e.route)(w,'sol','sol0','sol1');assert.ok(route);
    const departure=start+at-Math.round(route.hours*e.H);
-   assert.ok(departure>=start);e.advance(w,departure);w.site.sol0.troops=105;
+   assert.ok(departure>=start);e.advance(w,departure);w.site.sol0.troops=105;balanceFood(e,w,'sol');if(owner==='alder')balanceFood(e,w,'alder');
    e.apply(w,'sol','ATTACK',{from:'sol0',to:'sol1',n:105},departure);const o=w.orders.find(x=>x.type==='march');
    assert.equal(o.end,start+at);
-   const expected=G.deterministicBattle(105,100,1,1+.05*level);
+   const expected=G.deterministicBattle(105,100,1,1);
    const cloned=JSON.parse(JSON.stringify(w));e.advance(w,o.end);e.advance(cloned,o.end);assert.deepEqual(w,cloned);
    const battle=w.realms.sol.reports.find(r=>r.battle?.site==='sol1').battle;
    assert.equal(battle.won,expected.won);assert.equal(battle.as,expected.as);assert.equal(battle.ds,expected.ds);
@@ -58,7 +59,7 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
   const w=e.createWorld(0,1234);w.raids={};w.site.sol1.owner='mire';w.site.sol0.b.barracks=0;
   const r=e.route(w,'mire','sol1','sol0','sol');assert.ok(r);
   const end=DAY,start=end-Math.round(r.hours*e.H);
-  assert.ok(start>=0);e.advance(w,start);w.site.sol0.troops=100;
+  assert.ok(start>=0);e.advance(w,start);w.site.sol0.troops=100;balanceFood(e,w,'sol');
   const n=105;w.orders.push({id:'neutral-raid-qa',owner:'mire',type:'raid',from:'sol1',to:'sol0',n,start,end,victim:'sol',hexes:r.hexes,legs:r.legs,points:r.points});
   const expected=G.deterministicBattle(n,100,1.05,1);
   e.advance(w,end);const report=w.realms.sol.reports.find(x=>x.battle?.raid&&x.battle.site==='sol0').battle;
