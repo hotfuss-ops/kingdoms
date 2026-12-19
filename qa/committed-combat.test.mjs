@@ -1,3 +1,4 @@
+import {balanceFood} from './fixture57.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../multiplayer/engine-v36.mjs';
@@ -14,13 +15,13 @@ for(const v of [2,9,10,11]){
  test(v+' committed combat responds to construction, Warfare and Warmaster before arrival; no private fields',()=>{
   const {w,from,to}=fixture(v),at=H/2;
   w.site[from.id].troops=110;w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[to.id].b={barracks:0,academy:2,granary:2,tradepost:2,fortification:0};
-  w.realms.alder.gold=10000;w.realms.alder.innovations=1000;w.realms.sol.innovations=1000;
+  balanceFood(E,w,'sol');balanceFood(E,w,'alder');w.realms.alder.gold=10000;w.realms.alder.innovations=1000;w.realms.sol.innovations=1000;
   E.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:110},0);const o=w.orders.find(o=>o.type==='march'),first=E.view(w,'sol',0).orders.find(x=>x.id===o.id).forecast;
   assert.equal(first.kind,'battle');assert.equal(first.defender,'alder');assert.ok(!('defenders' in first));assert.ok(!('fort' in first));assert.ok(!('b' in E.view(w,'sol',0).site[to.id]));assert.ok(!('troops' in E.view(w,'sol',0).site[to.id]));
   E.advance(w,at);E.apply(w,'alder','BUILD',{siteId:to.id,building:'fortification'},at);const build=w.orders.find(o=>o.type==='build');assert.ok(build.end<o.end);
   E.advance(w,build.end);assert.equal(w.site[to.id].b.fortification,1);const afterFort=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;
   assert.notDeepEqual([afterFort.as,afterFort.ds],[first.as,first.ds]);
-  E.apply(w,'alder','RESEARCH',{key:'warfare'},build.end);const afterDefResearch=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;
+  E.apply(w,'alder','RESEARCH',{key:'warfare'},build.end);assert.deepEqual(E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast,afterFort);E.apply(w,'alder','RESEARCH',{key:'defensiveTactics'},build.end);const afterDefResearch=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;
   assert.notDeepEqual([afterDefResearch.as,afterDefResearch.ds],[afterFort.as,afterFort.ds]);
   E.apply(w,'sol','COUNCIL',{role:'marshal',id:'aldric'},build.end);
   E.apply(w,'sol','RESEARCH',{key:'warfare'},build.end);

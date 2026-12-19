@@ -45,27 +45,27 @@ console.log('Multiplayer engine regression tests passed');
 import {createWorld as createModern,advance as advanceModern,apply as applyModern,economy as economyModern,H as modernHour,detectionHours as detectionModern} from './engine-v36.mjs';
 import {SITES as MODERN_SITES,REALMS as MODERN_REALMS} from './world-v36.mjs';
 const growthModel=globalThis.KingdomsV36;
-for(const [food,expected] of [[0,0],[5,3],[10,5],[11,6],[15,8],[20,10]])assert.equal(growthModel.populationGain(100,growthModel.foodGrowthRate(food,10,.05)),expected);
+for(const [food,expected] of [[0,0],[5,0],[10,4],[11,5],[15,9],[20,14]])assert.equal(growthModel.populationGain(100,growthModel.foodGrowthRate(food,10,.04)),expected);
 for(const seed of [1,12345,987654]){
  const w=createModern(0,seed);
  for(const k of MODERN_REALMS){
   const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k),before=towns.reduce((n,s)=>n+w.site[s.id].pop,0),income=economyModern(w,k);
-  assert.equal(before,5000);assert.equal(income.food,600);assert.equal(income.consume,500);assert.equal(income.armyFood,0);
-  assert.equal(income.pop,300);
-  for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,.06));
+  assert.equal(before,5000);assert.equal(income.food,600);assert.equal(income.consume,540);assert.equal(income.armyFood,40);
+  assert.equal(income.pop,Object.values(income.growth).reduce((a,b)=>a+b,0));
+  for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,growthModel.foodGrowthRate(income.food,income.consume,.04)));
   w.realms[k].food=100000;
  }
  advanceModern(w,modernHour);
- for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,600);assert.equal(income.pop,300);const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
+ for(const k of MODERN_REALMS){assert.equal(w.realms[k].food,0);const income=economyModern(w,k);assert.equal(income.food,600);assert.equal(income.pop,Object.values(income.growth).reduce((a,b)=>a+b,0));const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
  advanceModern(w,23*modernHour);
  for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);assert.equal(towns.reduce((n,s)=>n+w.site[s.id].pop,0),5000);}
- advanceModern(w,24*modernHour);
- for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);const p=towns.reduce((n,s)=>n+w.site[s.id].pop,0);assert.equal(p,5300);}
+ advanceModern(w,24*modernHour-1);const expected=Object.fromEntries(MODERN_REALMS.map(k=>[k,economyModern(w,k).pop]));advanceModern(w,24*modernHour);
+ for(const k of MODERN_REALMS){const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k);const p=towns.reduce((n,s)=>n+w.site[s.id].pop,0);assert.equal(p,5000+expected[k]);}
 }
 console.log('V45 food and growth regression tests passed');
 
 for(const [create,act] of [[createWorld,apply],[createModern,applyModern]]){
- for(const [population,cap] of [[100,2],[1000,3],[2000,4],[5000,5],[10000,6]]){
+ for(const [population,cap] of [[100,1],[500,2],[1000,3],[1800,4],[3000,5],[5000,6],[8000,7]]){
   const w=create(0,123);w.realms.sol.gold=10000;const city=w.site.sol0;city.pop=population;city.b.barracks=cap-1;
   act(w,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
   const x=create(0,123);x.site.sol0.pop=population;x.site.sol0.b.barracks=cap;
@@ -77,13 +77,13 @@ console.log('Daily settlement growth and city building caps regression tests pas
 for(const [create,advanceGame,gameSites,realms,hour] of [[createWorld,advance,SITES,REALMS,H],[createModern,advanceModern,MODERN_SITES,MODERN_REALMS,modernHour]]){
  const w=create(0,1234),regions=[...new Set(gameSites.map(s=>s.r))],towns=k=>gameSites.filter(s=>(w.layout?.[s.id]?.r??s.r)===k&&(w.layout?.[s.id]?.type??s.type)==='town'),populations=k=>towns(k).map(s=>w.site[s.id].pop).sort((a,b)=>a-b);
  const initial=Object.fromEntries(regions.map(k=>[k,populations(k)]));
- for(const k of regions){if(realms.includes(k))assert.deepEqual(initial[k],[1000,1500,2500]);else if(w.seedSettings){assert.ok(initial[k].length>=1&&initial[k].length<=3);assert.equal(initial[k].reduce((a,b)=>a+b,0),1800);}else assert.deepEqual(initial[k],[150,500,850]);}
+ for(const k of regions){if(realms.includes(k))assert.deepEqual(initial[k],[1000,1500,2500]);else if(w.seedSettings){assert.ok(initial[k].length>=1&&initial[k].length<=3);assert.equal(initial[k].reduce((a,b)=>a+b,0),1300);}else assert.deepEqual(initial[k],[150,400,750]);}
  advanceGame(w,23*hour);
  for(const k of regions.filter(k=>!realms.includes(k)))assert.deepEqual(populations(k),initial[k]);
  advanceGame(w,24*hour);
- for(const k of regions.filter(k=>!realms.includes(k)))assert.deepEqual(populations(k),initial[k].map(p=>p+growthModel.neutralGain(p,.05,.1)));
+ for(const k of regions.filter(k=>!realms.includes(k)))assert.deepEqual(populations(k),initial[k].map(p=>p+growthModel.neutralGain(p,.04,.1)));
  const x=create(0,1234),captured=gameSites.find(s=>(x.layout?.[s.id]?.type??s.type)==='town'&&!realms.includes(x.layout?.[s.id]?.r??s.r));
- x.site[captured.id].owner='sol';const p=x.site[captured.id].pop;const inc=(create===createWorld?economy:economyModern)(x,'sol').growth[captured.id];advanceGame(x,24*hour);assert.equal(x.site[captured.id].pop,p+inc);
+ x.site[captured.id].owner='sol';const p=x.site[captured.id].pop;advanceGame(x,24*hour-1);const inc=(create===createWorld?economy:economyModern)(x,'sol').growth[captured.id];advanceGame(x,24*hour);assert.equal(x.site[captured.id].pop,p+inc);
 }
 for(const [p0,expected] of [[100,85],[200,73],[1000,43],[1500,36],[2500,26]]){let p=p0,d=0;while(p<10000){p+=growthModel.populationGain(p,.055);d++;}assert.equal(d,expected);}
 console.log('V44 campaign settlement seeds, neutral daily growth, conquest and progression tests passed');
@@ -122,7 +122,7 @@ for(const [create,command,read,detect,step,hour] of [[createWorld,apply,economy,
  assert.throws(()=>command(w,'sol','BUILD',{siteId:'sol0',building:'spies'},0));
  for(let level=1;level<=6;level++){
   Object.assign(city.b,{barracks:level,academy:level,granary:level,tradepost:level});const e=read(w,'sol');
-  assert.equal(e.footmen-base.footmen,5*level);assert.equal(e.innovations-base.innovations,10*level);assert.equal(e.food-base.food,50*level);assert.equal(e.gold-base.gold,10*level);assert.equal(e.upkeep,0);
+  assert.equal(e.footmen-base.footmen,5*level);assert.equal(e.innovations-base.innovations,10*level);assert.equal(e.food-base.food,50*level);assert.equal(e.gold-base.gold,7*level);assert.equal(e.upkeep,0);
   const x=create(0,1234);x.raids={};x.site.sol0.pop=10000;x.site.sol0.b.barracks=level-1;x.realms.sol.gold=10000;
   command(x,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
   assert.equal(x.realms.sol.gold,10000-Math.round((300+51*(level-1)**2)*(100+5*(level+2))/100));const order=x.orders.find(o=>o.type==='build');assert.equal(order.end,(300+51*(level-1)**2)*hour/60);
@@ -143,10 +143,10 @@ console.log('V45 linear buildings and construction costs passed');
   step(saved,24*hour);command(saved,'sol','COUNCIL',{role:'marshal',id:'aldric'},24*hour);assert.equal(saved.realms.sol.council.seats.marshal,'aldric');assert.equal(saved.realms.sol.council.locks.marshal,48*hour);
   const b=fresh();command(b,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);near(read(b,'sol').innovations,base.innovations*1.25);
   command(b,'sol','COUNCIL',{role:'spymaster',id:'elara'},0);near(detect(b,'sol'),8.4);b.realms.sol.research.intelligence=1;near(detect(b,'sol'),9.24);
-  const x=fresh();command(x,'sol','PARTNER',{role:'amb1',partner:'alder'},0);command(x,'sol','COUNCIL',{role:'amb1',id:'aldric'},0);assert.equal(read(x,'sol').trade,21);
+  const x=fresh();command(x,'sol','PARTNER',{role:'amb1',partner:'alder'},0);command(x,'sol','COUNCIL',{role:'amb1',id:'aldric'},0);assert.equal(read(x,'sol').trade,42);
   assert.throws(()=>command(x,'sol','PARTNER',{role:'amb1',partner:'frost'},0),/locked/);
   for(const s of sites.filter(s=>s.type==='town'&&['sol','alder'].includes(s.r)))x.site[s.id].pop=10000;
-  assert.equal(read(x,'sol').trade,93);
+  assert.equal(read(x,'sol').trade,183);
   step(x,24*hour);command(x,'sol','PARTNER',{role:'amb1',partner:'frost'},24*hour);assert.equal(x.realms.sol.council.locks.amb1,48*hour);
   const old=fresh();old.realms.sol.council={seats:{provisioner:'aldric',marshal:'elara'},partners:{}};growthModel.foodWorld(old);assert.equal(old.realms.sol.council.seats.provisioner,undefined);assert.equal(old.realms.sol.council.seats.marshal,'elara');assert.equal(old.realms.sol.innovations,100);
   command(old,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);assert.equal(old.realms.sol.council.seats.loremaster,'aldric');
@@ -163,7 +163,7 @@ console.log('V45 linear buildings and construction costs passed');
   for(const k of regions){
    const sites=effective.filter(s=>s.r===k),towns=sites.filter(s=>s.type==='town'),camps=sites.filter(s=>s.type==='barbarian');
    assert.equal(towns.length,count);
-   assert.equal(towns.reduce((n,s)=>n+world.site[s.id].pop,0),1800);
+   assert.equal(towns.reduce((n,s)=>n+world.site[s.id].pop,0),1300);
    assert.equal(resources.filter(s=>s.r===k).length,5-count);
    assert.equal(sites.filter(s=>s.type!=='land').length,6);
    assert.equal(camps.length,1);
@@ -188,8 +188,8 @@ console.log('V50 specialized income, linear bonuses and one-time Economy refund 
 // V51: randomized resources; exactly four sites and equal opening gold, independent of composition.
 const mixes=new Set();for(let i=1;i<=180;i++){
  const w=createModern(0,Math.imul(i,2654435761)>>>0),effective=MODERN_SITES.map(s=>({...s,...w.layout[s.id]})),byId=Object.fromEntries(effective.map(s=>[s.id,s]));
- for(const k of MODERN_REALMS){const own=effective.filter(s=>s.r===k),resources=own.filter(s=>['mine','forest','harbor'].includes(s.type));const n=t=>own.filter(s=>s.type===t).length;assert.equal(n('town'),3);assert.equal(n('farm'),2);assert.equal(n('watchtower'),3);assert.equal(resources.length,4);assert.equal(own.length,100);assert.equal(own.filter(s=>s.type!=='land').length,12);assert.ok(own.every(s=>!s.richMine));assert.equal(economyModern(w,k).gold,35);mixes.add(['mine','forest','harbor'].map(n).join(','));
- for(const r of resources){const old=w.site[r.id].owner;w.site[r.id].owner='mire';assert.equal(economyModern(w,k).gold,30);w.site[r.id].owner=old;}
+ for(const k of MODERN_REALMS){const own=effective.filter(s=>s.r===k),resources=own.filter(s=>['mine','forest','harbor'].includes(s.type));const n=t=>own.filter(s=>s.type===t).length;assert.equal(n('town'),3);assert.equal(n('farm'),2);assert.equal(n('watchtower'),3);assert.equal(resources.length,4);assert.equal(own.length,100);assert.equal(own.filter(s=>s.type!=='land').length,12);assert.ok(own.every(s=>!s.richMine));assert.equal(economyModern(w,k).gold,24);mixes.add(['mine','forest','harbor'].map(n).join(','));
+ for(const r of resources){const old=w.site[r.id].owner;w.site[r.id].owner='mire';assert.equal(economyModern(w,k).gold,21);w.site[r.id].owner=old;}
  const saved=JSON.parse(JSON.stringify(w));assert.deepEqual(saved.layout,w.layout);
  }
 }
@@ -197,7 +197,7 @@ assert.equal(mixes.size,15);console.log('V51 all 15 resource combinations, four 
 
 // V52: population never directly creates gold; existing research and building income are preserved.
 for(const [create,read,step] of [[createWorld,economy,advance],[createModern,economyModern,advanceModern]]){
- const w=create(0,1234);w.raids={};const before=read(w,'sol').gold;w.site.sol0.pop+=100000;assert.equal(read(w,'sol').gold,before);w.site.sol0.b.tradepost=3;assert.equal(read(w,'sol').gold,before+20);const stock=w.realms.sol.gold;step(w,3600000);assert.equal(w.realms.sol.gold,stock+before+20);
+ const w=create(0,1234);w.raids={};const before=read(w,'sol').gold;w.site.sol0.pop+=100000;assert.equal(read(w,'sol').gold,before);w.site.sol0.b.tradepost=3;assert.equal(read(w,'sol').gold,before+14);const stock=w.realms.sol.gold;step(w,3600000);assert.equal(w.realms.sol.gold,stock+before+14);
 }
 console.log('V52 population-independent gold and hourly credit passed');
 
@@ -209,10 +209,10 @@ console.log('V53 capital Trade Posts and starting stocks passed');
 
 // V54: starting treasury defaults migrate, but existing balances and custom defaults survive.
 const oldTreasury=globalThis.KingdomsV36.populationRules({startGold:3220});assert.equal(oldTreasury.startGold,1000);assert.equal(globalThis.KingdomsV36.populationRules({startGold:2480,startTimber:740}).startGold,1000);assert.equal(globalThis.KingdomsV36.populationRules({startGold:1500}).startGold,1500);assert.equal(globalThis.KingdomsV36.populationRules({...oldTreasury,startGold:3220}).startGold,3220);
-const existing=createModern(0,1234);existing.realms.sol.gold=4321;advanceModern(existing,0);assert.equal(existing.realms.sol.gold,4321);assert.equal(economyModern(existing,'sol').gold,35);
+const existing=createModern(0,1234);existing.realms.sol.gold=4321;advanceModern(existing,0);assert.equal(existing.realms.sol.gold,4321);assert.equal(economyModern(existing,'sol').gold,24);
 
 // V56: deterministic combat and Palace ownership, including existing saves.
 const B56=globalThis.KingdomsV36.deterministicBattle;
 for(const [a,d,wa,wd,as,ds] of [[100,100,1,1,0,5],[104,100,1,1,0,1],[105,100,1,1,1,0],[110,100,1,1,6,0],[200,100,1,1,96,0],[100,100,1.05,1,1,0],[1,0,1,1,1,0],[0,100,1,1,0,100]]){const r=B56(a,d,wa,wd);assert.equal(r.as,as);assert.equal(r.ds,ds);assert.equal(r.al+r.as,a);assert.equal(r.dl+r.ds,d);}
-for(const [create,read,act] of [[createWorld,economy,apply],[createModern,economyModern,applyModern]]){const w=create(0,1234),e=read(w,'sol'),other=read(w,'alder');assert.throws(()=>act(w,'sol','BUILD',{siteId:'sol0',building:'palace'},0));w.site.sol0.owner='alder';assert.equal(read(w,'alder').gold,other.gold+5+10);assert.equal(read(w,'alder').food,other.food+200+50);assert.equal(read(w,'sol').gold,e.gold-15);assert.equal(read(w,'sol').food,e.food-250);}
+for(const [create,read,act] of [[createWorld,economy,apply],[createModern,economyModern,applyModern]]){const w=create(0,1234),e=read(w,'sol'),other=read(w,'alder');assert.throws(()=>act(w,'sol','BUILD',{siteId:'sol0',building:'palace'},0));w.site.sol0.owner='alder';assert.equal(read(w,'alder').gold,other.gold+5+7);assert.equal(read(w,'alder').food,other.food+200+50);assert.equal(read(w,'sol').gold,e.gold-12);assert.equal(read(w,'sol').food,e.food-250);}
 console.log('V56 deterministic combat and Palace fixture passed');

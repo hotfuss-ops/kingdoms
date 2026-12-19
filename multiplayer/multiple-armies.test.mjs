@@ -1,3 +1,4 @@
+import {balanceFood} from '../qa/fixture57.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as legacy from './engine.mjs';
@@ -8,7 +9,7 @@ for (const [name,engine,route] of [['legacy',legacy,legacy.route],['modern',mode
   const w=engine.createWorld(0,1234);w.raids={};
   // Isolated fixture: Sunfield has been lost, with two friendly towns in range.
   const to='sol1';w.site[to].owner='mire';w.site[to].troops=20;w.site[to].b.barracks=0;
-  const second=name==='legacy'?'sol2':modern.campaignMap(w.mapVersion).sites.map(s=>({...s,...w.layout[s.id]})).filter(s=>s.id!=='sol0'&&s.id!==to&&w.site[s.id].owner==='sol'&&s.type!=='land').map(s=>({id:s.id,r:route(w,'sol',s.id,to)})).find(x=>x.r)?.id;assert.ok(second);w.site.sol0.troops=110;w.site[second].troops=15;
+  const second=name==='legacy'?'sol2':modern.campaignMap(w.mapVersion).sites.map(s=>({...s,...w.layout[s.id]})).filter(s=>s.id!=='sol0'&&s.id!==to&&w.site[s.id].owner==='sol'&&s.type!=='land').map(s=>({id:s.id,r:route(w,'sol',s.id,to)})).find(x=>x.r)?.id;assert.ok(second);w.site.sol0.troops=110;w.site[second].troops=15;balanceFood(engine,w,'sol');
   assert.ok(route(w,'sol','sol0',to));assert.ok(route(w,'sol',second,to));
   engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:80},0);
   engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:30},0);
@@ -38,7 +39,7 @@ for (const [name,engine,route] of [['legacy',legacy,legacy.route],['modern',mode
  });
  test(name+' follows up a failed attack with a second separately resolved battle',()=>{
   const w=engine.createWorld(0,1234);w.raids={};
-  const to='sol1';w.site[to].owner='mire';w.site[to].troops=20;w.site[to].b.barracks=0;w.site.sol0.troops=100;
+  const to='sol1';w.site[to].owner='mire';w.site[to].troops=20;w.site[to].b.barracks=0;w.site.sol0.troops=100;balanceFood(engine,w,'sol');
   const first=globalThis.KingdomsV36.deterministicBattle(10,20,1,1);
   const second=globalThis.KingdomsV36.deterministicBattle(90,first.ds,1,1);
   assert.equal(first.won,false);assert.equal(second.won,true);

@@ -1,3 +1,4 @@
+import {balanceFood} from '../qa/fixture57.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as legacy from './engine.mjs';
@@ -39,7 +40,7 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
  });
  test(name+' authoritative city combat uses defender fortifications only',()=>{
   for(const [fort,expected] of [[0,true],[1,false]]){
-   const w=e.createWorld(0,1234);w.raids={};w.site.sol1.owner='alder';w.site.sol1.troops=39;w.site.sol1.b.barracks=0;w.site.sol1.b.fortification=fort;w.site.sol0.troops=41;w.site.sol0.b.fortification=6;
+   const w=e.createWorld(0,1234);w.raids={};w.site.sol1.owner='alder';w.site.sol1.troops=39;w.site.sol1.b.barracks=0;w.site.sol1.b.fortification=fort;w.site.sol0.troops=41;w.site.sol0.b.fortification=6;balanceFood(e,w,'sol');balanceFood(e,w,'alder');
    e.apply(w,'sol','ATTACK',{from:'sol0',to:'sol1',n:41},0);
    const o=w.orders[0];e.advance(w,o.end);
    const battle=w.realms.sol.reports.find(r=>r.battle?.site==='sol1').battle;

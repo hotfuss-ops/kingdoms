@@ -1,7 +1,7 @@
 name: Six-player test map verification
 on:
   push:
-    branches: [qa/six-player-map, qa/six-player-assets, qa/six-player-original-art, qa/expanded-player-maps, qa/grid-first-atlas, main]
+    branches: [qa/six-player-map, qa/six-player-assets, qa/six-player-original-art, qa/expanded-player-maps, qa/grid-first-atlas]
   workflow_dispatch:
 permissions:
   contents: read

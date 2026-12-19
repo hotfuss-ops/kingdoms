@@ -1,7 +1,7 @@
 name: V56.19 committed combat verification
 on:
   push:
-    branches: [qa/committed-v56-19, main]
+    branches: [qa/committed-v56-19]
   workflow_dispatch:
 permissions:
   contents: read

@@ -48,7 +48,7 @@ for(const [v,n,neutral,count] of config){
    w.realms[k].research.logistics=10;assert.equal(E.logistics(w,k),8);assert.equal(E.expeditionRoute(w,k,origin.id,far.id),null);
    assert.equal(Object.values(w.site).filter(s=>s.owner===k).reduce((a,s)=>a+s.troops,0),400);
    const proj=E.view(w,k,0);assert.equal(proj.mapVersion,v);assert.equal(Object.keys(proj.site).length,count);assert.equal(proj.globalStats.length,n);
-   assert.equal(E.economy(w,k).gold,35);assert.equal(E.economy(w,k).food,600);
+   assert.equal(E.economy(w,k).gold,24);assert.equal(E.economy(w,k).food,600);
   }
   const old=E.createWorld(0,19);delete old.mapVersion;assert.equal(E.view(old,'sol',0).site.sol0.owner,'sol');
   assert.equal(Object.keys(E.view(w,realmKeys.at(-1),0).site).length,count);assert.equal(E.view(old,'sol',0).mapVersion,2);
