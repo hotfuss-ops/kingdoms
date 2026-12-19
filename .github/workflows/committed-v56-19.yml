@@ -1,0 +1,55 @@
+name: V56.19 committed combat verification
+on:
+  push:
+    branches: [qa/committed-v56-19, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check game.js
+          node --check map-realm.js
+          node --check multiplayer-client.js
+          node --test multiplayer/*.test.mjs qa/*.test.mjs
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Desktop/mobile and isolated multiplayer
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/realm-qa >/tmp/realm-worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node qa/realm-browser.mjs && node qa/committed-browser.mjs || { cat /tmp/realm-worker.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: committed-combat-screens
+          path: qa-screenshots
+          if-no-files-found: warn
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only deployed assets and Worker health
+        run: |
+          ready=0
+          for i in {1..30}; do
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' >/tmp/health && node -e "const h=require('fs').readFileSync('/tmp/health','utf8');const j=JSON.parse(h);if(j.warlordVersion!==1||j.borderMidpointVersion!==1||j.committedCombatVersion!==1||j.logisticsRescheduleVersion!==1||j.movementRange!==8||j.mapVersions.join(',')!=='2,9,10,11')process.exit(1)" && curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?v=56.19' | grep -q '56.19'; then ready=1;break;fi
+            sleep 10
+          done
+          test "$ready" = 1
+          cat /tmp/health
+          for host in 'https://kingdoms.swkraths89.workers.dev' 'https://hotfuss-ops.github.io/kingdoms'; do
+            for file in index.html styles.css game.js map-realm.js map-v36.js multiplayer-client.js assets/map-realm-5.webp assets/map-realm-6.webp assets/map-realm-8.webp; do
+              curl -fsS "$host/$file?v=56.19" -o /tmp/download
+              cmp "$file" /tmp/download
+            done
+          done

@@ -32,7 +32,7 @@ assert.ok(!view(iw,'frost',1.4*H).orders.some(o=>o.id==='synthetic'));
 assert.equal(iw.realms.alder.reports.filter(r=>r.category==='intelligence').length,1);
 advance(iw,4*H);assert.equal(iw.realms.alder.reports.filter(r=>r.category==='intelligence').length,1);
 const bw=createWorld(0,1234);bw.raids={};
-const candidate=SITES.filter(s=>s.r!=='sol'&&X[s.hex].neighbors.some(n=>X[n].region==='sol')).map(s=>({s,r:route(bw,'sol','sol0',s.id)})).find(x=>x.r);
+const candidate=SITES.filter(s=>s.r!=='sol'&&X[s.hex].neighbors.some(n=>X[n].region==='sol')).map(s=>({s,r:route(bw,'sol','sol0',s.id)})).find(x=>x.r&&x.r.legs.length<=8);
 bw.site.sol0.troops=1000000;apply(bw,'sol','ATTACK',{from:'sol0',to:candidate.s.id,n:999999},0);
 const attack=bw.orders.find(o=>o.type==='march');advance(bw,attack.end);
 assert.equal(bw.site[candidate.s.id].owner,'sol');const publicView=view(bw,'frost',attack.end);
@@ -40,7 +40,8 @@ assert.ok(publicView.worldEvents.some(x=>x.link.site===candidate.s.id));assert.o
 assert.ok(!publicView.reports.some(x=>x.battle?.site===candidate.s.id));assert.ok(Object.keys(bw.realms.sol.reports.find(x=>x.battle).battle.delta).length>0);
 const rw=createWorld(0,7);rw.raids={};
 const target=SITES.filter(s=>s.r==='alder'&&s.type==='town'&&s.id!=='alder0').map(s=>({s,r:route(rw,'alder','alder0',s.id)})).find(x=>x.r?.hexes.length>2);
-apply(rw,'alder','TRANSFER',{from:'alder0',to:target.s.id,n:10},0);
+// A transfer already underway before the range reduction remains valid and is revalidated on capture.
+rw.site.alder0.troops-=10;rw.orders.push({id:'preserved-transfer',owner:'alder',type:'transfer',from:'alder0',to:target.s.id,n:10,start:0,end:Math.round(target.r.hours*H),hexes:target.r.hexes,legs:target.r.legs,points:target.r.points});
 const transfer=rw.orders.find(o=>o.type==='transfer'),mid=transfer.hexes[1],tile=S[X[mid].site],neighbor=X[X[mid].neighbors[0]];
 rw.orders.push({id:'capture-test',owner:'sol',type:'march',from:neighbor.site,to:tile.id,n:1000000,start:0,end:1,hexes:[neighbor.id,mid],legs:[{hex:mid,hours:1/H,arrivalHours:1/H}],points:[[neighbor.x,neighbor.y],[X[mid].x,X[mid].y]]});
 advance(rw,1);assert.equal(rw.site[tile.id].owner,'sol');assert.ok(!rw.orders.some(o=>o.id===transfer.id));assert.ok(rw.realms.alder.reports.some(x=>x.msg.startsWith('Route blocked')));

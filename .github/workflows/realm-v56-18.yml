@@ -1,7 +1,7 @@
 name: V56.18 realm verification
 on:
   push:
-    branches: [qa/realm-v56-18, main]
+    branches: [qa/realm-v56-18]
   workflow_dispatch:
 permissions:
   contents: read
