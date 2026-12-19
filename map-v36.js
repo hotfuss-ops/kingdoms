@@ -131,8 +131,62 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   }
   return output;
  }
+
+ // A border is an ordered chain of shared hex edges, not a straight-line screen distance.
+ // Each endpoint is the unique triple of axial cells meeting at that vertex.
+ function borderChain(kingdom,partner,sites,hexes){
+  const ds=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]],id=(q,r)=>'h'+q+'_'+r;
+  const byHex=new Map(sites.map(s=>[s.hex,s])),hBy=new Map(hexes.map(h=>[h.id,h]));
+  const edges=[],ends=new Map();
+  for(const s of sites){if(s.r!==kingdom)continue;const h=hBy.get(s.hex);if(!h)continue;
+   for(let i=0;i<6;i++){const [dq,dr]=ds[i],neighbor=id(h.q+dq,h.r+dr);
+    if(byHex.get(neighbor)?.r!==partner)continue;
+    const corner=j=>{const [cx,cy]=ds[(j+6)%6];return [h.id,neighbor,id(h.q+cx,h.r+cy)].sort().join('|');};
+    const edge={site:s.id,v:[corner(i-1),corner(i+1)],ix:edges.length};edges.push(edge);
+    for(const v of edge.v){if(!ends.has(v))ends.set(v,[]);ends.get(v).push(edge);}
+   }
+  }
+  const unseen=new Set(edges),chains=[];
+  while(unseen.size){const seed=unseen.values().next().value,component=[],todo=[seed];unseen.delete(seed);
+   for(const e of todo){component.push(e);for(const v of e.v)for(const a of ends.get(v))if(unseen.delete(a))todo.push(a);}
+   const endpoint=component.flatMap(e=>e.v).filter(v=>ends.get(v).length===1).sort()[0]??component.flatMap(e=>e.v).sort()[0];
+   const todoSet=new Set(component),chain=[];let v=endpoint;
+   while(todoSet.size){const e=ends.get(v).filter(e=>todoSet.has(e)).sort((a,b)=>a.ix-b.ix)[0];if(!e)break;todoSet.delete(e);chain.push(e.site);v=e.v[0]===v?e.v[1]:e.v[0];}
+   // A shared border normally is a path or loop; keep any exceptional disconnected branch as a separate candidate.
+   if(chain.length)chains.push(chain);
+   for(const e of todoSet)chains.push([e.site]);
+  }
+  const chain=chains.sort((a,b)=>b.length-a.length||a[0].localeCompare(b[0]))[0]??[];
+  return [...new Set(chain)];
+ }
+ function placeBorderWatchtowers(sites,hexes,regions,realms=playerKeys){
+  const byHex=new Map(sites.map(s=>[s.hex,s])),hBy=new Map(hexes.map(h=>[h.id,h])),byId=new Map(sites.map(s=>[s.id,s]));
+  const playerSet=new Set(realms),result=[];
+  for(const k of realms){const region=sites.filter(s=>s.r===k),old=region.filter(s=>s.type==='watchtower');
+   if(old.length!==3)throw Error('Expected three watchtowers for '+k);
+   // All previous towers become eligible empty border cells, so they cannot bias the midpoint.
+   for(const s of old)Object.assign(s,{type:'land',name:'Open land',pop:0,def:0,border:undefined});
+   const partners=[...new Set(region.flatMap(s=>(hBy.get(s.hex)?.neighbors||[]).map(id=>byHex.get(id)?.r)))].filter(p=>p&&p!==k&&!playerSet.has(p));
+   const chains=partners.map(p=>({p,chain:borderChain(k,p,sites,hexes)})).filter(c=>c.chain.length).sort((a,b)=>b.chain.length-a.chain.length||a.p.localeCompare(b.p));
+   // Prefer three distinct neutral frontiers; only use another segment on a shared frontier if fewer than three exist.
+   if(chains.length<3)throw Error('Expected three neutral frontiers for '+k);
+   const used=new Set();
+   for(const {p,chain} of chains.slice(0,3)){
+    const middle=(chain.length-1)/2;
+    const ranked=chain.map((id,i)=>({s:byId.get(id),i})).filter(({s})=>s.type==='land'&&!used.has(s.id))
+      .sort((a,b)=>Math.abs(a.i-middle)-Math.abs(b.i-middle)||Number(['mountain','river'].includes(hBy.get(a.s.hex)?.terrain))-Number(['mountain','river'].includes(hBy.get(b.s.hex)?.terrain))||a.s.id.localeCompare(b.s.id));
+    const choice=ranked[0];if(!choice)throw Error('No empty border cell for '+k+' / '+p);
+    const dst=choice.s;Object.assign(dst,{type:'watchtower',name:regions[p].name+' Watchtower',pop:0,def:50,border:p});used.add(dst.id);
+    result.push({kingdom:k,partner:p,site:dst.id,index:choice.i,borderHexes:chain.length,offset:Math.abs(choice.i-middle)});
+   }
+  }
+  return result;
+ }
+ function warlordAttackMultiplier(council){return ['aldric','elara'].includes(council?.seats?.marshal)?1.15:1;}
+
  function campaignLayout(sites,hexes,regions,input={},random=Math.random,options={}){
   const original=sites,realms=options.realms??playerKeys;sites=options.preserveGeography?sites.map(s=>({...s})):balancedCampaignSites(sites,hexes,regions);
+  placeBorderWatchtowers(sites,hexes,regions,realms);
   const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation,realms),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
   // V51: four independently drawn resource types, with no minimum of any one type.
   // Prefer existing resource positions; harbors use open-water edges.
@@ -231,6 +285,6 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warlordAttackMultiplier,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();

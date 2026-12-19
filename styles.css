@@ -673,3 +673,28 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .strategy-layout #content .citysum{grid-row:1;grid-column:1}
 .strategy-layout #content .city-right{grid-row:1;grid-column:2}
 .strategy-layout #content .city-yields{grid-row:2;grid-column:1/-1;justify-content:flex-start;padding:0 0 3px}
+
+/* Continue: two peer campaign types; multiplayer is the default. */
+.continue-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px;padding:4px;border:1px solid rgba(204,179,128,.25);border-radius:6px;background:#171d1a}
+.continue-tabs .action{margin:0;text-align:center;min-height:36px;border:1px solid transparent;background:transparent;color:#c7c5b7}
+.continue-tabs .continue-active{background:#d4bd87;color:#202720;border-color:#d4bd87;font-weight:700}
+#menuMultiplayer .save-row{margin:7px 0}
+#menuMultiplayer .save-detail{min-width:0;overflow-wrap:anywhere}
+#menuMultiplayer select{width:100%;padding:10px 12px;color:#e8dfc7;background:#242d28;border:1px solid #625b48;border-radius:4px}
+@media(max-width:600px){.continue-tabs .action{font-size:.85rem}#menuMultiplayer .save-row{flex-wrap:wrap}#menuMultiplayer .save-detail{flex-basis:100%}}
+
+/* Campaign controls share the existing muted gold and charcoal palette. */
+#menuMultiplayer .account-row{align-items:center;text-align:left;gap:12px}
+#menuMultiplayer .account-row .save-detail{flex:1 1 190px}
+#menuMultiplayer .account-row form{flex:1 1 185px;min-width:0;gap:6px}
+#menuMultiplayer .menu-actions input:not([type=checkbox]),#menuMultiplayer .menu-actions select{
+ width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;
+ background:#161d19;color:#e3ddcb;border:1px solid #536050;border-radius:4px;
+ font:inherit;min-height:36px;color-scheme:dark
+}
+#menuMultiplayer .menu-actions input::placeholder{color:#999c8e}
+#menuMultiplayer .menu-actions input:focus,#menuMultiplayer .menu-actions select:focus{outline:2px solid #d4bd87;outline-offset:1px}
+#menuMultiplayer .account-row .menu-button{font-size:14px;padding:8px 10px;min-height:36px;text-align:center}
+@media(max-width:600px){
+ #menuMultiplayer .account-row .save-detail,#menuMultiplayer .account-row form{flex-basis:100%}
+}
