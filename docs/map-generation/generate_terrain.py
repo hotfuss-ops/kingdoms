@@ -286,5 +286,13 @@ if __name__=='__main__':
    if i>=4 and best and all(x['river_hexes']>0 for x in best[1]['metrics']['obstacle_sectors']):break
   except (AssertionError,ValueError) as e:print('retry',seed+i,repr(e),flush=True)
  if not best:raise SystemExit('No validated terrain plan')
+ # Final artwork footprints use the updated owner-approved 5–8-hex rule.
+ from refine_terrain_groups import refine
+ for j in range(60):
+  try:
+   final_plan=refine(json.loads(json.dumps(best[1])),seed+j);break
+  except (AssertionError,ValueError):continue
+ else:raise SystemExit('No validated cohesive final terrain plan')
+ best=(best[0],final_plan)
  Path(out).write_text(json.dumps(best[1],separators=(',',':')))
  print('FINAL',len(data['playerKeys']),best[1]['metrics']['terrain_counts'],best[1]['metrics']['components'],flush=True)
