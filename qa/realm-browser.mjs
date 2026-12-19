@@ -35,6 +35,15 @@ try{
   if(n!==3)assert.equal(a.art,'assets/map-realm-'+n+'.webp');
   assert.ok((await p.request.get(base+'/'+a.art)).ok());
   await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
+  const borders=await p.evaluate(()=>{
+   const layer=()=>document.querySelector('#persistentMap [data-region-boundaries="starting"]'), original=layer().outerHTML;
+   const expected=hexes.flatMap(h=>h.neighbors.filter(id=>h.id<id&&h.region!==hexBy[id].region).map(id=>h.id+'|'+id)).sort(), actual=[...layer().querySelectorAll('line')].map(e=>e.dataset.boundaryEdge).sort();
+   const saved=JSON.parse(JSON.stringify(state)),s=sites.find(s=>s.type!=='land'&&state.site[s.id].owner!==myRealm&&!playerRealms.has(s.r)),fill=()=>document.getElementById('hex-'+s.hex).getAttribute('fill'),before=fill();
+   state.site[s.id].owner=myRealm;repaintLocalTerritory();render();const after=fill(),unchanged=layer().outerHTML===original;
+   state=saved;render();return {expected,actual,before,after,unchanged,restored:layer().outerHTML===original};
+  });
+  assert.deepEqual(borders.actual,borders.expected);assert.ok(borders.actual.length);assert.notEqual(borders.before,borders.after);assert.ok(borders.unchanged);assert.ok(borders.restored);console.log('Fixed starting region borders after simulated capture',n,borders.actual.length);
+  assert.match(await p.locator('.resourcelegend').innerText(),/Black borders · original regions/);
   await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
   await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
   const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as,expected:KingdomsV36.deterministicBattle(100,100,1.05*1.15,1).as};});

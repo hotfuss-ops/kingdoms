@@ -16,5 +16,8 @@ Read [docs/DEVELOPER-HANDOVER.md](docs/DEVELOPER-HANDOVER.md) before answering o
 - For map changes, preserve all saved worlds and art. Prioritize consolidated, natural region shapes over unnecessarily exact area equality; retain neutral size tolerance, settlement count, regional distance balance, connectivity and player economic sites. Verify map compactness and inspect screenshots before merging.
 - Do the requested work in the current turn wherever possible. If a capability actually fails, state the specific attempted action and result, and continue through alternate supported paths before reporting a blocker.
 
+## Fixed original-region borders
+- Bold black map lines denote the original campaign region geometry (`hex.region`, including saved layout assignments), permanently. Never calculate these lines from current ownership or pressure. Conquests and pressure repaint the colored hex fills only; unclaimed hexes must not create black outlines. Keep this true for all map sizes and existing saves, with a browser regression checking identical original-region borders before and after a capture.
+
 ## UI presentation standard
 - Prefer compact, scannable aligned columns for comparable values: one Current / Upgraded header per table, plain icon + number, no repeated stacked labels or decorative stat pills. Use the same semantic metricIcon artwork across screens; use siteArtwork for resource types. Confirmations should show only decision-critical information (construction: gold cost and time). Keep territory labels centered in available space and restrained on screen at all zoom levels. Never expose private multiplayer information for presentation. Check actual desktop and mobile screenshots before merging visual changes.
