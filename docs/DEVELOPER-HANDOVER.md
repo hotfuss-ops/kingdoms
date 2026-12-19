@@ -1,4 +1,8 @@
 # Kingdoms developer handover
+
+## 19 Dec 2026 — larger major biomes and decorative landmark standard (draft only)
+Owner requested at least twice the snow, desert and swampland area in each new map. Design-only v4 grid plans: 5p 64/78/62; 6p 62/86/50; 8p 82/90/50 snow/desert/swamp hexes respectively; all remain single connected footprints, with water geometry, political regions, allocated sites, mountains, forests and rivers unchanged. The updated new-map default is roughly 40–100 hexes for each of these biomes, replacing the former 20–50 guidance. The design generator uses `docs/map-generation/expand_biomes.py` after cohesive terrain refinement. Six decorative-only landmark placements per draft (desert tower, two windmills, two temple ruins, offshore lighthouse) are assigned in grid metadata before art, never gameplay locations. No game runtime/map assets or active campaigns changed; owner approval of art remains required.
+
 Updated 2026-12-18. Current frontend checkpoint: [b1ca5fa](https://github.com/hotfuss-ops/kingdoms/commit/b1ca5fae3081c198547e82a54d483a47caba4283). Read the latest checkpoint and dated logs; historical sections retain superseded formulas for context.
 
 ## Owner-mandated default map creation procedure — 19 December 2026
