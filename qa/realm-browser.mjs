@@ -31,7 +31,7 @@ try{
   await p.getByRole('button',{name:/^Test Mode/}).click();await p.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();
   await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
   const a=await p.evaluate(()=>({v:mapVersion,n:playerRealms.size,tiles:sites.length,range:logisticsRange(),art:currentTerrainArt(),as:battleModel(100,100).as,ds:battleModel(100,100).ds}));
-  assert.equal(a.v,v);assert.equal(a.n,n);assert.equal(a.tiles,count);assert.equal(a.range,8);assert.equal(a.ds,0);
+  assert.equal(a.v,v);assert.equal(a.n,n);assert.equal(a.tiles,count);assert.equal(a.range,8);assert.equal(a.ds,0);const terrain=await p.evaluate(()=>{const cost=t=>travelHours({terrain:t,road:false,travelModifiers:[]}),pair=sites.filter(s=>s.r===myRealm&&s.type!=='land').map(origin=>({origin,target:sites.find(s=>s.type!=='land'&&s.id!==origin.id&&route(origin.id,s.id)?.legs.some(l=>['forest','mountain'].includes(hexBy[l.hex].terrain)))})).find(x=>x.target),r=pair&&route(pair.origin.id,pair.target.id);return {costs:['grassland','forest','mountain','river','marsh','snow','desert'].map(cost),legs:r?.legs.map(l=>[l.hours,cost(hexBy[l.hex].terrain)]),hours:r?.hours};});assert.deepEqual(terrain.costs,[2,2.5,3,2,2,2,2]);assert.ok(terrain.legs?.length);assert.ok(terrain.legs.every(([a,b])=>a===b));assert.equal(terrain.hours,terrain.legs.reduce((s,[h])=>s+h,0));
   if(n!==3)assert.equal(a.art,'assets/map-realm-'+n+'-ink.webp');
   assert.ok((await p.request.get(base+'/'+a.art)).ok());
   await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
