@@ -5,7 +5,7 @@ async function call(path,body,token){
  const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
  const data=await r.json();assert.ok(r.ok,path+' '+r.status+' '+JSON.stringify(data).slice(0,400));return data;
 }
-const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11]);assert.equal(health.warlordVersion,1);
+const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11]);assert.equal(health.warlordVersion,2);
 const browser=await chromium.launch(),errors=[];
 async function pageFor(viewport){
  const p=await browser.newPage({viewport});p.on('pageerror',e=>errors.push(e.message));
@@ -48,7 +48,8 @@ try{
   await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
   if(n!==3){await p.evaluate(()=>{focusMap(myRealm+'0');setMapZoom(3)});await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/map-'+n+'-zoom.png'});}
   const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as,expected:KingdomsV36.deterministicBattle(100,100,1.05*1.15,1).as};});
-  assert.ok(Math.abs(b.attack-1.05*1.15)<1e-8);assert.equal(b.defense,1.05);assert.equal(b.survivors,b.expected);
+  assert.ok(Math.abs(b.attack-1.05*1.15)<1e-8);assert.ok(Math.abs(b.defense-1.05*1.15)<1e-8);assert.equal(b.survivors,b.expected);
+  if(n===3){await p.evaluate(()=>tab('Kingdom Council'));assert.match(await p.locator('#advisor-marshal').innerText(),/\+15% attack \/ defense/);await p.screenshot({path:'qa-screenshots/warmaster-council-desktop.png'});}
   await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));
   await p.close();console.log('Browser map',n,'passed');
   const c=await call('/api/games',{name:'Realm QA '+n,mapVersion:v,temporary:true}),id=c.lobby.id,path='/api/games/'+id,t=c.sessionToken;

@@ -285,7 +285,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   }
   return result;
  }
- function warlordAttackMultiplier(council){return ['aldric','elara'].includes(council?.seats?.marshal)?1.15:1;}
+ function warmasterCombatMultiplier(council){return ['aldric','elara'].includes(council?.seats?.marshal)?1.15:1;}
 
  function campaignLayout(sites,hexes,regions,input={},random=Math.random,options={}){
   const original=sites,realms=options.realms??playerKeys;sites=options.preserveGeography?sites.map(s=>({...s})):balancedCampaignSites(sites,hexes,regions);
@@ -388,6 +388,6 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warlordAttackMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();

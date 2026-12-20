@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../multiplayer/engine-v36.mjs';
+import * as Legacy from '../multiplayer/engine.mjs';
+import {SITES as legacySites} from '../multiplayer/world-v30.mjs';
+import {balanceFood} from './fixture57.mjs';
+const G=globalThis.KingdomsV36,H=E.H;
+const result=f=>[f.won,f.as,f.ds];
+test('legacy saved campaigns: a defender appointment during an attack changes forecast and arrival',()=>{
+ const w=Legacy.createWorld(0,1234);w.raids={};
+ const pair=legacySites.filter(s=>s.r==='sol'&&s.type==='town').map(from=>({from,to:legacySites.find(s=>s.r!=='sol'&&['town','mine','harbor','forest'].includes(s.type)&&Legacy.route(w,'sol',from.id,s.id)?.legs.length<=8)})).find(x=>x.to);
+ assert.ok(pair);const {from,to}=pair;w.site[from.id].troops=100;w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[to.id].b={barracks:0,academy:0,granary:0,tradepost:0,fortification:0};
+ balanceFood(Legacy,w,'sol');balanceFood(Legacy,w,'alder');
+ Legacy.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:100},0);const o=w.orders.find(x=>x.type==='march'),first=Legacy.view(w,'sol',0).orders.find(x=>x.id===o.id).forecast;
+ const at=Math.min(H/2,o.end/2);Legacy.advance(w,at);
+ Legacy.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},at);const updated=Legacy.view(w,'sol',at).orders.find(x=>x.id===o.id).forecast;
+ assert.deepEqual(result(first),result(G.deterministicBattle(100,100,1,1)));
+ assert.deepEqual(result(updated),result(G.deterministicBattle(100,100,1,1.15)));
+ assert.notDeepEqual(result(updated),result(first));Legacy.advance(w,o.end);
+ const actual=w.realms.sol.reports.find(x=>x.battle?.site===to.id).battle;
+ assert.deepEqual(result(actual),result(updated));
+});
+test('reciprocal marches: defender Warmaster is applied after dispatch to encounter forecast and battle',()=>{
+ const w=E.createWorld(0,4321);w.raids={};const S=E.campaignMap(2).sites.map(s=>({...s,...w.layout[s.id]}));
+ const from=S.find(s=>s.type==='watchtower'&&s.r==='sol'),to=S.find(s=>s.type==='town'&&s.r!=='sol'&&E.expeditionRoute(w,'sol',from.id,s.id)?.hours>=4);assert.ok(to);
+ w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[from.id].troops=160;balanceFood(E,w,'sol');balanceFood(E,w,'alder');
+ E.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:150},0);E.advance(w,H);E.apply(w,'alder','ATTACK',{from:to.id,to:from.id,n:100},H);
+ const a=w.orders.find(o=>o.owner==='sol'&&o.type==='march'),d=w.orders.find(o=>o.owner==='alder'&&o.type==='march'),e=G.nextEncounter(w.orders,H);assert.equal(e.attacker.id,a.id);assert.equal(e.defender.id,d.id);assert.ok(e.at>H);
+ w.intel.sol[d.id]=H;w.intel.alder[a.id]=H;
+ const first=E.view(w,'sol',H).orders.find(o=>o.id===a.id).forecast;assert.equal(first.kind,'encounter');
+ E.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},H);const f=E.view(w,'sol',H).orders.find(o=>o.id===a.id).forecast;
+ assert.deepEqual(result(first),result(G.deterministicBattle(150,100,1,1)));
+ assert.deepEqual(result(f),result(G.deterministicBattle(150,100,1,1.15)));
+ assert.notDeepEqual(result(f),result(first));E.advance(w,e.at);
+ const actual=w.realms.sol.reports.find(x=>x.battle?.encounter).battle;
+ assert.deepEqual(result(actual),result(f));
+});

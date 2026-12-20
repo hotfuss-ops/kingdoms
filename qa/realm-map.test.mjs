@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {balanceFood} from './fixture57.mjs';
 import {existsSync} from 'node:fs';
 import * as E from '../multiplayer/engine-v36.mjs';
 import * as Legacy from '../multiplayer/engine.mjs';
@@ -65,11 +66,11 @@ test('legacy saved lobby and mapless world retain original compatibility',()=>{
  const l=L.createLobby('game','p','player','token',0);delete l.mapVersion;
  assert.equal(L.lobbyView(l,'token').mapVersion,2);assert.equal(L.lobbyView(l,'token').maxPlayers,3);
  assert.throws(()=>L.createLobby('game','p','player','token',0,null,8));
- assert.equal(G.warlordAttackMultiplier({seats:{marshal:'aldric'}}),1.15);
- assert.equal(G.warlordAttackMultiplier({seats:{marshal:'elara'}}),1.15);
- assert.equal(G.warlordAttackMultiplier({seats:{treasurer:'aldric'}}),1);
+ assert.equal(G.warmasterCombatMultiplier({seats:{marshal:'aldric'}}),1.15);
+ assert.equal(G.warmasterCombatMultiplier({seats:{marshal:'elara'}}),1.15);
+ assert.equal(G.warmasterCombatMultiplier({seats:{treasurer:'aldric'}}),1);
 });
-test('real server combat: active Warlord applies +15% on attack only, defense unaffected, evaluated on arrival',()=>{
+test('real server combat: active Warmaster applies +15% on both sides, evaluated on arrival',()=>{
  for(const version of [2,9,10,11]){
   function run(attack,defend,appoint=false){
    const w=E.createWorld(0,1234,{},version);w.raids={};const m=E.campaignMap(version),sites=m.sites.map(s=>({...s,...w.layout[s.id]}));
@@ -77,16 +78,25 @@ test('real server combat: active Warlord applies +15% on attack only, defense un
    const from=sites.find(s=>s.r==='sol'&&s.type==='watchtower');
    const to=sites.find(s=>s.r!=='sol'&&s.type!=='land'&&E.expeditionRoute(w,'sol',from.id,s.id));assert.ok(to);
    w.site[from.id].troops=100;w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[to.id].b={barracks:0,academy:0,granary:0,tradepost:0,fortification:0};
+   balanceFood(E,w,'sol');balanceFood(E,w,'alder');
    if(attack&&!appoint)E.apply(w,'sol','COUNCIL',{role:'marshal',id:'aldric'},0);
-   if(defend)E.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},0);
+   if(defend&&!appoint)E.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},0);
    E.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:100},0);
-   if(attack&&appoint)E.apply(w,'sol','COUNCIL',{role:'marshal',id:'aldric'},0);
-   const order=w.orders.find(o=>o.type==='march');E.advance(w,order.end);
+   const order=w.orders.find(o=>o.type==='march'),at=appoint?Math.min(H/2,order.end/2):0;
+   const before=E.view(w,'sol',0).orders.find(x=>x.id===order.id).forecast;
+   if(appoint)E.advance(w,at);
+   if(attack&&appoint)E.apply(w,'sol','COUNCIL',{role:'marshal',id:'aldric'},at);
+   if(defend&&appoint)E.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},at);
+   const f=E.view(w,'sol',at).orders.find(x=>x.id===order.id).forecast;
+   if(appoint&&defend&&!attack)assert.notDeepEqual([f.won,f.as,f.ds],[before.won,before.as,before.ds]);
+   E.advance(w,order.end);
    const battle=w.realms.sol.reports.find(r=>r.battle?.site===to.id).battle;
+   assert.deepEqual([f.won,f.as,f.ds],[battle.won,battle.as,battle.ds]);
    return [battle.won,battle.as,battle.ds];
   }
   assert.deepEqual(run(false,false),[false,0,5]);
-  assert.deepEqual(run(false,true),[false,0,5]);
-  assert.deepEqual(run(true,false),[true,9,0]);assert.deepEqual(run(true,true,true),[true,9,0]);
+  assert.deepEqual(run(false,true),[false,0,18]);
+  assert.deepEqual(run(false,true,true),[false,0,18]);
+  assert.deepEqual(run(true,false),[true,9,0]);assert.deepEqual(run(true,true,true),[false,0,5]);
  }
 });
