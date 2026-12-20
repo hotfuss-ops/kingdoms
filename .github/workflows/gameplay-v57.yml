@@ -1,7 +1,7 @@
 name: V57 gameplay verification
 on:
   push:
-    branches: [qa/gameplay-v57, qa/fixed-region-v57-1, qa/five-player-ink, main]
+    branches: [qa/gameplay-v57, qa/fixed-region-v57-1, qa/five-player-ink, qa/larger-maps-ink, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,17 +42,17 @@ jobs:
         run: |
           ready=0
           for i in {1..30}; do
-            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' >/tmp/health && node -e "const h=require('fs').readFileSync('/tmp/health','utf8');const j=JSON.parse(h);if(j.economyVersion!==57||j.territorialPressureVersion!==1||j.midPathCombatVersion!==1||j.provisioningVersion!==1||j.settlementTierVersion!==7||j.warlordVersion!==1||j.borderMidpointVersion!==1||j.committedCombatVersion!==1||j.logisticsRescheduleVersion!==1||j.movementRange!==8||j.mapVersions.join(',')!=='2,9,10,11')process.exit(1)" && curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?v=57.2' | grep -q 'map-realm.js?v=57.2'; then ready=1;break;fi
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' >/tmp/health && node -e "const h=require('fs').readFileSync('/tmp/health','utf8');const j=JSON.parse(h);if(j.economyVersion!==57||j.territorialPressureVersion!==1||j.midPathCombatVersion!==1||j.provisioningVersion!==1||j.settlementTierVersion!==7||j.warlordVersion!==1||j.borderMidpointVersion!==1||j.committedCombatVersion!==1||j.logisticsRescheduleVersion!==1||j.movementRange!==8||j.mapVersions.join(',')!=='2,9,10,11')process.exit(1)" && curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?v=57.3' | grep -q 'map-realm.js?v=57.3' && curl -fsS 'https://kingdoms.swkraths89.workers.dev/?v=57.3' | grep -q 'map-realm.js?v=57.3'; then ready=1;break;fi
             sleep 10
           done
           test "$ready" = 1
           cat /tmp/health
           for host in 'https://kingdoms.swkraths89.workers.dev' 'https://hotfuss-ops.github.io/kingdoms'; do
-            for file in index.html styles.css game.js map-realm.js map-v36.js multiplayer-client.js assets/map-realm-5-ink.webp assets/map-realm-6.webp assets/map-realm-8.webp; do
+            for file in index.html styles.css game.js map-realm.js map-v36.js multiplayer-client.js assets/map-realm-5-ink.webp assets/map-realm-6-ink.webp assets/map-realm-8-ink.webp; do
               path="$file"
               if [ "$file" = index.html ]; then path=""; fi
               echo "Verifying $host/$path"
-              curl -fsSL "$host/$path?v=57.2" -o /tmp/download
+              curl -fsSL "$host/$path?v=57.3" -o /tmp/download
               cmp "$file" /tmp/download
             done
           done
