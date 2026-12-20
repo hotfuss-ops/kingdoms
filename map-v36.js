@@ -311,6 +311,22 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   }
   for(const k of Object.keys(regions).filter(k=>!realms.includes(k))){
    const count=campaignSettlementCount(cfg.neutralSettlementsMin,cfg.neutralSettlementsMax,random);
+   if(options.symmetric){
+    // Keep the five planned civilian/economic pressure sources, varying only their types.
+    const anchors=sites.filter(s=>s.r===k&&['town','mine','harbor','forest','farm'].includes(s.type));
+    if(anchors.length!==5)throw Error('Expected five planned anchors in '+k);
+    const canTown=s=>['grassland','hill','hills','coast','snow','desert','settlement'].includes(byHex[s.hex].terrain);
+    const ranked=anchors.filter(canTown).sort((a,b)=>Number(b.type==='town')-Number(a.type==='town')||b.pop-a.pop||a.id.localeCompare(b.id));
+    if(ranked.length<count)throw Error('Missing compatible planned settlement in '+k);
+    const towns=ranked.slice(0,count),allocation=campaignPopulationAllocation(cfg.neutralPopulation,count,cfg.neutralPopulationVariation,random);
+    towns.forEach((s,i)=>{pops[s.id]=allocation[i];layout[s.id]={type:'town',name:s.type==='town'?s.name:regions[k].name+' Village '+(i+1),r:k,neutralResource:false};});
+    let resourceIndex=0;
+    for(const s of anchors.filter(s=>!towns.includes(s))){
+     const type=s.type==='harbor'||byHex[s.hex].neighbors.length<6?'harbor':s.type==='forest'||byHex[s.hex].terrain==='forest'?'forest':'mine';
+     layout[s.id]={type,name:regions[k].name+' '+({mine:'Mine',harbor:'Harbor',forest:'Logging Camp'}[type])+' '+(++resourceIndex),r:k,neutralResource:true};
+    }
+    continue;
+   }
    const towns=sites.filter(s=>s.r===k&&s.type==='town').sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id));
    while(towns.length>count){const s=towns.pop();layout[s.id]={type:'land',name:'Open land'};}
    while(towns.length<count){
@@ -391,3 +407,4 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
 globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
+

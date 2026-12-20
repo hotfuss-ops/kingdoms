@@ -8,6 +8,7 @@
 !/map-expanded.js
 !/map-atlas.js
 !/map-realm.js
+!/map-symmetric.js
 !/global-stats.js
 !/savegames.js
 !/multiplayer-client.js
@@ -16,3 +17,4 @@
 !/assets/*.jpg
 !/assets/*.webp
 !/assets/*.png
+

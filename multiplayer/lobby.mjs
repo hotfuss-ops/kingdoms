@@ -1,6 +1,6 @@
 export const KINGDOMS=Object.freeze(['sol','alder','frost']);
 export const MAX_PLAYERS=3; // legacy/default lobby; selected map determines its actual limit
-export const CAMPAIGN_MAPS=Object.freeze({2:KINGDOMS,9:Object.freeze(['sol','alder','frost','gild','mire']),10:Object.freeze(['sol','alder','frost','azure','gild','mire']),11:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron'])});
+export const CAMPAIGN_MAPS=Object.freeze({2:KINGDOMS,9:Object.freeze(['sol','alder','frost','gild','mire']),10:Object.freeze(['sol','alder','frost','azure','gild','mire']),11:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron']),12:KINGDOMS,13:Object.freeze(['sol','alder','frost','gild','mire']),14:Object.freeze(['sol','alder','frost','azure','gild','mire']),15:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron'])});
 export function validMapVersion(v){return Number.isInteger(v)&&Object.hasOwn(CAMPAIGN_MAPS,v);}
 const seats=lobby=>CAMPAIGN_MAPS[lobby.mapVersion??2];
 export class LobbyError extends Error {
@@ -54,3 +54,4 @@ export function lobbyView(lobby,hash){
   const me=member(lobby,hash);
   return {id:lobby.id,mapVersion:lobby.mapVersion??2,maxPlayers:seats(lobby).length,kingdoms:seats(lobby),status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
 }
+

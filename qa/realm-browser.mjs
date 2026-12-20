@@ -5,7 +5,7 @@ async function call(path,body,token){
  const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
  const data=await r.json();assert.ok(r.ok,path+' '+r.status+' '+JSON.stringify(data).slice(0,400));return data;
 }
-const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11]);assert.equal(health.warlordVersion,2);
+const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11,12,13,14,15]);assert.deepEqual(health.newMapVersions,[12,13,14,15]);assert.equal(health.kingdomBorderVersion,1);assert.equal(health.warlordVersion,2);
 const browser=await chromium.launch(),errors=[];
 async function pageFor(viewport){
  const p=await browser.newPage({viewport});p.on('pageerror',e=>errors.push(e.message));
@@ -26,7 +26,7 @@ try{
  for(const [w,h] of [[1440,900],[390,844]]){
   const p=await pageFor({width:w,height:h});await menu(p);await p.screenshot({path:'qa-screenshots/continue-'+w+'.png'});await p.close();
  }
- for(const [v,n,count] of [[2,3,912],[9,5,1520],[10,6,1688],[11,8,2160]]){
+ for(const [v,n,count] of [[12,3,912],[13,5,1520],[14,6,1688],[15,8,2160]]){
   const p=await pageFor({width:1440,height:900});
   await p.getByRole('button',{name:/^Test Mode/}).click();await p.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();
   await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
@@ -36,14 +36,15 @@ try{
   assert.ok((await p.request.get(base+'/'+a.art)).ok());
   await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
   const borders=await p.evaluate(()=>{
-   const layer=()=>document.querySelector('#persistentMap [data-region-boundaries="starting"]'), original=layer().outerHTML;
-   const expected=hexes.flatMap(h=>h.neighbors.filter(id=>h.id<id&&h.region!==hexBy[id].region).map(id=>h.id+'|'+id)).sort(), actual=[...layer().querySelectorAll('line')].map(e=>e.dataset.boundaryEdge).sort();
-   const saved=JSON.parse(JSON.stringify(state)),s=sites.find(s=>s.type!=='land'&&state.site[s.id].owner!==myRealm&&!playerRealms.has(s.r)),fill=()=>document.getElementById('hex-'+s.hex).getAttribute('fill'),before=fill();
-   state.site[s.id].owner=myRealm;repaintLocalTerritory();render();const after=fill(),unchanged=layer().outerHTML===original;
-   state=saved;render();return {expected,actual,before,after,unchanged,restored:layer().outerHTML===original};
+   const layer=()=>document.querySelector('#persistentMap [data-region-boundaries="kingdom"]');
+   const expected=()=>{const dirs=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]],edges=new Set();for(const h of hexes){const k=ownerOf(h);if(!playerRealms.has(k))continue;for(const [q,r] of dirs){const id='h'+(h.q+q)+'_'+(h.r+r),n=hexBy[id];if(n&&ownerOf(n)===k)continue;edges.add([h.id,id].sort().join('|'));}}return [...edges].sort();};
+   const actual=()=>[...layer().querySelectorAll('line')].map(e=>e.dataset.boundaryEdge).sort();
+   const before=actual(),expectedBefore=expected(),names=()=>[...document.querySelectorAll('#persistentMap .neutral-region-label')].map(e=>e.dataset.realm).sort(),labels=names();
+   const saved=JSON.parse(JSON.stringify(state)),s=sites.find(s=>s.type!=='land'&&state.site[s.id].owner!==myRealm&&!playerRealms.has(s.r));state.site[s.id].owner=myRealm;repaintLocalTerritory();render();const after=actual(),expectedAfter=expected(),labelsAfter=names();
+   state=saved;render();return {before,expectedBefore,after,expectedAfter,labels,labelsAfter,restored:actual()};
   });
-  assert.deepEqual(borders.actual,borders.expected);assert.ok(borders.actual.length);assert.notEqual(borders.before,borders.after);assert.ok(borders.unchanged);assert.ok(borders.restored);console.log('Fixed starting region borders after simulated capture',n,borders.actual.length);
-  assert.match(await p.locator('.resourcelegend').innerText(),/Black borders · original regions/);
+  assert.deepEqual(borders.before,borders.expectedBefore);assert.ok(borders.before.length);assert.notDeepEqual(borders.before,borders.after);assert.deepEqual(borders.after,borders.expectedAfter);assert.deepEqual(borders.restored,borders.before);assert.deepEqual(borders.labels,borders.labelsAfter);assert.equal(borders.labels.length,{3:9,5:15,6:16,8:20}[n]);console.log('Live kingdom-only borders updated after simulated capture',n,borders.before.length);
+  assert.match(await p.locator('.resourcelegend').innerText(),/Black borders · kingdom territory/);
   await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
   await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
   if(n!==3){await p.evaluate(()=>{focusMap(myRealm+'0');setMapZoom(3)});await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/map-'+n+'-zoom.png'});}
@@ -64,7 +65,7 @@ try{
    const last=participants.at(-1),projection=await call(path+'/view?mapVersion='+v+'&economyVersion=57',undefined,last.token);
    assert.equal(projection.mapVersion,v);assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
    assert.ok('b' in projection.site[last.realm+'0']);assert.ok(!('b' in projection.site[c.lobby.kingdoms[0]+'0']));
-   const wrong=await fetch(base+path+'/view?mapVersion='+(v===2?9:2)+'&economyVersion=57',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
+   const wrong=await fetch(base+path+'/view?mapVersion='+2+'&economyVersion=57',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
    if(n===8){
     const multi=await pageFor({width:1440,height:900});
     await multi.evaluate(({id,token})=>localStorage.setItem('kingdoms-multiplayer-sessions-v1',JSON.stringify({[id]:{id,token,name:'Realm QA seat 8',host:false}})),{id,token:last.token});
@@ -75,7 +76,8 @@ try{
    console.log('Isolated Worker',n,'seat campaign passed');
   }finally{await call(path+'/delete',{confirm:id},t);}
  }
- for(const n of [5,6,8]){const mobile=await pageFor({width:390,height:844});await mobile.getByRole('button',{name:/^Test Mode/}).click();await mobile.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();await mobile.waitForFunction(()=>!document.getElementById('gameShell').hidden);assert.equal(await mobile.evaluate(()=>currentTerrainArt()),'assets/map-realm-'+n+'-ink.webp');await mobile.screenshot({path:'qa-screenshots/map-'+n+'-mobile.png'});await mobile.getByRole('button',{name:'Fit',exact:true}).click();await mobile.waitForTimeout(300);await mobile.screenshot({path:'qa-screenshots/fit-'+n+'-mobile.png'});await mobile.close();}
+ for(const n of [3,5,6,8]){const mobile=await pageFor({width:390,height:844});await mobile.getByRole('button',{name:/^Test Mode/}).click();await mobile.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();await mobile.waitForFunction(()=>!document.getElementById('gameShell').hidden);assert.equal(await mobile.evaluate(()=>currentTerrainArt()),n===3?'assets/map.jpg':'assets/map-realm-'+n+'-ink.webp');await mobile.screenshot({path:'qa-screenshots/map-'+n+'-mobile.png'});await mobile.getByRole('button',{name:'Fit',exact:true}).click();await mobile.waitForTimeout(300);await mobile.screenshot({path:'qa-screenshots/fit-'+n+'-mobile.png'});await mobile.close();}
  const host=await pageFor({width:1440,height:900});await host.evaluate(()=>localStorage.setItem('kingdoms-beta-username-v1','realmqa'));await host.reload();await host.getByRole('button',{name:/^Host game/}).click();await host.waitForFunction(()=>[...document.querySelectorAll('#mpMapVersion option')].length===4&&[...document.querySelectorAll('#mpMapVersion option')].every(o=>!o.disabled));await host.screenshot({path:'qa-screenshots/host.png'});await host.close();
  assert.deepEqual(errors,[]);console.log('All Realm browser and isolated Worker checks passed');
 }finally{await browser.close();}
+
