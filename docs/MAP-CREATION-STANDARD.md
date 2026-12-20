@@ -1,6 +1,11 @@
 # Mandatory Kingdoms map creation standard
 Owner instruction — 19 December 2026. **This is the default binding workflow whenever the owner says to create, generate, redesign, expand or resize a Kingdoms map.** It supersedes any previous workflow that starts with existing artwork, generates terrain independently from the game grid, keeps arbitrary historical hex totals after changing region counts, or moves locations to accommodate artwork.
 
+## Owner-approved border and starting-position clarification — 20 December 2026
+- **Live political borders replace original-region outlines.** The immutable underlying region assignments are for seeding and spatial balance, not displayed boundaries. Neutral area names stay near their geographic centers. Bold black lines surround only currently painted player-kingdom hexes, including their coastline; draw shared player-player edges once. Neutral-to-neutral and neutral-to-unclaimed edges have no bold stroke. Update the lines after every ownership change from the same pressure-based ownership map as the colored fills. This applies visually to old saves too; never move their existing sites, orders or capital coordinates.
+- Distribute capitals around the land perimeter at approximately regular angular intervals (triangle/pentagon/hexagon/octagon for 3/5/6/8), with roughly equal shortest traversable distances from the designated center and to adjacent capitals. After seed-site and exact midpoint tower placement, check actual pressure-colored hex counts and edge-to-edge gaps for nearest rival kingdoms. Validate with varied site types and randomized neutral settlement settings; keep neutral population and resource rules unchanged. Starting source locations must remain reachable under the eight-hex order cap. Use versioned layouts for new campaigns and retain the prior ones for saves and lobbies.
+- If the owner explicitly approves retaining existing artwork for a border/location-only rebalance, keep the exact terrain and water grid and its registered artwork; generate and validate the new region/site allocation on top of that frozen geography before modifying the game. Terrain redesign still follows the complete grid-first, art-second workflow below.
+
 ## Phase 1 — Plan the size from the region counts
 - Read the latest approved rules and requested player/neutral region counts before designing the map.
 - Default starting playable kingdom size is **100 land hexes**. The established neutral-region target is approximately **68 land hexes**, with individual neutral regions normally within ±20% of this target (about 55–81 hexes). Preserve the target average across all neutral regions; favour compact natural borders and connectivity over mechanically identical shapes.
@@ -58,3 +63,4 @@ All terrain is gameplay data, not a decorative afterthought. Allocate and valida
 - Final delivery must state the actual land budget, player/neutral region count, capital-to-center distances and separation verification, not just display new terrain art.
 
 This is mandatory; the owner's later explicit instructions can override an individual constraint. Historical map implementations are not precedent for waiving this standard.
+

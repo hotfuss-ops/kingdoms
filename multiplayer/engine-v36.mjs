@@ -1,11 +1,12 @@
 import {RULES as baseRules,SITES as baseSites,HEXES as baseHexes,REALMS as baseRealms,REGIONS as baseRegions} from './world-v36.mjs';
 import '../map-realm.js';
+import '../map-symmetric.js';
 import '../global-stats.js';
 const G=globalThis.KingdomsV36;
 export const H=3600000;
 const baseMap={rules:baseRules,sites:baseSites,hexes:baseHexes,playerKeys:baseRealms,regions:baseRegions};
 export function campaignMap(v=2){if(v===2)return baseMap;const m=globalThis.KingdomsRealmAtlas?.[v];if(!m)throw Error('Unsupported campaign map');return m;}
-const contexts=new Map([2,9,10,11].map(v=>{const m=campaignMap(v);return [v,{m,S:Object.fromEntries(m.sites.map(s=>[s.id,s])),X:Object.fromEntries(m.hexes.map(h=>[h.id,h]))}];}));
+const contexts=new Map([2,9,10,11,12,13,14,15].map(v=>{const m=campaignMap(v);return [v,{m,S:Object.fromEntries(m.sites.map(s=>[s.id,s])),X:Object.fromEntries(m.hexes.map(h=>[h.id,h]))}];}));
 let R,SITES,HEXES,REALMS,REGIONS,S,X,activeMapVersion;
 function setMap(v){const c=contexts.get(v);if(!c)throw Error('Unsupported campaign map');({rules:R,sites:SITES,hexes:HEXES,playerKeys:REALMS,regions:REGIONS}=c.m);({S,X}=c);activeMapVersion=v;}
 setMap(2);
@@ -24,7 +25,7 @@ export function createWorld(now,seed,seedSettings={},mapVersion=2){return withMa
 function createWorldInner(now,seed,seedSettings,mapVersion){
  if(!Number.isSafeInteger(now)||now<0)fail('Invalid server clock');
  const w={version:2,mapVersion,start:now,processedThrough:now,nextTick:Math.floor(now/H)*H+H,revision:0,sequence:0,random:(seed>>>0)||1,site:{},realms:{},orders:[],raids:{},intel:{},worldEvents:[],settlementVersion:43,seedSettings:G.validateCampaignSettings(seedSettings)};
- const {layout,pops}=G.campaignLayout(SITES,HEXES,REGIONS,w.seedSettings,()=>rand(w),mapVersion===2?{}:{preserveGeography:true,realms:REALMS});w.layout=layout;
+ const {layout,pops}=G.campaignLayout(SITES,HEXES,REGIONS,w.seedSettings,()=>rand(w),mapVersion===2?{}:{preserveGeography:true,realms:REALMS,symmetric:campaignMap(mapVersion).symmetric===true});w.layout=layout;
  for(const k of REALMS){
   w.realms[k]={gold:R.startGold,food:0,innovations:R.startInnovations,research:Object.fromEntries(Q.map(x=>[x,0])),council:{seats:{},partners:{},locks:{}},reserve:0,reports:[]};}
  const cfg=w.seedSettings;
@@ -200,3 +201,4 @@ export function nextEvent(w,...args){return withLayout(w,()=>nextEventInner(w,..
 export function advance(w,...args){return withLayout(w,()=>advanceInner(w,...args));}
 export function apply(w,...args){return withLayout(w,()=>applyInner(w,...args));}
 export function view(w,...args){return withLayout(w,()=>viewInner(w,...args));}
+
