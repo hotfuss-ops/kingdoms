@@ -9,6 +9,8 @@ Read [docs/DEVELOPER-HANDOVER.md](docs/DEVELOPER-HANDOVER.md) before answering o
 
 - For new worlds only, seed each kingdom’s three watchtowers on its own land at the midpoint of three different neutral frontiers (prioritize the three longest). Order the distinct kingdom-side hexes along the longest connected shared border, choose the unoccupied hex nearest its midpoint, and validate the tower touches that neutral region. Keep saved campaign layouts immutable.
 
+- **Artwork quality:** use the original 3-player assets/map.jpg as a direct, actual visual reference for every terrain repaint. Match its crisp ink/hatching at equal in-game hex zoom; use a native-resolution budget of at least 70 pixels across a hex, assembling overlapping high-detail artwork sections as needed. Do not upscale lower-resolution full-map drafts or deploy stylistically inconsistent/poorly registered artwork. Present an art sample and complete overlay for approval before changing live assets.
+
 ## Mandatory capability and execution checklist
 - In each session, discover the connected GitHub tools via the available tool inventory (GitHub fetch_file, update_file, create_branch, create_file, create_pull_request, merge_pull_request, fetch, workflow logs/artifacts). Use the connector for all repo reads/writes. A failed container git clone, DNS lookup or public web fetch is NOT evidence that GitHub access is unavailable. Never claim a capability is missing before discovering and attempting the relevant connector action.
 - Canonical repo: hotfuss-ops/kingdoms, main branch. Frontends: https://hotfuss-ops.github.io/kingdoms/ and https://kingdoms.swkraths89.workers.dev/. Health: /api/health on Worker, check gameplay and release versions.
