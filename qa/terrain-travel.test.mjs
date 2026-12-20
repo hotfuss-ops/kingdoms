@@ -25,8 +25,8 @@ test('terrain defaults migrate old saved rules once and reach all historic and c
   assert.deepEqual([m.rules.travel,m.rules.forestMod,m.rules.mountainMod,m.rules.terrainTravelVersion],[2,.5,1,1]);
  }
 });
-function pairFor(sites,by,terrain,max){
- for(const from of sites.filter(s=>s.r==='sol'&&s.type!=='land'))for(const to of sites.filter(s=>s.id!==from.id&&s.type!=='land')){
+function pairFor(sites,by,terrain,max,realms=['sol']){
+ for(const from of sites.filter(s=>realms.includes(s.r)&&s.type!=='land'))for(const to of sites.filter(s=>s.id!==from.id&&s.type!=='land')){
   const path=G.symmetricPath(by,from.hex,to.hex,max);if(path&&path.slice(1).some(id=>by[id].terrain===terrain))return {from,to,path};
  }
  throw Error('No reachable '+terrain+' route');
@@ -34,13 +34,13 @@ function pairFor(sites,by,terrain,max){
 for(const v of [2,9,10,11,12,13,14,15])test('Map '+v+' terrain crossing costs, speed, projected and dispatched routes',()=>{
  const w=E.createWorld(0,1234,{},v);w.raids={};const m=E.campaignMap(v),sites=m.sites.map(s=>({...s,...w.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
  for(const terrain of ['forest','mountain']){
-  const {from,to}=pairFor(sites,by,terrain,8);
-  const base=E.expeditionRoute(w,'sol',from.id,to.id);checks(base,by);assert.ok(base.legs.some(l=>l.hours===(terrain==='forest'?2.5:3)));assert.ok(base.legs.length<=8);
-  w.realms.sol.research.logistics=2;const fast=E.expeditionRoute(w,'sol',from.id,to.id);checks(fast,by,1.1);assert.deepEqual(fast.hexes,base.hexes);w.realms.sol.research.logistics=0;
+  const {from,to}=pairFor(sites,by,terrain,8,Object.keys(w.realms)),k=from.r;
+  const base=E.expeditionRoute(w,k,from.id,to.id);checks(base,by);assert.ok(base.legs.some(l=>l.hours===(terrain==='forest'?2.5:3)));assert.ok(base.legs.length<=8);
+  w.realms[k].research.logistics=2;const fast=E.expeditionRoute(w,k,from.id,to.id);checks(fast,by,1.1);assert.deepEqual(fast.hexes,base.hexes);w.realms[k].research.logistics=0;
   // Ensure the command is hostile and has enough troops; this is a disposable in-memory fixture.
-  w.site[to.id].owner='alder';w.site[from.id].troops=100;E.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:5},0);
-  const o=w.orders.at(-1);assert.deepEqual(o.legs,base.legs);assert.equal(o.end,Math.round(base.hours*H));assert.equal(E.view(w,'sol',0).orders.find(x=>x.id===o.id).end,o.end);
-  w.orders=[];w.site[to.id].owner=to.r;
+  const priorOwner=w.site[to.id].owner;w.site[to.id].owner=Object.keys(w.realms).find(realm=>realm!==k);w.site[from.id].troops=100;E.apply(w,k,'ATTACK',{from:from.id,to:to.id,n:5},0);
+  const o=w.orders.at(-1);assert.deepEqual(o.legs,base.legs);assert.equal(o.end,Math.round(base.hours*H));assert.equal(E.view(w,k,0).orders.find(x=>x.id===o.id).end,o.end);
+  w.orders=[];w.site[to.id].owner=priorOwner;
  }
 });
 test('legacy multiplayer also uses forest and mountain times',()=>{
