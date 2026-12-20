@@ -32,7 +32,7 @@ try{
   await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
   const a=await p.evaluate(()=>({v:mapVersion,n:playerRealms.size,tiles:sites.length,range:logisticsRange(),art:currentTerrainArt(),as:battleModel(100,100).as,ds:battleModel(100,100).ds}));
   assert.equal(a.v,v);assert.equal(a.n,n);assert.equal(a.tiles,count);assert.equal(a.range,8);assert.equal(a.ds,0);
-  if(n!==3)assert.equal(a.art,n===5?'assets/map-realm-5-ink.webp':'assets/map-realm-'+n+'.webp');
+  if(n!==3)assert.equal(a.art,'assets/map-realm-'+n+'-ink.webp');
   assert.ok((await p.request.get(base+'/'+a.art)).ok());
   await p.evaluate(()=>{tab('World Map')});await p.waitForTimeout(500);
   const borders=await p.evaluate(()=>{
@@ -46,7 +46,7 @@ try{
   assert.match(await p.locator('.resourcelegend').innerText(),/Black borders · original regions/);
   await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
   await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
-  if(n===5){await p.evaluate(()=>{focusMap(myRealm+'0');setMapZoom(3)});await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/map-5-zoom.png'});}
+  if(n!==3){await p.evaluate(()=>{focusMap(myRealm+'0');setMapZoom(3)});await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/map-'+n+'-zoom.png'});}
   const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as,expected:KingdomsV36.deterministicBattle(100,100,1.05*1.15,1).as};});
   assert.ok(Math.abs(b.attack-1.05*1.15)<1e-8);assert.equal(b.defense,1.05);assert.equal(b.survivors,b.expected);
   await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));
@@ -74,7 +74,7 @@ try{
    console.log('Isolated Worker',n,'seat campaign passed');
   }finally{await call(path+'/delete',{confirm:id},t);}
  }
- const mobile5=await pageFor({width:390,height:844});await mobile5.getByRole('button',{name:/^Test Mode/}).click();await mobile5.getByRole('button',{name:/^5-player map/}).click();await mobile5.waitForFunction(()=>!document.getElementById('gameShell').hidden);assert.equal(await mobile5.evaluate(()=>currentTerrainArt()),'assets/map-realm-5-ink.webp');await mobile5.screenshot({path:'qa-screenshots/map-5-mobile.png'});await mobile5.close();
+ for(const n of [5,6,8]){const mobile=await pageFor({width:390,height:844});await mobile.getByRole('button',{name:/^Test Mode/}).click();await mobile.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();await mobile.waitForFunction(()=>!document.getElementById('gameShell').hidden);assert.equal(await mobile.evaluate(()=>currentTerrainArt()),'assets/map-realm-'+n+'-ink.webp');await mobile.screenshot({path:'qa-screenshots/map-'+n+'-mobile.png'});await mobile.getByRole('button',{name:'Fit',exact:true}).click();await mobile.waitForTimeout(300);await mobile.screenshot({path:'qa-screenshots/fit-'+n+'-mobile.png'});await mobile.close();}
  const host=await pageFor({width:1440,height:900});await host.evaluate(()=>localStorage.setItem('kingdoms-beta-username-v1','realmqa'));await host.reload();await host.getByRole('button',{name:/^Host game/}).click();await host.waitForFunction(()=>[...document.querySelectorAll('#mpMapVersion option')].length===4&&[...document.querySelectorAll('#mpMapVersion option')].every(o=>!o.disabled));await host.screenshot({path:'qa-screenshots/host.png'});await host.close();
  assert.deepEqual(errors,[]);console.log('All Realm browser and isolated Worker checks passed');
 }finally{await browser.close();}

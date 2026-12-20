@@ -10,8 +10,8 @@ test('five-player repaint preserves the exact locked terrain/site plan and other
  assert.deepEqual(maps['9'].rows,plan.rows);
  assert.equal(createHash('sha256').update(JSON.stringify([plan.rows,plan.water])).digest('hex'),'97d32b12bfd671921e419413781fbce02673129a164a1648717f97e880531e8c');
  assert.equal(E.campaignMap(9).art,'assets/map-realm-5-ink.webp');
- assert.equal(E.campaignMap(10).art,'assets/map-realm-6.webp');
- assert.equal(E.campaignMap(11).art,'assets/map-realm-8.webp');
+ assert.equal(E.campaignMap(10).art,'assets/map-realm-6-ink.webp');
+ assert.equal(E.campaignMap(11).art,'assets/map-realm-8-ink.webp');
  assert.equal(E.campaignMap(9).hexes.length,1520);
  const b=readFileSync(E.campaignMap(9).art);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');
  // Decode the WebP VP8 / VP8X structure without a browser dependency.
