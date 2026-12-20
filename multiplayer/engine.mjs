@@ -92,7 +92,7 @@ function worldNews(w,o,s,old){
 const strength=(w,k,at,attacking=false,extraTroops=0)=>{
  if(!player(k))return attacking?G.neutralWarfareMultiplier(w.start,at):1;
  const e=economy(w,k),q=w.realms[k].research,provision=G.provisioning(e.food,e.consume+extraTroops*R.soldierFood).multiplier;
- return researchMultiplier(attacking?'warfare':'defensiveTactics',q[attacking?'warfare':'defensiveTactics'])*provision*(attacking?G.warlordAttackMultiplier(w.realms[k].council):1);
+ return researchMultiplier(attacking?'warfare':'defensiveTactics',q[attacking?'warfare':'defensiveTactics'])*provision*G.warmasterCombatMultiplier(w.realms[k].council);
 };
 function encounter(w,e){
  const a=e.attacker,d=e.defender,m=G.deterministicBattle(a.n,d.n,strength(w,a.owner,e.at,true),strength(w,d.owner,e.at,false)),winner=m.won?a:d,loser=m.won?d:a;
