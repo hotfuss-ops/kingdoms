@@ -6,12 +6,12 @@ import * as E from '../../multiplayer/engine-v36.mjs';
 const G=globalThis.KingdomsV36,H=E.H;
 export const MAPS={3:16,5:17,6:18,8:19};
 export const POLICIES={
- conqueror:{roles:['marshal','amb1'],build:{barracks:14,academy:6,granary:5,tradepost:5,fortification:2},research:{warfare:14,logistics:11,intelligence:2,provisioning:5,forestry:3,mining:3,seaTrade:3},target:{town:115,barbarian:128,watchtower:60,mine:42,harbor:42,forest:42,farm:54},reserve:.11,risk:1.30,send:.75,rival:1.15},
- economist:{roles:['amb1','amb2'],build:{barracks:7,academy:7,granary:8,tradepost:14,fortification:2},research:{warfare:7,logistics:7,intelligence:2,provisioning:8,forestry:9,mining:9,seaTrade:9},target:{town:135,barbarian:115,watchtower:34,mine:82,harbor:82,forest:82,farm:102},reserve:.15,risk:1.45,send:.63,rival:.8},
- scholar:{roles:['loremaster','amb1'],build:{barracks:8,academy:15,granary:5,tradepost:7,fortification:2},research:{warfare:13,logistics:12,intelligence:4,provisioning:7,forestry:5,mining:5,seaTrade:5},target:{town:133,barbarian:123,watchtower:40,mine:53,harbor:53,forest:53,farm:65},reserve:.15,risk:1.35,send:.68,rival:.93},
+ conqueror:{roles:['marshal','steward'],build:{barracks:14,academy:6,granary:5,tradepost:5,fortification:2},research:{warfare:14,logistics:11,intelligence:2,provisioning:5,forestry:3,mining:3,seaTrade:3},target:{town:115,barbarian:128,watchtower:60,mine:42,harbor:42,forest:42,farm:54},reserve:.11,risk:1.30,send:.75,rival:1.15},
+ economist:{roles:['treasurer','architect'],build:{barracks:7,academy:7,granary:8,tradepost:14,fortification:2},research:{warfare:7,logistics:7,intelligence:2,provisioning:8,forestry:9,mining:9,seaTrade:9},target:{town:135,barbarian:115,watchtower:34,mine:82,harbor:82,forest:82,farm:102},reserve:.15,risk:1.45,send:.63,rival:.8},
+ scholar:{roles:['loremaster','treasurer'],build:{barracks:8,academy:15,granary:5,tradepost:7,fortification:2},research:{warfare:13,logistics:12,intelligence:4,provisioning:7,forestry:5,mining:5,seaTrade:5},target:{town:133,barbarian:123,watchtower:40,mine:53,harbor:53,forest:53,farm:65},reserve:.15,risk:1.35,send:.68,rival:.93},
  defender:{roles:['marshal','steward'],build:{barracks:10,academy:5,granary:7,tradepost:5,fortification:9},research:{warfare:7,logistics:6,intelligence:5,provisioning:9,forestry:3,mining:3,seaTrade:3},target:{town:100,barbarian:145,watchtower:90,mine:45,harbor:45,forest:45,farm:72},reserve:.26,risk:1.65,send:.60,rival:.75},
- victory:{roles:['marshal','amb1'],build:{barracks:14,academy:6,granary:6,tradepost:6,fortification:1},research:{warfare:12,logistics:12,intelligence:3,provisioning:7,forestry:3,mining:3,seaTrade:3},target:{town:75,barbarian:240,watchtower:42,mine:28,harbor:28,forest:28,farm:60},reserve:.10,risk:1.20,send:.80,rival:1.15},
- balanced:{roles:['amb1','marshal'],build:{barracks:11,academy:9,granary:7,tradepost:9,fortification:3},research:{warfare:11,logistics:10,intelligence:3,provisioning:8,forestry:5,mining:5,seaTrade:5},target:{town:120,barbarian:165,watchtower:55,mine:56,harbor:56,forest:56,farm:81},reserve:.16,risk:1.40,send:.68,rival:1}
+ victory:{roles:['marshal','steward'],build:{barracks:14,academy:6,granary:6,tradepost:6,fortification:1},research:{warfare:12,logistics:12,intelligence:3,provisioning:7,forestry:3,mining:3,seaTrade:3},target:{town:75,barbarian:240,watchtower:42,mine:28,harbor:28,forest:28,farm:60},reserve:.10,risk:1.20,send:.80,rival:1.15},
+ balanced:{roles:['treasurer','marshal'],build:{barracks:11,academy:9,granary:7,tradepost:9,fortification:3},research:{warfare:11,logistics:10,intelligence:3,provisioning:8,forestry:5,mining:5,seaTrade:5},target:{town:120,barbarian:165,watchtower:55,mine:56,harbor:56,forest:56,farm:81},reserve:.16,risk:1.40,send:.68,rival:1}
 };
 export const POLICY_NAMES=Object.keys(POLICIES);
 const DEFAULT={victoryTarget:1500,interval:6,maxHours:720};
@@ -58,22 +58,10 @@ export function observe(w,k,graph){
 }
 const owned=(o,g)=>g.named.filter(s=>o.site[s.id].owner===o.realm);
 function tier(pop,r){return G.settlementTier(pop,r);}
-function partnerChoices(o,g,random){
- const weights={};for(const s of g.named)if(s.type==='town'&&o.site[s.id].owner!==o.realm){let k=o.site[s.id].owner;weights[k]=(weights[k]??0)+tier(o.site[s.id].pop,g.rules)**2;}
- const candidates=g.players.filter(k=>k!==o.realm&&weights[k]>0),tie=Object.fromEntries(candidates.map(k=>[k,random?random():0]));
- return candidates.sort((a,b)=>weights[b]-weights[a]||tie[a]-tie[b]||a.localeCompare(b));
-}
 export function councilOrders(o,g,p,random){
- const actions=[],partners=partnerChoices(o,g,random),used=new Set(),active={...Object.fromEntries(Object.entries(o.council.seats??{}).filter(([role,id])=>role.startsWith('amb')&&id).map(([role])=>[role,o.council.partners?.[role]]))};
+ const actions=[];
  for(const [i,role] of p.roles.entries()){
-  const id=i?'elara':'aldric',locked=(o.council.locks?.[role]??0)>o.time;
-  if(role.startsWith('amb')){
-   let partner=o.council.partners?.[role];
-   const reserved=new Set(Object.entries(active).filter(([r])=>r!==role).map(([,realm])=>realm));
-   if(!partners.includes(partner)||used.has(partner)||reserved.has(partner)){if(locked)continue;partner=partners.find(k=>!used.has(k)&&!reserved.has(k));if(!partner)continue;actions.push(['PARTNER',{role,partner}]);}
-   active[role]=partner;
-   used.add(partner);
-  }
+  const id=i?'elara':'aldric';
   if(!o.council.seats?.[role]&&!Object.values(o.council.seats??{}).includes(id))actions.push(['COUNCIL',{role,id}]);
  }
  return actions;
@@ -269,3 +257,4 @@ export function makeSchedule({maps=[3,5,6,8],blocks=4,controls=8,seed=6202601,mi
  }
  return schedule;
 }
+
