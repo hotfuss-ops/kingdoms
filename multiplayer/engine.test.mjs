@@ -135,7 +135,7 @@ for(const [create,command,read,detect,step,hour] of [[createWorld,apply,economy,
 }
 console.log('V45 linear buildings and construction costs passed');
 
- // V46: percent bonuses, quadratic trade, persisted appointment locks and starting knowledge.
+ // Council bonuses, retired ambassadors, Architect construction time, and persisted locks.
  for(const [create,command,read,detect,step,hour,sites] of [[createWorld,apply,economy,detectionHours,advance,H,SITES],[createModern,applyModern,economyModern,detectionModern,advanceModern,modernHour,MODERN_SITES]]){
   const fresh=()=>{const w=create(0,1234);w.raids={};return w;},a=fresh(),r=a.realms.sol,base=read(a,'sol');
   assert.equal(r.innovations,100);command(a,'sol','RESEARCH',{key:'mining'},0);assert.equal(r.innovations,0);
@@ -147,15 +147,32 @@ console.log('V45 linear buildings and construction costs passed');
   step(saved,24*hour);command(saved,'sol','COUNCIL',{role:'marshal',id:'aldric'},24*hour);assert.equal(saved.realms.sol.council.seats.marshal,'aldric');assert.equal(saved.realms.sol.council.locks.marshal,48*hour);
   const b=fresh();command(b,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);near(read(b,'sol').innovations,base.innovations*1.25);
   command(b,'sol','COUNCIL',{role:'spymaster',id:'elara'},0);near(detect(b,'sol'),8.4);b.realms.sol.research.intelligence=1;near(detect(b,'sol'),9.24);
-  const x=fresh();command(x,'sol','PARTNER',{role:'amb1',partner:'alder'},0);command(x,'sol','COUNCIL',{role:'amb1',id:'aldric'},0);assert.equal(read(x,'sol').trade,42);
-  assert.throws(()=>command(x,'sol','PARTNER',{role:'amb1',partner:'frost'},0),/locked/);
-  for(const s of sites.filter(s=>s.type==='town'&&['sol','alder'].includes(s.r)))x.site[s.id].pop=10000;
-  assert.equal(read(x,'sol').trade,183);
-  step(x,24*hour);command(x,'sol','PARTNER',{role:'amb1',partner:'frost'},24*hour);assert.equal(x.realms.sol.council.locks.amb1,48*hour);
+  const x=fresh(),y=fresh();
+  assert.throws(()=>command(x,'sol','PARTNER',{role:'amb1',partner:'alder'},0),/Unsupported/);
+  assert.throws(()=>command(x,'sol','COUNCIL',{role:'amb1',id:'aldric'},0),/Invalid council/);
+  x.realms.sol.council={seats:{amb1:'aldric',treasurer:'elara'},partners:{amb1:'alder'},locks:{amb1:24*hour,treasurer:24*hour}};
+  assert.equal(growthModel.migrateCouncilWorld(x),true);
+  assert.equal(growthModel.migrateCouncilWorld(x),false);
+  assert.deepEqual(x.realms.sol.council,{seats:{treasurer:'elara'},partners:{},locks:{treasurer:24*hour}});
+  assert.equal(read(x,'sol').trade,0);
+  command(x,'sol','COUNCIL',{role:'architect',id:'aldric'},0);
+  assert.throws(()=>command(x,'sol','COUNCIL',{role:'architect',id:''},0),/locked/);
+  command(y,'sol','COUNCIL',{role:'treasurer',id:'elara'},0);
+  command(x,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
+  command(y,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
+  const xBuild=x.orders.find(o=>o.type==='build'),yBuild=y.orders.find(o=>o.type==='build');
+  assert.equal(xBuild.end,Math.round(yBuild.end/60000*.95)*60000);
+  assert.equal(x.realms.sol.gold,y.realms.sol.gold);
+  assert.equal(growthModel.constructionMinutes(300,x.realms.sol.council),285);
+  assert.equal(growthModel.constructionMinutes(300,{}),300);
+  const z=fresh();command(z,'sol','BUILD',{siteId:'sol0',building:'barracks'},0);
+  const previousEnd=z.orders.find(o=>o.type==='build').end;
+  command(z,'sol','COUNCIL',{role:'architect',id:'aldric'},0);
+  assert.equal(z.orders.find(o=>o.type==='build').end,previousEnd);
   const old=fresh();old.realms.sol.council={seats:{provisioner:'aldric',marshal:'elara'},partners:{}};growthModel.foodWorld(old);assert.equal(old.realms.sol.council.seats.provisioner,undefined);assert.equal(old.realms.sol.council.seats.marshal,'elara');assert.equal(old.realms.sol.innovations,100);
   command(old,'sol','COUNCIL',{role:'loremaster',id:'aldric'},0);assert.equal(old.realms.sol.council.seats.loremaster,'aldric');
  }
- console.log('V46 council, research, trade and persisted appointment lock regressions passed');
+ console.log('Council, research, architect and persisted appointment lock regressions passed');
 
 
  // V48: exact neutral site counts, fixed resource defenders, independent camps.
