@@ -1,0 +1,393 @@
+{
+  "metadata": {
+    "engine": "authoritative multiplayer/engine-v36.mjs",
+    "args": {
+      "maps": "3",
+      "blocks": 0,
+      "controls": 6,
+      "mirror-policy": "all",
+      "trade-ties": "random",
+      "seed": 6202601,
+      "target": 1500,
+      "interval": 6,
+      "max-hours": 720,
+      "workers": 4,
+      "out": "diagnostic"
+    },
+    "policyNames": [
+      "conqueror",
+      "economist",
+      "scholar",
+      "defender",
+      "victory",
+      "balanced"
+    ],
+    "wallSeconds": 109.54
+  },
+  "summary": {
+    "games": 36,
+    "completed": 36,
+    "timedOut": 0,
+    "mixed": 0,
+    "mirror": 36,
+    "strategy": [
+      {
+        "policy": "conqueror",
+        "appearances": 0,
+        "completedAppearances": 0,
+        "wins": 0,
+        "winRate": null,
+        "expectedWins": 0,
+        "medianFirstCircleHours": null,
+        "neverCaptured": 0,
+        "medianFinalVP": null,
+        "day7Sample": 0,
+        "day7Median": {
+          "vp": null,
+          "circles": null,
+          "population": null,
+          "troops": null,
+          "goldPerHour": null,
+          "knowledgePerHour": null,
+          "recruitsPerHour": null,
+          "researchLevels": null,
+          "foodBalance": null,
+          "losses": null,
+          "land": null,
+          "towns": null
+        }
+      },
+      {
+        "policy": "economist",
+        "appearances": 0,
+        "completedAppearances": 0,
+        "wins": 0,
+        "winRate": null,
+        "expectedWins": 0,
+        "medianFirstCircleHours": null,
+        "neverCaptured": 0,
+        "medianFinalVP": null,
+        "day7Sample": 0,
+        "day7Median": {
+          "vp": null,
+          "circles": null,
+          "population": null,
+          "troops": null,
+          "goldPerHour": null,
+          "knowledgePerHour": null,
+          "recruitsPerHour": null,
+          "researchLevels": null,
+          "foodBalance": null,
+          "losses": null,
+          "land": null,
+          "towns": null
+        }
+      },
+      {
+        "policy": "scholar",
+        "appearances": 0,
+        "completedAppearances": 0,
+        "wins": 0,
+        "winRate": null,
+        "expectedWins": 0,
+        "medianFirstCircleHours": null,
+        "neverCaptured": 0,
+        "medianFinalVP": null,
+        "day7Sample": 0,
+        "day7Median": {
+          "vp": null,
+          "circles": null,
+          "population": null,
+          "troops": null,
+          "goldPerHour": null,
+          "knowledgePerHour": null,
+          "recruitsPerHour": null,
+          "researchLevels": null,
+          "foodBalance": null,
+          "losses": null,
+          "land": null,
+          "towns": null
+        }
+      },
+      {
+        "policy": "defender",
+        "appearances": 0,
+        "completedAppearances": 0,
+        "wins": 0,
+        "winRate": null,
+        "expectedWins": 0,
+        "medianFirstCircleHours": null,
+        "neverCaptured": 0,
+        "medianFinalVP": null,
+        "day7Sample": 0,
+        "day7Median": {
+          "vp": null,
+          "circles": null,
+          "population": null,
+          "troops": null,
+          "goldPerHour": null,
+          "knowledgePerHour": null,
+          "recruitsPerHour": null,
+          "researchLevels": null,
+          "foodBalance": null,
+          "losses": null,
+          "land": null,
+          "towns": null
+        }
+      },
+      {
+        "policy": "victory",
+        "appearances": 0,
+        "completedAppearances": 0,
+        "wins": 0,
+        "winRate": null,
+        "expectedWins": 0,
+        "medianFirstCircleHours": null,
+        "neverCaptured": 0,
+        "medianFinalVP": null,
+        "day7Sample": 0,
+        "day7Median": {
+          "vp": null,
+          "circles": null,
+          "population": null,
+          "troops": null,
+          "goldPerHour": null,
+          "knowledgePerHour": null,
+          "recruitsPerHour": null,
+          "researchLevels": null,
+          "foodBalance": null,
+          "losses": null,
+          "land": null,
+          "towns": null
+        }
+      },
+      {
+        "policy": "balanced",
+        "appearances": 0,
+        "completedAppearances": 0,
+        "wins": 0,
+        "winRate": null,
+        "expectedWins": 0,
+        "medianFirstCircleHours": null,
+        "neverCaptured": 0,
+        "medianFinalVP": null,
+        "day7Sample": 0,
+        "day7Median": {
+          "vp": null,
+          "circles": null,
+          "population": null,
+          "troops": null,
+          "goldPerHour": null,
+          "knowledgePerHour": null,
+          "recruitsPerHour": null,
+          "researchLevels": null,
+          "foodBalance": null,
+          "losses": null,
+          "land": null,
+          "towns": null
+        }
+      }
+    ],
+    "strategyByMap": [],
+    "mapResults": [
+      {
+        "players": 3,
+        "games": 36,
+        "mixed": 0,
+        "mirror": 36,
+        "completed": 36,
+        "timeouts": 0,
+        "medianHours": 456,
+        "meanHours": 457.83,
+        "minHours": 366,
+        "maxHours": 562,
+        "medianFirstCircleHours": 87.03,
+        "firstCaptureWon": 21,
+        "firstCaptureSample": 36,
+        "day3LeaderWon": 12,
+        "day3LeaderSample": 24
+      }
+    ],
+    "seatResults": [
+      {
+        "players": 3,
+        "mode": "mirror",
+        "realm": "sol",
+        "appearances": 36,
+        "wins": 0,
+        "winRate": 0,
+        "expectedRate": 33.33,
+        "medianFirstCircleHours": 89.36,
+        "meanFinalVP": 723.19
+      },
+      {
+        "players": 3,
+        "mode": "mirror",
+        "realm": "alder",
+        "appearances": 36,
+        "wins": 1,
+        "winRate": 2.78,
+        "expectedRate": 33.33,
+        "medianFirstCircleHours": 91,
+        "meanFinalVP": 728.03
+      },
+      {
+        "players": 3,
+        "mode": "mirror",
+        "realm": "frost",
+        "appearances": 36,
+        "wins": 35,
+        "winRate": 97.22,
+        "expectedRate": 33.33,
+        "medianFirstCircleHours": 82.22,
+        "meanFinalVP": 1502.39
+      }
+    ],
+    "mirrorByPolicy": [
+      {
+        "players": 3,
+        "policy": "conqueror",
+        "realm": "sol",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 820.83
+      },
+      {
+        "players": 3,
+        "policy": "conqueror",
+        "realm": "alder",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 586.83
+      },
+      {
+        "players": 3,
+        "policy": "conqueror",
+        "realm": "frost",
+        "appearances": 6,
+        "wins": 6,
+        "meanFinalVP": 1502.67
+      },
+      {
+        "players": 3,
+        "policy": "economist",
+        "realm": "sol",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 893.17
+      },
+      {
+        "players": 3,
+        "policy": "economist",
+        "realm": "alder",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 505.67
+      },
+      {
+        "players": 3,
+        "policy": "economist",
+        "realm": "frost",
+        "appearances": 6,
+        "wins": 6,
+        "meanFinalVP": 1501.67
+      },
+      {
+        "players": 3,
+        "policy": "scholar",
+        "realm": "sol",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 704.83
+      },
+      {
+        "players": 3,
+        "policy": "scholar",
+        "realm": "alder",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 555.33
+      },
+      {
+        "players": 3,
+        "policy": "scholar",
+        "realm": "frost",
+        "appearances": 6,
+        "wins": 6,
+        "meanFinalVP": 1502.33
+      },
+      {
+        "players": 3,
+        "policy": "defender",
+        "realm": "sol",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 278.17
+      },
+      {
+        "players": 3,
+        "policy": "defender",
+        "realm": "alder",
+        "appearances": 6,
+        "wins": 1,
+        "meanFinalVP": 1321
+      },
+      {
+        "players": 3,
+        "policy": "defender",
+        "realm": "frost",
+        "appearances": 6,
+        "wins": 5,
+        "meanFinalVP": 1502.17
+      },
+      {
+        "players": 3,
+        "policy": "victory",
+        "realm": "sol",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 908.17
+      },
+      {
+        "players": 3,
+        "policy": "victory",
+        "realm": "alder",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 701
+      },
+      {
+        "players": 3,
+        "policy": "victory",
+        "realm": "frost",
+        "appearances": 6,
+        "wins": 6,
+        "meanFinalVP": 1503.17
+      },
+      {
+        "players": 3,
+        "policy": "balanced",
+        "realm": "sol",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 734
+      },
+      {
+        "players": 3,
+        "policy": "balanced",
+        "realm": "alder",
+        "appearances": 6,
+        "wins": 0,
+        "meanFinalVP": 698.33
+      },
+      {
+        "players": 3,
+        "policy": "balanced",
+        "realm": "frost",
+        "appearances": 6,
+        "wins": 6,
+        "meanFinalVP": 1502.33
+      }
+    ]
+  }
+}
