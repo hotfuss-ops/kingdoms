@@ -7,16 +7,16 @@ import {SITES as legacySites} from './world-v30.mjs';
 import {SITES as modernSites} from './world-v36.mjs';
 const G=globalThis.KingdomsV36;
 
-test('Fortification uses exact 2.5% additive defender damage with no change at level zero',()=>{
- assert.equal(G.fortificationBonus(1),.025);assert.equal(G.fortificationBonus(2),.05);assert.equal(G.fortificationBonus(4),.1);
+test('Fortification blocks fixed damage after all attack bonuses and tower provides one defense',()=>{
+ assert.equal(G.fortificationBonus(1),1);assert.equal(G.fortificationBonus(2),2);assert.equal(G.fortificationBonus(4),4);
  assert.equal(G.deterministicBattle(41,39,1,1,0).won,true);
  assert.equal(G.deterministicBattle(41,39,1,1,1).won,false);
- // 2.5% is not erroneously rounded to 3%.
- assert.equal(G.deterministicBattle(35,33,1,1,1).won,true);
- assert.equal(G.deterministicBattle(35,33,1,1.03,0).won,false);
- assert.deepEqual(G.deterministicBattle(100,100,1,1.05,2),G.deterministicBattle(100,100,1,1.10,0));
+ assert.equal(G.battleDamage(300,200,3,1,2).attDamage,4);
+ assert.equal(G.battleDamage(300,200,3,1,0,true).attDamage,5);
+ assert.equal(G.battleDamage(100,100,1,1,99).attDamage,1);
  for(const [a,d] of [[100,100],[110,100],[5,4],[101,100],[0,2],[5,0]]){
   assert.deepEqual(G.deterministicBattle(a,d,1,1,0),G.deterministicBattle(a,d));
+  assert.deepEqual(G.deterministicBattle(a,d,1,1,0,true),G.deterministicBattle(a,d,1,1,1));
  }
 });
 for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,modernSites]]){
@@ -44,7 +44,7 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
    e.apply(w,'sol','ATTACK',{from:'sol0',to:'sol1',n:41},0);
    const o=w.orders[0];e.advance(w,o.end);
    const battle=w.realms.sol.reports.find(r=>r.battle?.site==='sol1').battle;
-   assert.equal(battle.won,expected);assert.equal(battle.as,expected?1:0);assert.equal(battle.ds,expected?0:1);
+   assert.equal(battle.won,expected);assert.equal(battle.as,expected?1:0);assert.equal(battle.ds,expected?0:19);
    assert.equal(w.site.sol1.owner,expected?'sol':'alder');
    assert.equal(w.site.sol1.b.fortification,fort);
   }

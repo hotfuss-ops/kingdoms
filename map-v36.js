@@ -105,7 +105,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  // V41 food is a production/demand comparison, never a stored resource.
  function populationRules(old){const r=goldRules(old);if(!Object.hasOwn(r,'populationGrowth')){r.populationGrowth=.05;if(r.startPopulation===2500||r.startPopulation==null)r.startPopulation=5000;if(r.farm===45||r.farm==null)r.farm=100;r.civilFood=.1;r.barbBaseGrowth=(r.capitalGrowth??10)+2*(r.townGrowth??5);}delete r.capitalGrowth;delete r.townGrowth;delete r.startFood;if([399,699,999,1499].every((v,i)=>r['tier'+(i+1)]===v)){[999,1999,4999,9999].forEach((v,i)=>r['tier'+(i+1)]=v);}if(r.buildingEconomyVersion!==45){r.barracksOutput=5;r.academyOutput=10;r.granaryOutput=50;r.tradepostOutput=10;r.buildGoldQuadratic=51;r.buildingEconomyVersion=45;}for(const k of ['barracks','academy','granary','tradepost','spies'])r[k+'Upkeep']=0;delete r.spiesOutput;delete r.outputRetention;if(r.councilEconomyVersion!==46){Object.assign(r,{treasurer:.1,steward:.2,loremaster:.25,spymaster:.4,tradeFactor:1.25,baseDetection:6,researchCost:100,startInnovations:100,councilEconomyVersion:46});}delete r.provisioner;r.neutralFoodDeficit??=.1;delete r.researchBonus;delete r.taxRate;r.startTradepost??=1;if(r.startingTreasuryVersion!==54){if(r.startGold===3220||r.startGold==null)r.startGold=1000;r.startingTreasuryVersion=54;}for(const k of ['warfare','economy','prosperity','provisioning','intelligence','logistics'])delete r[k];if(r.gameplayRulesVersion!==57){Object.assign(r,{tier1:499,tier2:999,tier3:1799,tier4:2999,tier5:4999,tier6:7999,populationGrowth:.04,tradepostOutput:7,mine:3,harbor:3,forestGold:3,civilFood:.1,soldierFood:.1,gameplayRulesVersion:57});}if(r.terrainTravelVersion!==1){Object.assign(r,{forestMod:.5,mountainMod:1,terrainTravelVersion:1});}return r;}
  function foodGrowthRate(production,demand,base=.04){return Math.max(0,base+(demand>0?(Math.max(0,production)/demand-1)*.1:0));}
- function provisioning(production,demand){const ratio=demand>0?production/demand-1:0;return ratio>=.20-1e-10?{label:'Excellently provisioned',multiplier:1.10}:ratio>=.10-1e-10?{label:'Well provisioned',multiplier:1.05}:ratio<=-.05+1e-10?{label:'Badly provisioned',multiplier:.95}:{label:'Normally provisioned',multiplier:1};}
+ function provisioning(production,demand){const ratio=demand>0?production/demand-1:0;return ratio>=.20-1e-10?{label:'Excellently provisioned',attack:2}:ratio>=.10-1e-10?{label:'Well provisioned',attack:1}:ratio<=-.05+1e-10?{label:'Badly provisioned',attack:-1}:{label:'Normally provisioned',attack:0};}
  function settlementTier(pop,r={}){return [499,999,1799,2999,4999,7999].findIndex((v,i)=>pop<=(r['tier'+(i+1)]??v))+1||7;}
  const armyTypes=new Set(['march','transfer','return','raid','enemy','raidReturn']);
  function armyCount({owner,sites,siteState,orders,reserve=0,troopsAt=v=>v.troops,orderOwner=o=>o.owner}){return sites.reduce((n,s)=>n+(siteState[s.id]?.owner===owner?Math.max(0,Number(troopsAt(siteState[s.id]))||0):0),Math.max(0,reserve||0))+orders.reduce((n,o)=>n+(armyTypes.has(o.type)&&orderOwner(o)===owner?Math.max(0,o.n||0):0),0);}
@@ -128,9 +128,9 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function councilAppointment(c,role,id,now){cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
  function councilTradePartner(c,role,partner,now){cleanCouncil(c);if((c.partners[role]||'')===partner)return false;if(councilLocked(c,role,now))throw Error('Ambassador locked for 24 hours after appointment.');if(!partner&&c.seats[role])throw Error('Vacate ambassador first.');c.partners[role]=partner;if(c.seats[role])c.locks[role]=now+councilLockMs;return true;}
  // V50: specialized research is linear; resource income uses current site ownership.
- const innovationKeys=Object.freeze(['warfare','defensiveTactics','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
+ const innovationKeys=Object.freeze(['warfare','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
  const innovationSiteKeys=Object.freeze({forest:'forestry',harbor:'seaTrade',mine:'mining'});
- function innovationMultiplier(k,level=0){return 1+(k==='intelligence'?.10:k==='warfare'||k==='defensiveTactics'||k==='logistics'?.05:0)*(level||0);}
+ function innovationMultiplier(k,level=0){return 1+(k==='intelligence'?.10:k==='logistics'?.05:0)*(level||0);}
  function innovationSiteGold(type,research){return 3*(research?.[innovationSiteKeys[type]]||0);}
  function innovationFood(research){return 50*(research?.provisioning||0);}
  function innovationGold(sites,research){return sites.reduce((n,s)=>n+innovationSiteGold(s.type,research),0);}
@@ -143,7 +143,14 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    for(let l=0;l<Math.min(levels,200);l++)refund+=Math.floor(100*(l+1)*1.17**l);
    a.innovations=(a.innovations??a.knowledge??0)+refund;delete q.economy;changed=true;
   }
-  for(const k of innovationKeys)if(!Object.hasOwn(q,k)){q[k]=0;changed=true;}
+  // Retire Defensive Tactics once, reimbursing the standard server cost curve.
+  if(Object.hasOwn(q,'defensiveTactics')){
+   const levels=Math.max(0,Math.floor(Number(q.defensiveTactics)||0));
+   let refund=0;for(let l=0;l<Math.min(levels,200);l++)refund+=Math.floor(100*(l+1)*1.17**l);
+   a.innovations=(a.innovations??a.knowledge??0)+refund;delete q.defensiveTactics;changed=true;
+  }
+  for(const k of innovationKeys)if(!Object.hasOwn(q,k)){q[k]=k==='warfare'?1:0;changed=true;}
+  if(!(q.warfare>=1)){q.warfare=1;changed=true;}
   if(Object.hasOwn(q,'prosperity')){delete q.prosperity;changed=true;}
   return changed;
  }
@@ -304,7 +311,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   }
   return result;
  }
- function warmasterCombatMultiplier(council){return ['aldric','elara'].includes(council?.seats?.marshal)?1.15:1;}
+ function warmasterAttack(council){return ['aldric','elara'].includes(council?.seats?.marshal)?1:0;}
 
  function campaignLayout(sites,hexes,regions,input={},random=Math.random,options={}){
   const original=sites,realms=options.realms??playerKeys;sites=options.preserveGeography?sites.map(s=>({...s})):balancedCampaignSites(sites,hexes,regions);
@@ -412,19 +419,27 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
  function cityDevelopmentCost(base,b){return Math.max(0,Math.round(Math.max(0,Math.round(base))*(100+5*cityBuildingLevels(b))/100));}
  // Campaign day 2 begins 24 hours after start, then every 72 hours (days 5, 8, 11...).
  function neutralWarfareLevel(start,at){const day=86400000,elapsed=at-start;return elapsed<day||!Number.isFinite(elapsed)?0:1+Math.floor((elapsed-day)/(3*day));}
- function neutralWarfareMultiplier(start,at){return innovationMultiplier('warfare',neutralWarfareLevel(start,at));}
- function fortificationBonus(level=0){return Math.max(0,Math.floor(Number(level)||0))*.025;}
- function deterministicBattle(a,d,attMultiplier=1,defMultiplier=1,fortificationLevel=0,tower=false){
+ // Army Size is evaluated once for each side at battle start, including monster power.
+ function armySize(n){return Math.min(5,Math.ceil(Math.max(0,Math.floor(Number(n)||0))/100));}
+ function fortificationBonus(level=0){return Math.max(0,Math.floor(Number(level)||0));}
+ function combatAttack(warfare,council,food,demand){return Math.max(1,Math.floor(Number(warfare)||0))+warmasterAttack(council)+provisioning(food,demand).attack;}
+ function battleDamage(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false){
+  const armor=fortificationBonus(fortificationLevel)+(tower?1:0);
+  return {armySizeA:armySize(a),armySizeD:armySize(d),armor,attDamage:Math.max(1,armySize(a)+Math.trunc(attBonus)-armor),defDamage:Math.max(1,armySize(d)+Math.trunc(defBonus))};
+ }
+ // Fixed damage, defender strikes first. Compute alternating strikes in O(1).
+ // The defender's armor is subtracted only after Army Size and all attack bonuses.
+ function deterministicBattle(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false){
   a=Math.max(0,Math.floor(a));d=Math.max(0,Math.floor(d));
-  // Thousandths preserve the exact half-percent damage multiplier without floating-point ties.
-  const A=a*1000,D=d*(tower?1100:1050),ap=Math.max(1,Math.round(attMultiplier*1000)),dp=Math.max(1,Math.round((defMultiplier+fortificationBonus(fortificationLevel))*1000));
   if(!a)return {won:false,al:0,dl:0,as:0,ds:d,rounds:0};
   if(!d)return {won:true,al:0,dl:0,as:a,ds:0,rounds:0};
-  const ra=Math.ceil(D/ap),rd=Math.ceil(A/dp),won=ra<=rd;
-  const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
-  return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
+  const {attDamage:ap,defDamage:dp}=battleDamage(a,d,attBonus,defBonus,fortificationLevel,tower);
+  const ra=Math.ceil(d/ap),rd=Math.ceil(a/dp),won=ra<rd;
+  const as=won?a-ra*dp:0,ds=won?0:d-(rd-1)*ap;
+  return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2:rd*2-1};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
 

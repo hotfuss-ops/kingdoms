@@ -58,7 +58,7 @@ try{
  apply(w,'alder','RESEARCH',{key:'mining'},w.processedThrough);
  const next=view(w,'sol',w.processedThrough);
  await page.evaluate(s=>window.KingdomsLive.receive(s),next);
- assert.equal(next.globalStats.find(r=>r.realm==='alder').innovationLevels,1);
+ assert.equal(next.globalStats.find(r=>r.realm==='alder').innovationLevels,2);
  await inspect(page,next.globalStats,'multiplayer-update');
  await page.close();
  assert.deepEqual(errors,[]);

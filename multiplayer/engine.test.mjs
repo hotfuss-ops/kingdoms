@@ -185,7 +185,7 @@ for(const [create,command,read] of [[createWorld,apply,economy],[createModern,ap
  const w=create(0,1234),r=w.realms.sol;delete r.research.mining;delete r.research.forestry;delete r.research.seaTrade;r.research.economy=3;r.research.warfare=2;r.innovations=17;
  assert.equal(growthModel.migrateWorldInnovations(w),true);assert.equal(r.innovations,761);assert.equal(r.research.economy,undefined);assert.equal(r.research.warfare,2);assert.equal(r.research.mining,0);assert.equal(r.research.forestry,0);assert.equal(r.research.seaTrade,0);
  const restored=JSON.parse(JSON.stringify(w));assert.equal(growthModel.migrateWorldInnovations(restored),false);assert.equal(restored.realms.sol.innovations,761);assert.throws(()=>command(w,'sol','RESEARCH',{key:'economy'},0));
- assert.equal(growthModel.innovationMultiplier('warfare',3),1.15);assert.equal(growthModel.innovationMultiplier('logistics',3),1.15);assert.equal(growthModel.innovationMultiplier('intelligence',3),1.3);
+ assert.equal(growthModel.combatAttack(3,null,100,100),3);assert.equal(growthModel.innovationMultiplier('logistics',3),1.15);assert.equal(growthModel.innovationMultiplier('intelligence',3),1.3);
 }
 console.log('V50 specialized income, linear bonuses and one-time Economy refund passed');
 
@@ -217,6 +217,6 @@ const existing=createModern(0,1234);existing.realms.sol.gold=4321;advanceModern(
 
 // V56: deterministic combat and Palace ownership, including existing saves.
 const B56=globalThis.KingdomsV36.deterministicBattle;
-for(const [a,d,wa,wd,as,ds] of [[100,100,1,1,0,5],[104,100,1,1,0,1],[105,100,1,1,1,0],[110,100,1,1,6,0],[200,100,1,1,96,0],[100,100,1.05,1,1,0],[1,0,1,1,1,0],[0,100,1,1,0,100]]){const r=B56(a,d,wa,wd);assert.equal(r.as,as);assert.equal(r.ds,ds);assert.equal(r.al+r.as,a);assert.equal(r.dl+r.ds,d);}
+for(const [a,d,wa,wd,as,ds] of [[100,100,1,1,0,2],[104,100,1,1,36,0],[105,100,1,1,37,0],[110,100,1,1,42,0],[200,100,1,1,132,0],[100,100,2,1,32,0],[1,0,1,1,1,0],[0,100,1,1,0,100]]){const r=B56(a,d,wa,wd);assert.equal(r.as,as);assert.equal(r.ds,ds);assert.equal(r.al+r.as,a);assert.equal(r.dl+r.ds,d);}
 for(const [create,read,act] of [[createWorld,economy,apply],[createModern,economyModern,applyModern]]){const w=create(0,1234),e=read(w,'sol'),other=read(w,'alder');assert.throws(()=>act(w,'sol','BUILD',{siteId:'sol0',building:'palace'},0));w.site.sol0.owner='alder';assert.equal(read(w,'alder').gold,other.gold+5+7);assert.equal(read(w,'alder').food,other.food+200+50);assert.equal(read(w,'sol').gold,e.gold-12);assert.equal(read(w,'sol').food,e.food-250);}
 console.log('V56 deterministic combat and Palace fixture passed');

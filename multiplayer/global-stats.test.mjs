@@ -21,7 +21,7 @@ for(const [name,engine,sites,hexes,realms] of [
    assert.equal(row.controlledHexes,hexes.filter(h=>w.site[h.site].owner===realm).length);
    assert.equal(row.population,owned.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town').reduce((n,s)=>n+w.site[s.id].pop,0));
    assert.equal(row.population,5000);
-   assert.equal(row.innovationLevels,0);
+   assert.equal(row.innovationLevels,1);
    assert.equal(row.goldPerTurn,engine.economy(w,realm).gold-engine.economy(w,realm).upkeep);
    assert.equal(row.troops,owned.reduce((n,s)=>n+w.site[s.id].troops,0));
   }

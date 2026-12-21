@@ -21,12 +21,12 @@ for(const v of [2,9,10,11]){
   E.advance(w,at);E.apply(w,'alder','BUILD',{siteId:to.id,building:'fortification'},at);const build=w.orders.find(o=>o.type==='build');assert.ok(build.end<o.end);
   E.advance(w,build.end);assert.equal(w.site[to.id].b.fortification,1);const afterFort=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;
   assert.notDeepEqual([afterFort.as,afterFort.ds],[first.as,first.ds]);
-  E.apply(w,'alder','RESEARCH',{key:'warfare'},build.end);assert.deepEqual(E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast,afterFort);E.apply(w,'alder','RESEARCH',{key:'defensiveTactics'},build.end);const afterDefResearch=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;
+  E.apply(w,'alder','RESEARCH',{key:'warfare'},build.end);const afterDefResearch=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;assert.throws(()=>E.apply(w,'alder','RESEARCH',{key:'defensiveTactics'},build.end),/Invalid innovation/);
   assert.notDeepEqual([afterDefResearch.as,afterDefResearch.ds],[afterFort.as,afterFort.ds]);
   E.apply(w,'sol','COUNCIL',{role:'marshal',id:'aldric'},build.end);
   E.apply(w,'sol','RESEARCH',{key:'warfare'},build.end);
   const updated=E.view(w,'sol',build.end).orders.find(x=>x.id===o.id).forecast;
-  assert.deepEqual([updated.won,updated.as,updated.ds],(()=>{const m=G.deterministicBattle(110,100,1.05*1.15,1.05,1);return [m.won,m.as,m.ds]})());
+  assert.deepEqual([updated.won,updated.as,updated.ds],(()=>{const m=G.deterministicBattle(110,100,3,2,1);return [m.won,m.as,m.ds]})());
   E.advance(w,o.end);const actual=w.realms.sol.reports.find(x=>x.battle?.site===to.id).battle;
   assert.deepEqual([actual.won,actual.as,actual.ds],[updated.won,updated.as,updated.ds]);
   assert.equal(w.site[to.id].owner,'sol');assert.equal(w.site[to.id].b.academy,0);assert.equal(w.site[to.id].b.granary,0);assert.equal(w.site[to.id].b.tradepost,0);assert.equal(w.site[to.id].b.fortification,1);
@@ -51,8 +51,8 @@ for(const v of [2,9,10,11]){
   E.advance(w,firstEnd);const battle=w.realms.sol.reports.find(x=>x.battle?.site===to.id).battle;assert.equal(battle.oldOwner,'frost');assert.deepEqual([battle.won,battle.as,battle.ds],[f.won,f.as,f.ds]);
  });
 }
-test('tower bonus increases effective defender troops from 5% to 10%',()=>{
- assert.equal(G.deterministicBattle(110,100).as,6);assert.ok(G.deterministicBattle(110,100,1,1,0,true).as<6);
+test('tower blocks exactly 1 incoming damage',()=>{
+ assert.equal(G.deterministicBattle(110,100).as,42);assert.ok(G.deterministicBattle(110,100,1,1,0,true).as<42);
  const {w,sites,from}=fixture(2),to=sites.find(s=>s.type==='watchtower'&&s.id!==from.id&&E.expeditionRoute(w,'sol',from.id,s.id));assert.ok(to);w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[from.id].troops=110;
  E.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:110},0);const o=w.orders.find(o=>o.type==='march'),f=E.view(w,'sol',0).orders.find(x=>x.id===o.id).forecast;assert.equal(f.tower,true);
  E.advance(w,o.end);const result=w.realms.sol.reports.find(x=>x.battle?.site===to.id).battle;assert.equal(result.as,G.deterministicBattle(110,100,1,1,0,true).as);
