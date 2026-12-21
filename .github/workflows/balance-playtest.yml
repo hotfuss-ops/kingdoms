@@ -16,6 +16,16 @@ on:
         description: Identical balanced-policy campaigns per map
         default: '8'
         type: string
+      mirror_policy:
+        description: Identical strategy for control games (all repeats controls for each policy)
+        default: balanced
+        type: choice
+        options: [balanced, conqueror, economist, scholar, defender, victory, all]
+      trade_ties:
+        description: Trade partner tie break
+        default: alphabetical
+        type: choice
+        options: [alphabetical, random]
       seed:
         description: Reproducible base seed
         default: '6202601'
@@ -54,11 +64,13 @@ jobs:
           MAPS: ${{ inputs.maps }}
           BLOCKS: ${{ inputs.blocks }}
           CONTROLS: ${{ inputs.controls }}
+          MIRROR: ${{ inputs.mirror_policy }}
+          TIES: ${{ inputs.trade_ties }}
           SEED: ${{ inputs.seed }}
           TARGET: ${{ inputs.target }}
           INTERVAL: ${{ inputs.interval }}
           HOURS: ${{ inputs.max_hours }}
-        run: node qa/balance/run.mjs --maps "$MAPS" --blocks "$BLOCKS" --controls "$CONTROLS" --seed "$SEED" --target "$TARGET" --interval "$INTERVAL" --max-hours "$HOURS" --out /tmp/kingdoms-balance/run
+        run: node qa/balance/run.mjs --maps "$MAPS" --blocks "$BLOCKS" --controls "$CONTROLS" --mirror-policy "$MIRROR" --trade-ties "$TIES" --seed "$SEED" --target "$TARGET" --interval "$INTERVAL" --max-hours "$HOURS" --out /tmp/kingdoms-balance/run
       - uses: actions/upload-artifact@v4
         with:
           name: kingdom-balance-results

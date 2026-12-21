@@ -58,12 +58,13 @@ export function observe(w,k,graph){
 }
 const owned=(o,g)=>g.named.filter(s=>o.site[s.id].owner===o.realm);
 function tier(pop,r){return G.settlementTier(pop,r);}
-function partnerChoices(o,g){
+function partnerChoices(o,g,random){
  const weights={};for(const s of g.named)if(s.type==='town'&&o.site[s.id].owner!==o.realm){let k=o.site[s.id].owner;weights[k]=(weights[k]??0)+tier(o.site[s.id].pop,g.rules)**2;}
- return g.players.filter(k=>k!==o.realm&&weights[k]>0).sort((a,b)=>weights[b]-weights[a]||a.localeCompare(b));
+ const candidates=g.players.filter(k=>k!==o.realm&&weights[k]>0),tie=Object.fromEntries(candidates.map(k=>[k,random?random():0]));
+ return candidates.sort((a,b)=>weights[b]-weights[a]||tie[a]-tie[b]||a.localeCompare(b));
 }
-export function councilOrders(o,g,p){
- const actions=[],partners=partnerChoices(o,g),used=new Set(),active={...Object.fromEntries(Object.entries(o.council.seats??{}).filter(([role,id])=>role.startsWith('amb')&&id).map(([role])=>[role,o.council.partners?.[role]]))};
+export function councilOrders(o,g,p,random){
+ const actions=[],partners=partnerChoices(o,g,random),used=new Set(),active={...Object.fromEntries(Object.entries(o.council.seats??{}).filter(([role,id])=>role.startsWith('amb')&&id).map(([role])=>[role,o.council.partners?.[role]]))};
  for(const [i,role] of p.roles.entries()){
   const id=i?'elara':'aldric',locked=(o.council.locks?.[role]??0)>o.time;
   if(role.startsWith('amb')){
@@ -206,7 +207,7 @@ function tallyAction(t,kind,p){t.total++;t[kind]=(t[kind]??0)+1;const item=p.bui
 function advance(w,at){let result;do{result=E.advance(w,at,500);}while(!result.caughtUp);}
 
 export function runCampaign(options={}){
- const {players=3,seed=1234,victoryTarget,maxHours,interval,assignments,mode='mixed',trace=false}={...DEFAULT,...options};
+ const {players=3,seed=1234,victoryTarget,maxHours,interval,assignments,mode='mixed',trace=false,randomizeTradeTies=false}={...DEFAULT,...options};
  const version=MAPS[players];if(!version||!Number.isInteger(maxHours)||maxHours<1||!Number.isInteger(interval)||interval<1||interval>24||![1000,1500,2000].includes(victoryTarget)||!Number.isInteger(seed))throw Error('Invalid simulation options');
  const map=E.campaignMap(version),w=E.createWorld(0,seed,{},version,victoryTarget),g=makeGraph(w,map);
  const policy=assignments??Object.fromEntries(map.playerKeys.map((k,i)=>[k,POLICY_NAMES[i%POLICY_NAMES.length]]));
@@ -237,7 +238,7 @@ export function runCampaign(options={}){
   for(const k of shuffled(map.playerKeys,random)){
    const p=POLICIES[policy[k]],dispatch=([kind,payload])=>{try{E.apply(w,k,kind,payload,w.processedThrough);}catch(e){throw Error(`seed ${seed}, map ${players}, hour ${hour}, ${k} ${kind} ${JSON.stringify(payload)}: ${e.message}`,{cause:e});}tallyAction(counts[k],kind,payload);};
    let o=observe(w,k,g);
-   const council=councilOrders(o,g,p);for(const a of council)dispatch(a);
+   const council=councilOrders(o,g,p,randomizeTradeTies?random:undefined);for(const a of council)dispatch(a);
    if(council.length)o=observe(w,k,g);
    const research=researchOrders(o,g,p);for(const a of research)dispatch(a);
    if(research.length)o=observe(w,k,g);
@@ -250,8 +251,9 @@ export function runCampaign(options={}){
  return {players,mapVersion:version,seed,mode,interval,victoryTarget,maxHours,hours:last,completed:!!w.victory,winners:w.victory?.winners??[],realms,checkpoints,...(trace?{timeline}:{})};
 }
 
-export function makeSchedule({maps=[3,5,6,8],blocks=4,controls=8,seed=6202601,...opts}={}){
+export function makeSchedule({maps=[3,5,6,8],blocks=4,controls=8,seed=6202601,mirrorPolicy='balanced',...opts}={}){
  const schedule=[];
+ const mirrorPolicies=mirrorPolicy==='all'?POLICY_NAMES:[mirrorPolicy];if(mirrorPolicies.some(p=>!Object.hasOwn(POLICIES,p)))throw Error('Invalid mirror policy');
  for(const players of maps){
   const m=E.campaignMap(MAPS[players]),keys=m.playerKeys;
   for(let block=0;block<blocks;block++){
@@ -259,7 +261,7 @@ export function makeSchedule({maps=[3,5,6,8],blocks=4,controls=8,seed=6202601,..
    const s=(seed+players*100003+block*7919)>>>0||1;
    for(let r=0;r<POLICY_NAMES.length;r++)schedule.push({...opts,players,seed:s,mode:'mixed',assignments:Object.fromEntries(keys.map((k,i)=>[k,POLICY_NAMES[(i+r)%POLICY_NAMES.length]]))});
   }
-  for(let i=0;i<controls;i++)schedule.push({...opts,players,seed:(seed+players*100003+1000000+i*7919)>>>0||1,mode:'mirror',assignments:Object.fromEntries(keys.map(k=>[k,'balanced']))});
+  for(const p of mirrorPolicies)for(let i=0;i<controls;i++)schedule.push({...opts,players,seed:(seed+players*100003+1000000+i*7919)>>>0||1,mode:'mirror',assignments:Object.fromEntries(keys.map(k=>[k,p]))});
  }
  return schedule;
 }

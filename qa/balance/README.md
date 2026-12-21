@@ -13,7 +13,7 @@ node qa/balance/run.mjs --blocks 6 --controls 16 --workers 8 --out /tmp/kingdoms
 
 This example runs **208 campaigns**: 6 randomized world-seed blocks × 6 strategy rotations × 4 map sizes = 144 mixed campaigns, plus 16 identical-policy mirror games per map = 64. Use `--help` for options; the default run is 128 campaigns. Each block gives every strategy exactly one exposure to every seat, including duplicate strategies on the 8-player map. Randomized action order is independent of the world's seeded RNG. Mirror games use only the balanced strategy, isolating seat performance more directly.
 
-The default uses 1,500 VP, 6-hour decision intervals, 720-hour (30-day) time cap, all four current maps (3/5/6/8), and default campaign settings. Change `--target 1000|1500|2000`, `--maps 3,5,6,8`, `--seed`, `--interval`, `--max-hours`, `--blocks`, `--controls`, `--workers` and `--out` for controlled experiments. For quick checks: `--maps 3 --blocks 1 --controls 1 --max-hours 24 --workers 2`. GitHub Actions also has a manually dispatchable **Offline balance playtest** workflow.
+The default uses 1,500 VP, 6-hour decision intervals, 720-hour (30-day) time cap, all four current maps (3/5/6/8), and default campaign settings. Change `--mirror-policy balanced|conqueror|economist|scholar|defender|victory|all` and `--trade-ties alphabetical|random` for starting-position sensitivity tests (random mode uses the independent bot RNG to break equally valued trading partnerships). Change `--target 1000|1500|2000`, `--maps 3,5,6,8`, `--seed`, `--interval`, `--max-hours`, `--blocks`, `--controls`, `--workers` and `--out` for controlled experiments. For quick checks: `--maps 3 --blocks 1 --controls 1 --max-hours 24 --workers 2`. GitHub Actions also has a manually dispatchable **Offline balance playtest** workflow.
 
 ## Policies
 
@@ -30,8 +30,8 @@ All are heuristic policies, not optimized or learning agents. They use own garri
 
 - `PREFIX.json`: options, summary, per-match/per-realm outcomes, milestone snapshots at days 1/3/7/14 (before game end), completed outcomes, actions and losses.
 - `PREFIX.summary.json`: strategy wins/exposures, map durations and seat outcomes by mixed/mirror group, day-seven medians and association of early Circle/VP leadership with victory.
-- `PREFIX.csv`: one row per kingdom per campaign, ready for analysis.
-- Win rates use total exposures, including capped campaigns as non-wins. Exact ties share one win. Never call the capped leader a winner. Durations exclude capped games. First Circle capture times derive from authoritative battle reports. Day-seven metrics only include games still running at that milestone.
+- `PREFIX.csv`: one row per kingdom per campaign, ready for analysis. On an interrupted/failed run, the partial JSONL file preserves completed campaigns; it is removed after a successful run. Restarting with the same output prefix overwrites the partial file.
+- Win rates use total exposures, including capped campaigns as non-wins. Exact victory ties share one win. Never call the capped leader a winner. Durations exclude capped games. First Circle capture times derive from authoritative battle reports. Day-seven metrics only include games still running at that milestone.
 - **Interpret results as screening evidence**, not proven human-equivalent win rates. Mutate policy settings or game balance on a separate branch, keep the same schedule/seeds for comparisons, and rerun. Mirror starts reduce strategy confounding but small samples and seed variance remain. A rapid capture or lead is a correlation, not causation. No automatic changes are applied to the live game.
 
 See [baseline results](../../docs/balance/README.md) (dated reports and raw CSV).

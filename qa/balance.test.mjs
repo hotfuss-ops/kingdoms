@@ -7,6 +7,8 @@ import {summarize,csv} from './balance/run.mjs';
 test('balance schedule rotates all six policies through every seat on every map',()=>{
  const jobs=makeSchedule({blocks:1,controls:1});
  assert.equal(jobs.length,28);
+ const diagnostics=makeSchedule({maps:[3],blocks:0,controls:2,mirrorPolicy:"all",randomizeTradeTies:true});
+ assert.equal(diagnostics.length,12);assert.ok(diagnostics.every(j=>j.randomizeTradeTies&&new Set(Object.values(j.assignments)).size===1));
  for(const [players,v] of Object.entries(MAPS)){
   const rows=jobs.filter(j=>j.players===Number(players)),keys=E.campaignMap(v).playerKeys;
   const mixed=rows.filter(j=>j.mode==='mixed');assert.equal(mixed.length,6);
@@ -36,7 +38,7 @@ test('bot observation agrees with the public projection and hides private rival 
 test('authoritative simulation reproducible, legal actions, and checkpoints immutable',()=>{
  const opts={players:3,seed:1234,victoryTarget:1000,interval:6,maxHours:24,trace:true};
  const a=runCampaign(opts),b=runCampaign(opts);
- assert.deepEqual(a,b);assert.equal(a.completed,false);assert.deepEqual(a.winners,[]);
+ assert.deepEqual(a,b);assert.deepEqual(runCampaign({...opts,randomizeTradeTies:true}),runCampaign({...opts,randomizeTradeTies:true}));assert.equal(a.completed,false);assert.deepEqual(a.winners,[]);
  assert.equal(a.hours,24);assert.equal(a.mapVersion,16);assert.equal(a.victoryTarget,1000);
  assert.ok(Object.values(a.realms).every(v=>v.actions.total>0&&v.actions.BUILD>0&&v.actions.ATTACK>0&&v.troops>=0&&v.treasury>=0));
  assert.ok(Object.values(a.timeline[0].realms).every(v=>v.actions.total===0&&v.vp===0));
