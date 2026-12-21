@@ -52,7 +52,11 @@ for(const seed of [1,12345,987654]){
   const towns=MODERN_SITES.filter(s=>(w.layout?.[s.id]?.type??s.type)==='town'&&w.site[s.id].owner===k),before=towns.reduce((n,s)=>n+w.site[s.id].pop,0),income=economyModern(w,k);
   assert.equal(before,5000);assert.equal(income.food,600);assert.equal(income.consume,540);assert.equal(income.armyFood,40);
   assert.equal(income.pop,Object.values(income.growth).reduce((a,b)=>a+b,0));
-  for(const s of towns)assert.equal(income.growth[s.id],growthModel.populationGain(w.site[s.id].pop,growthModel.foodGrowthRate(income.food,income.consume,.04)));
+  const entries=towns.map(s=>[s.id,w.site[s.id].pop,w.site[s.id].b.granary]);
+  const oldGrowth=growthModel.growthByTown(entries,income.food,income.consume,.04);
+  const plan=growthModel.cityGrowthPlan(entries,income.food,income.consume,.04);
+  assert.equal(income.pop,Object.values(oldGrowth).reduce((a,b)=>a+b,0));
+  assert.deepEqual(income.growth,plan.growth);assert.deepEqual(income.growthRates,plan.rates);
   w.realms[k].food=100000;
  }
  advanceModern(w,modernHour);

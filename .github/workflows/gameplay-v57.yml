@@ -1,7 +1,7 @@
 name: V57 gameplay verification
 on:
   push:
-    branches: [qa/gameplay-v57, qa/fixed-region-v57-1, qa/five-player-ink, qa/larger-maps-ink, qa/warmaster-defense, qa/symmetric-starts, qa/terrain-travel-v57-6, feature/circles-monsters-v58, feature/compact-vp-header-v58-1, feature/player-overview-v58-2, main]
+    branches: [qa/gameplay-v57, qa/fixed-region-v57-1, qa/five-player-ink, qa/larger-maps-ink, qa/warmaster-defense, qa/symmetric-starts, qa/terrain-travel-v57-6, feature/circles-monsters-v58, feature/compact-vp-header-v58-1, feature/player-overview-v58-2, feature/city-growth-waypoints, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
           npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/realm-qa >/tmp/realm-worker.log 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
-          node qa/realm-browser.mjs && node qa/committed-browser.mjs && node qa/circle-browser.mjs || { cat /tmp/realm-worker.log; exit 1; }
+          node qa/realm-browser.mjs && node qa/committed-browser.mjs && node qa/circle-browser.mjs && node qa/city-growth-waypoint-browser.mjs || { cat /tmp/realm-worker.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,7 +44,7 @@ jobs:
         run: |
           ready=0
           for i in {1..30}; do
-            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' >/tmp/health && node -e "const h=require('fs').readFileSync('/tmp/health','utf8');const j=JSON.parse(h);if(j.economyVersion!==57||j.territorialPressureVersion!==1||j.midPathCombatVersion!==1||j.provisioningVersion!==1||j.settlementTierVersion!==7||j.warlordVersion!==2||j.borderMidpointVersion!==1||j.committedCombatVersion!==1||j.logisticsRescheduleVersion!==1||j.terrainTravelVersion!==1||j.movementRange!==8||j.kingdomBorderVersion!==1||j.circleVictoryVersion!==1||j.newMapVersions.join(',')!=='16,17,18,19'||j.mapVersions.join(',')!=='2,9,10,11,12,13,14,15,16,17,18,19')process.exit(1)" && curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?v=58.2' | grep -q 'game.js?v=58.2' && curl -fsS 'https://kingdoms.swkraths89.workers.dev/?v=58.2' | grep -q 'game.js?v=58.2'; then ready=1;break;fi
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' >/tmp/health && node -e "const h=require('fs').readFileSync('/tmp/health','utf8');const j=JSON.parse(h);if(j.economyVersion!==57||j.cityGrowthVersion!==1||j.waypointVersion!==1||j.territorialPressureVersion!==1||j.midPathCombatVersion!==1||j.provisioningVersion!==1||j.settlementTierVersion!==7||j.warlordVersion!==2||j.borderMidpointVersion!==1||j.committedCombatVersion!==1||j.logisticsRescheduleVersion!==1||j.terrainTravelVersion!==1||j.movementRange!==8||j.kingdomBorderVersion!==1||j.circleVictoryVersion!==1||j.newMapVersions.join(',')!=='16,17,18,19'||j.mapVersions.join(',')!=='2,9,10,11,12,13,14,15,16,17,18,19')process.exit(1)" && curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?v=58.3' | grep -q 'game.js?v=58.3' && curl -fsS 'https://kingdoms.swkraths89.workers.dev/?v=58.3' | grep -q 'game.js?v=58.3'; then ready=1;break;fi
             sleep 10
           done
           test "$ready" = 1
@@ -54,7 +54,7 @@ jobs:
               path="$file"
               if [ "$file" = index.html ]; then path=""; fi
               echo "Verifying $host/$path"
-              curl -fsSL "$host/$path?v=58.2" -o /tmp/download
+              curl -fsSL "$host/$path?v=58.3" -o /tmp/download
               cmp "$file" /tmp/download
             done
           done

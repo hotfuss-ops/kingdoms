@@ -103,6 +103,17 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function armyCount({owner,sites,siteState,orders,reserve=0,troopsAt=v=>v.troops,orderOwner=o=>o.owner}){return sites.reduce((n,s)=>n+(siteState[s.id]?.owner===owner?Math.max(0,Number(troopsAt(siteState[s.id]))||0):0),Math.max(0,reserve||0))+orders.reduce((n,o)=>n+(armyTypes.has(o.type)&&orderOwner(o)===owner?Math.max(0,o.n||0):0),0);}
  function populationGain(population,rate){const x=Math.max(0,population)*Math.max(0,rate);return x>0?Math.max(1,Math.ceil(x-1e-9)):0;}
  function growthByTown(entries,production,demand,base=.04,bonus=0){const total=entries.reduce((n,[id,p])=>n+p,0),rate=foodGrowthRate(production,demand,base+(total>0?Math.max(0,bonus)/total:0));return Object.fromEntries(entries.map(([id,p])=>[id,populationGain(p,rate)]));}
+ // Preserve the original integer kingdom growth budget while assigning half by population and half by completed Granary levels.
+ function cityGrowthPlan(entries,production,demand,base=.04,bonus=0){
+  const population=entries.reduce((n,[id,p])=>n+Math.max(0,p),0),granaries=entries.reduce((n,[id,p,g])=>n+(p>0?Math.max(0,g||0):0),0);
+  const realmRate=foodGrowthRate(production,demand,base+(population>0?Math.max(0,bonus)/population:0)),growth=growthByTown(entries,production,demand,base,bonus),total=Object.values(growth).reduce((a,b)=>a+b,0),rates={};
+  if(!population||!granaries){for(const [id,p] of entries)rates[id]=p>0?realmRate:0;return {growth,rates,total,realmRate};}
+  const ranking=[];let assigned=0;
+  for(const [id,p,g] of entries){const share=p>0?.5*p/population+.5*Math.max(0,g||0)/granaries:0,quota=total*share;rates[id]=p>0?realmRate*share*population/p:0;growth[id]=Math.floor(quota);assigned+=growth[id];ranking.push({id,fraction:quota-growth[id]});}
+  ranking.sort((a,b)=>b.fraction-a.fraction||a.id.localeCompare(b.id));
+  for(let i=0;i<total-assigned;i++)growth[ranking[i].id]++;
+  return {growth,rates,total,realmRate};
+ }
  const councilLockMs=24*3600000;
  function cleanCouncil(c){c.seats??={};c.partners??={};c.locks??={};delete c.seats.provisioner;delete c.locks.provisioner;return c;}
  function councilLocked(c,role,now){return !!c.seats?.[role]&&(c.locks?.[role]??0)>now;}
@@ -405,7 +416,7 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
 
