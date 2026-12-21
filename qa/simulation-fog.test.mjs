@@ -39,3 +39,12 @@ test('unknown defenders never produce a fabricated capture or queued leg',()=>{
  const {base,ctx}=fixture(true),out=Sim.project(base,4*H,ctx);
  assert.equal(out.state.site.b.owner,'neutral');assert.equal(out.state.site.b.uncertain,true);assert.ok(out.events.some(e=>e.uncertain));assert.equal(out.state.site.c.troops,10);assert.equal(out.state.orders.length,0);
 });
+
+test('Known monster stack grows deterministically in the timeline without changing live roster',()=>{
+ const {base,ctx}=fixture(false),M=globalThis.KingdomsCircles;
+ base.orders=[];base.site.b.def=50;base.site.b.monsters=M.spawn(50,()=>.9999);ctx.circles=true;ctx.sites.b.type='barbarian';ctx.sites.b.r='neutral';
+ const snapshot=JSON.stringify(base),out=Sim.project(base,3*H,ctx);
+ assert.equal(out.state.site.b.def,60);
+ assert.deepEqual(out.state.site.b.monsters,[...base.site.b.monsters,...M.reinforce(base.site.b.monsters,10)]);
+ assert.equal(JSON.stringify(base),snapshot);
+});
