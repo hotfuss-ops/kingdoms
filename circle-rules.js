@@ -11,13 +11,45 @@
  const target=v=>targets.includes(v)?v:1500;
  const total=g=>(g||[]).reduce((n,m)=>n+m.power,0);
  const feasible=n=>n===0||n>=2; // strengths 2 and 3 can represent every integer >=2
+ // Stack as many whole creatures of one species as the budget allows.
+ // A one-point remainder cannot be represented by the existing lore strengths.
+ function rankedKinds(group){
+  const power=new Map();
+  for(const m of group||[])power.set(m.kind,(power.get(m.kind)||0)+m.power);
+  return [...power.keys()].sort((a,b)=>power.get(b)-power.get(a)); // stable tie: first in roster
+ }
+ const dominant=group=>rankedKinds(group)[0];
+ function countThatFits(budget,kind){
+  const strength=MONSTERS[kind].strength;
+  let count=Math.floor(budget/strength);
+  if(count>0&&!feasible(budget-count*strength))count--;
+  return count;
+ }
+ function pack(budget,preferred){
+  if(!Number.isInteger(budget)||!feasible(budget)||budget<0)throw Error('Invalid monster strength budget');
+  const group=[],byPower=[...kinds].sort((a,b)=>MONSTERS[b].strength-MONSTERS[a].strength);
+  while(budget){
+   // Exhaust existing/primary stacks before introducing another species.
+   // When a new species is necessary, prefer one that fills the entire remainder.
+   const kind=preferred.find(k=>countThatFits(budget,k)>0)||
+    byPower.find(k=>budget%MONSTERS[k].strength===0)||
+    byPower.find(k=>countThatFits(budget,k)>0);
+   const count=countThatFits(budget,kind),power=MONSTERS[kind].strength;
+   for(let i=0;i<count;i++)group.push({kind,power});
+   budget-=count*power;
+  }
+  return group;
+ }
  function spawn(budget,random=Math.random){
   if(!Number.isInteger(budget)||!feasible(budget)||budget<0)throw Error('Invalid monster strength budget');
-  const group=[];while(budget){const choices=kinds.filter(k=>MONSTERS[k].strength<=budget&&feasible(budget-MONSTERS[k].strength));
-   const kind=choices[Math.min(choices.length-1,Math.floor(random()*choices.length))],power=MONSTERS[kind].strength;
-   group.push({kind,power});budget-=power;
-  }return group;
+  if(budget===0)return [];
+  const choices=kinds.filter(k=>countThatFits(budget,k)>0);
+  const primary=choices[Math.min(choices.length-1,Math.floor(random()*choices.length))];
+  return pack(budget,[primary]);
  }
+ // New waves add whole creatures without changing the existing roster or its wounds.
+ // Prefer the dominant stack, then other existing stacks; deterministic on server and client.
+ function reinforce(group,budget){return pack(budget,rankedKinds(group));}
  // Battle uses strength as its integer unit. Retain the surviving actual monsters;
  // one survivor may be wounded, so a partially depleted creature has lower power.
  function survivors(group,power){
@@ -37,7 +69,6 @@
  const completed=(start,t)=>Math.max(0,Math.floor((t-firstTick(start))/H)+1);
  const reinforcement=(start,tick,ticks=1)=>10*(Math.floor(completed(start,tick+(ticks-1)*H)/3)-Math.floor(completed(start,tick-H)/3));
  function describe(group){const counts={};for(const m of group||[])counts[m.kind]=(counts[m.kind]||0)+1;return kinds.filter(k=>counts[k]).map(k=>counts[k]+' × '+MONSTERS[k].name).join(', ');}
- const strongest=group=>(group||[]).reduce((a,b)=>!a||b.power>a.power?b:a,null)?.kind;
  function adjacent(region,hexes,players){const player=new Set(players),by=Object.fromEntries(hexes.map(h=>[h.id,h]));return hexes.some(h=>h.region===region&&h.neighbors.some(n=>player.has(by[n]?.region)));}
  function seedGroup(site,hexes,players,random){return spawn(adjacent(site.r,hexes,players)?50:100,random);}
  function addVictory(w,sites,players,t){if(!w.victoryTarget||w.victory)return;w.vp??=Object.fromEntries([...players].map(k=>[k,0]));for(const s of sites){const k=w.site[s.id]?.owner;if(s.type==='barbarian'&&Object.hasOwn(w.vp,k))w.vp[k]++;}
@@ -79,5 +110,5 @@
  }
  // The new maps use the same validated geography/art and different persisted named sites.
  if(root.KingdomsRealmAtlas)for(let v=16;v<=19;v++){const base=root.KingdomsRealmAtlas[v-4];root.KingdomsRealmAtlas[v]={...base,circleRules:true,sites:base.sites.map(s=>({...s})),hexes:base.hexes.map(h=>({...h,neighbors:[...h.neighbors]}))};}
- root.KingdomsCircles=Object.freeze({MONSTERS,enabled,target,total,spawn,survivors,split,reinforcement,describe,strongest,adjacent,seedGroup,addVictory,neutralLayout});
+ root.KingdomsCircles=Object.freeze({MONSTERS,enabled,target,total,spawn,reinforce,survivors,split,reinforcement,describe,dominant,adjacent,seedGroup,addVictory,neutralLayout});
 })(globalThis);

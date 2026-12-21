@@ -14,6 +14,32 @@ try{
   assert.deepEqual(await page.evaluate(()=>({version:mapVersion,target:state.victoryTarget,number:sites.filter(s=>s.type==='barbarian').length})),{version:17,target:1000,number:15});
   assert.ok((await page.request.get(base+'/assets/circle-power.webp')).ok());
   assert.ok((await page.request.get(base+'/assets/monster-atlas.webp')).ok());
+  // Exercise all atlas cells and verify the actual map marker refreshes at equal strength.
+  const markers=await page.evaluate(()=>{
+   const kinds=Object.keys(M.MONSTERS),originalIntel=state.research.intelligence;
+   state.research.intelligence=100;localIntelCache=null;
+   const target=sites.find(s=>s.type==='barbarian'&&!troopHidden(s));
+   if(!target)throw Error('Missing Circle in intelligence range');
+   const v=state.site[target.id],prior={...v};
+   try{
+    const all=kinds.map(kind=>{
+     const g=document.createElementNS('http://www.w3.org/2000/svg','svg');
+     g.innerHTML=monsterSprite([{kind,power:M.MONSTERS[kind].strength}]);const sprite=g.querySelector('.monster-sprite');
+     return [sprite.dataset.monster,sprite.querySelector('svg').getAttribute('viewBox')];
+    });
+    v.monsters=Array.from({length:5},()=>({kind:'ogre',power:10}));v.def=50;update();
+    const marker=()=>document.querySelector('#garrisonLayer [data-site="'+target.id+'"] .monster-sprite')?.dataset.monster;
+    if(marker()!=='ogre')throw Error('Missing ogre map marker');
+    v.monsters=Array.from({length:25},()=>({kind:'skeleton',power:2}));update();
+    if(marker()!=='skeleton')throw Error('Same-strength marker did not refresh');
+    v.monsters=Array.from({length:5},()=>({kind:'ogre',power:10}));update();
+    setMapZoom(3);focusMap(target.id);chooseTarget(target.id);
+    return {all,target:target.id,prior,originalIntel};
+   }catch(e){Object.assign(v,prior);state.research.intelligence=originalIntel;localIntelCache=null;throw e;}
+  });
+  assert.deepEqual(markers.all,['ogre','owlbear','wyvern','troll','minotaur','spider','griffin','basilisk','skeleton','dragon'].map((k,i)=>[k,(i%5*200)+' '+(Math.floor(i/5)*250)+' 200 250']));
+  await page.screenshot({path:'qa-screenshots/monster-stack-'+name+'.png'});
+  await page.evaluate(({target,prior,originalIntel})=>{Object.assign(state.site[target],prior);state.research.intelligence=originalIntel;localIntelCache=null;mapFit();update();},markers);
   await page.evaluate(()=>{const s=sites.find(s=>s.type==='barbarian'&&!troopHidden(s));if(s)chooseTarget(s.id)});
   await page.waitForTimeout(500);
   const known=await page.evaluate(()=>sites.some(s=>s.type==='barbarian'&&!troopHidden(s)));if(known)assert.match(await page.locator('#mapPopup').innerText(),/Monster group/);

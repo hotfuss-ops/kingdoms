@@ -24,7 +24,7 @@
    const a=w.site[o.to],s=site(o.to),att=owner(o);if(!a||!s)return;
    if(o.type==='build'){if(a.owner===att&&known(a)){a.b[o.building]=(a.b[o.building]||0)+1;event(at,s.id,'Construction completed at '+s.name+'.');}return;}
    if(!known(a)){stop(o,at,'Arrival at '+s.name+' · outcome unknown.');return;}
-   if(a.owner===att){setCount(a,(count(a)||0)+o.n);event(at,s.id,o.n+' troops arrive at '+s.name+'.');onward(o,o.n,at);return;}
+   if(a.owner===att){setCount(a,(count(a)||0)+o.n);if(a.monsters&&o.monsters)a.monsters.push(...o.monsters);event(at,s.id,o.n+' troops arrive at '+s.name+'.');onward(o,o.n,at);return;}
    if(o.type==='transfer'||o.type==='return'||o.type==='raidReturn'){event(at,s.id,'Route interrupted at '+s.name+'.',true);return;}
    if(o.raid&&a.owner!==o.victim){event(at,s.id,'Raid target changed at '+s.name+'.',true);return;}
    const A=strength(att,at,true,att===k?o.n:0),D=strength(a.owner,at,false),d=count(a)||0;
@@ -45,7 +45,7 @@
     if(a.owner===k&&s.type==='town')a.troops+=(a.b?.barracks||0)*ctx.barracks;
     if(s.type==='barbarian'&&a.owner===s.r&&!ctx.players.includes(a.owner)){
      const n=ctx.circles?M.reinforcement(w.start,at):ctx.neutralRecruit;
-     if(n){a.def+=n;if(a.monsters)delete a.monsters;}
+     if(n){a.def+=n;if(a.monsters)a.monsters.push(...M.reinforce(a.monsters,n));}
     }
    }
    if(w.victoryTarget&&w.vp){for(const s of Object.values(ctx.sites))if(s.type==='barbarian'&&ctx.players.includes(w.site[s.id].owner))w.vp[w.site[s.id].owner]=(w.vp[w.site[s.id].owner]||0)+1;}

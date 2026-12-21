@@ -16,6 +16,38 @@ test('Lore roster and exact strength, whole-creature raiding and surviving wound
  assert.deepEqual(M.spawn(50,()=>.9999),[{kind:'dragon',power:25},{kind:'dragon',power:25}]);
  assert.equal(M.reinforcement(0,H,2),0);assert.equal(M.reinforcement(0,H,3),10);assert.equal(M.reinforcement(0,H,6),20);assert.equal(M.reinforcement(0,H,0),0);
 });
+test('Primary species stacks to its maximum; fillers only use the leftover strength',()=>{
+ const kinds=Object.keys(M.MONSTERS);
+ for(const budget of [50,100])for(const [i,kind] of kinds.entries()){
+  const group=M.spawn(budget,()=>(i+.5)/kinds.length),unit=M.MONSTERS[kind].strength;
+  let max=Math.floor(budget/unit);if(budget-max*unit===1)max--;
+  assert.equal(group.filter(m=>m.kind===kind).length,max,kind);
+  assert.equal(M.total(group),budget);
+  if(budget%unit===0)assert.ok(group.every(m=>m.kind===kind),kind);
+  assert.equal(group[0].kind,kind);
+ }
+ assert.equal(M.dominant([{kind:'dragon',power:25},...Array.from({length:3},()=>({kind:'ogre',power:10}))]),'ogre');
+ for(const kind of kinds)assert.equal(M.dominant([{kind,power:M.MONSTERS[kind].strength}]),kind);
+});
+test('Reinforcements extend existing species, fill exact strength and retain wounded creatures',()=>{
+ const group=M.spawn(50,()=>0);assert.equal(group.length,5);assert.ok(group.every(m=>m.kind==='ogre'));
+ assert.deepEqual(M.reinforce(group,10),[{kind:'ogre',power:10}]);
+ const skeletons=Array.from({length:25},()=>({kind:'skeleton',power:2}));
+ assert.deepEqual(M.reinforce(skeletons,10),skeletons.slice(0,5));
+ const dragons=M.spawn(50,()=>.9999),prior=JSON.stringify(dragons),first=M.reinforce(dragons,10);
+ assert.deepEqual(first,[{kind:'ogre',power:10}]);
+ assert.deepEqual(M.reinforce([...dragons,...first],10),first);
+ assert.equal(JSON.stringify(dragons),prior);
+ for(const kind of Object.keys(M.MONSTERS)){
+  const wounded=[{kind,power:1}];
+  for(let budget=2;budget<=100;budget++){
+   const added=M.reinforce(wounded,budget);
+   assert.equal(M.total(added),budget);
+   assert.ok(added.every(m=>m.power===M.MONSTERS[m.kind].strength));
+   assert.deepEqual(wounded,[{kind,power:1}]);
+  }
+ }
+});
 for(const [v,old,n,neutral] of maps)test(v+' Circle map preserved geometry and validates 31 seeded starts',()=>{
  const m=E.campaignMap(v),base=E.campaignMap(old),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
  assert.equal(m.hexes.length,base.hexes.length);assert.equal(m.art,base.art);assert.deepEqual(m.hexes,base.hexes);assert.deepEqual(m.playerKeys,L.CAMPAIGN_MAPS[v]);
@@ -50,7 +82,7 @@ for(const [v,old,n,neutral] of maps)test(v+' Circle map preserved geometry and v
 test('Capture removes monsters, waves stop, VP accrue on ticks, match ends and persists',()=>{
  const v=17,m=E.campaignMap(v),w=E.createWorld(0,1234,{},v,1000),ss=layout(w,m),cs=circles(w,m);w.raids={};
  const c=cs.find(x=>ss.some(s=>s.r===x.r&&s.type==='town'));const stage=ss.find(s=>s.r===c.r&&s.type==='town');
- const start=w.site[c.id].troops;E.advance(w,2*H);assert.equal(w.site[c.id].troops,start);E.advance(w,3*H);assert.equal(w.site[c.id].troops,start+10);assert.equal(M.total(w.site[c.id].monsters),start+10);
+ const expected=M.reinforce(w.site[c.id].monsters,10),original=w.site[c.id].monsters.slice();const start=w.site[c.id].troops;E.advance(w,2*H);assert.equal(w.site[c.id].troops,start);E.advance(w,3*H);assert.equal(w.site[c.id].troops,start+10);assert.equal(M.total(w.site[c.id].monsters),start+10);assert.deepEqual(w.site[c.id].monsters,[...original,...expected]);
  w.site[stage.id].owner='sol';w.site[stage.id].troops=1000;E.apply(w,'sol','ATTACK',{from:stage.id,to:c.id,n:1000},3*H);
  const arrival=w.orders.find(o=>o.type==='march').end;E.advance(w,arrival);assert.equal(w.site[c.id].owner,'sol');assert.equal(w.site[c.id].monsters,undefined);assert.equal(w.vp.sol,0);
  const next=w.nextTick;E.advance(w,next);assert.equal(w.vp.sol,1);const garrison=w.site[c.id].troops;E.advance(w,next+3*H);assert.equal(w.vp.sol,4);assert.equal(w.site[c.id].troops,garrison);
