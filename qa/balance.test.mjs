@@ -53,11 +53,13 @@ test('8-player smoke with all six personalities',()=>{
  assert.ok(Object.values(r.realms).every(v=>v.actions.total>0));
 });
 
-test('economist replaces a lost partner without duplicating an occupied ambassador partner',()=>{
- const w=E.createWorld(0,1234,{},18,1500),m=E.campaignMap(18),g=makeGraph(w,m),k=m.playerKeys[0],lost=m.playerKeys[1],reserved=m.playerKeys[2];
- for(const s of g.named)if(w.site[s.id].owner===lost&&s.type==='town')w.site[s.id].owner=k;
+test('economist appoints Treasurer and Grand Architect without duplicate appointments',()=>{
+ const w=E.createWorld(0,1234,{},18,1500),m=E.campaignMap(18),g=makeGraph(w,m),k=m.playerKeys[0];
  const o=observe(w,k,g);
- o.time=48*E.H;o.council={seats:{amb1:'aldric',amb2:'elara'},partners:{amb1:lost,amb2:reserved},locks:{}};
- const plan=councilOrders(o,g,POLICIES.economist),replacement=plan.find(([kind,p])=>kind==='PARTNER'&&p.role==='amb1');
- assert.ok(replacement);assert.notEqual(replacement[1].partner,reserved);assert.notEqual(replacement[1].partner,lost);
+ assert.deepEqual(councilOrders(o,g,POLICIES.economist),[
+  ['COUNCIL',{role:'treasurer',id:'aldric'}],
+  ['COUNCIL',{role:'architect',id:'elara'}]
+ ]);
+ o.council.seats={treasurer:'aldric'};
+ assert.deepEqual(councilOrders(o,g,POLICIES.economist),[['COUNCIL',{role:'architect',id:'elara'}]]);
 });
