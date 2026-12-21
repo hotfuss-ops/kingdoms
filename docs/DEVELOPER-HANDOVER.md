@@ -1,5 +1,11 @@
 # Kingdoms developer handover
 
+## V60 — Council cleanup and quick-reference combat guide (21 December 2026)
+- Owner requested restoration of the original settlement-tier icons in the Kingdom overview and removal of the small portraits beside the councilor names. Existing council table illustration, masks, and appointment controls remain.
+- Removed all three Ambassador roles and their trade income, partner selectors, partner commands and guide references. On loading an older campaign, retired positions and locks are cleared so their courtiers can be used again; other appointments and locks, earned gold, troop orders, and map layouts are preserved. The migration is idempotent and persisted by the Worker with a revision update.
+- Grand Architect is one of six council positions; appoint using either available courtier, with the established 24-hour lock. The shared duration calculation multiplies new build time by 0.95 and rounds to the nearest minute (minimum one minute). Gold costs and already scheduled construction are unchanged. Both multiplayer engines, Test Mode, city build confirmations and map build previews use the shared calculation.
+- Fight and defend now uses separate attack, defense, strike sequence, and example sections with compact tables and established icons. This is purely a presentation change; the deterministic defender-first resolver is unchanged.
+- Local native multiplayer regressions passed, including grandfathered campaign migration, rejected ambassador commands, lock and build-time parity. Rendering smoke checks passed for all four map sizes; desktop/mobile Playwright checks added.
 ## V59 — Illustrated interface (21 December 2026)
 - The Kingdom panel retains Cities and all building actions. Seven tier images, building miniatures, council portraits and Chronicle symbols use assets/court.webp (5×5). The seven research illustrations in assets/research.webp are mapped by research key. Header art and realm shields live in atlas.css. Keep its Worker allowlist entry and the four WebP files together.
 - Host and Join previews reuse existing terrain images. The map renderer, controls, campaign schema and server rules are unchanged. Keep both current and next values in compact Innovations rows.

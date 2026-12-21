@@ -4,8 +4,8 @@ const G=globalThis.KingdomsV36;
 export const H=3600000;
 for(const s of SITES)if(s.type==='forest')s.name=G.loggingSiteName(s.name);
 const S=Object.fromEntries(SITES.map(s=>[s.id,s])),X=Object.fromEntries(HEXES.map(h=>[h.id,h]));
-const B=['barracks','academy','granary','tradepost','fortification'],Q=globalThis.KingdomsV36.innovationKeys,A=['amb1','amb2','amb3'],C=['marshal','treasurer','steward','loremaster','spymaster',...A];
-const player=k=>REALMS.includes(k),own=(w,k)=>SITES.filter(s=>w.site[s.id].owner===k),towns=(w,k)=>own(w,k).filter(s=>s.type==='town'),tier=p=>G.settlementTier(p,R),size=(w,k)=>towns(w,k).reduce((n,s)=>n+tier(w.site[s.id].pop)**2,0),pop=(w,k)=>towns(w,k).reduce((n,s)=>n+w.site[s.id].pop,0);
+const B=['barracks','academy','granary','tradepost','fortification'],Q=globalThis.KingdomsV36.innovationKeys,C=globalThis.KingdomsV36.councilRoles;
+const player=k=>REALMS.includes(k),own=(w,k)=>SITES.filter(s=>w.site[s.id].owner===k),towns=(w,k)=>own(w,k).filter(s=>s.type==='town'),tier=p=>G.settlementTier(p,R),pop=(w,k)=>towns(w,k).reduce((n,s)=>n+w.site[s.id].pop,0);
 const copy=x=>JSON.parse(JSON.stringify(x)),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fail=m=>{throw Error(m);};
 function rand(w){let x=w.random>>>0;x^=x<<13;x^=x>>>17;x^=x<<5;w.random=x>>>0;return w.random/4294967296;}
 function id(w){return String(++w.sequence);}
@@ -23,8 +23,7 @@ export function createWorld(now,seed){
  migrateTerritory(w);return w;
 }
 export function economy(w,k){
- const a=w.realms[k],q=a.research,c=a.council.seats,list=own(w,k),ts=list.filter(s=>s.type==='town'),total=size(w,k),population=pop(w,k),growth={};let trade=0;
- for(const role of A)if(c[role])trade+=Math.floor(R.tradeFactor*Math.sqrt(total*size(w,a.council.partners[role])));
+ const a=w.realms[k],q=a.research,c=a.council.seats,list=own(w,k),ts=list.filter(s=>s.type==='town'),population=pop(w,k),growth={};const trade=0;
  const civilianFood=population*R.civilFood,armyFood=G.armyCount({owner:k,sites:list,siteState:w.site,orders:w.orders,reserve:a.reserve})*R.soldierFood,royalFood=R.baseFood,councilInnovation=0;
  const e={gold:trade,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood+armyFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,forests:0};
  for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost)+(globalThis.KingdomsV36.hasPalace(s)?5:0);e.food+=output('granary',b.granary)+(globalThis.KingdomsV36.hasPalace(s)?200:0);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
@@ -147,10 +146,9 @@ export function advance(w,now,limit=500){
 }
 export function apply(w,k,kind,p,t){
  if(!player(k)||!p||typeof p!=='object'||Array.isArray(p)||t!==w.processedThrough||nextEvent(w)<=t)fail('Campaign is not ready.');const a=w.realms[k];
- if(kind==='BUILD'){if(!Object.hasOwn(S,p.siteId))fail('Unknown site.');let s=S[p.siteId],v=w.site[s.id],b=p.building;if(s.type!=='town'||v.owner!==k||!B.includes(b))fail('Invalid construction.');const level=v.b[b]??0;if(level>=tier(v.pop)||w.orders.some(o=>o.type==='build'&&o.to===s.id))fail('Town busy or maximum level.');const cost=buildCost(level+1,v.b);if(a.gold<cost)fail('Insufficient resources.');a.gold-=cost;let minutes=Math.max(1,Math.round(R.buildMinutes+R.buildQuadratic*level**2));w.orders.push({id:id(w),owner:k,type:'build',to:s.id,building:b,start:t,end:t+minutes*60000});}
+ if(kind==='BUILD'){if(!Object.hasOwn(S,p.siteId))fail('Unknown site.');let s=S[p.siteId],v=w.site[s.id],b=p.building;if(s.type!=='town'||v.owner!==k||!B.includes(b))fail('Invalid construction.');const level=v.b[b]??0;if(level>=tier(v.pop)||w.orders.some(o=>o.type==='build'&&o.to===s.id))fail('Town busy or maximum level.');const cost=buildCost(level+1,v.b);if(a.gold<cost)fail('Insufficient resources.');a.gold-=cost;let minutes=G.constructionMinutes(R.buildMinutes+R.buildQuadratic*level**2,a.council);w.orders.push({id:id(w),owner:k,type:'build',to:s.id,building:b,start:t,end:t+minutes*60000});}
  else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;if(p.key==='logistics')for(const o of w.orders)if(o.owner===k)G.accelerateMarch(o,t,researchMultiplier('logistics',level),researchMultiplier('logistics',level+1));}
- else if(kind==='COUNCIL'){let role=p.role,i=p.id;if(!C.includes(role)||!['','aldric','elara'].includes(i))fail('Invalid council appointment.');if(i&&A.includes(role)){let partner=a.council.partners[role];if(!partner||!size(w,partner)||partner===k||A.some(x=>x!==role&&a.council.seats[x]&&a.council.seats[x]!==i&&a.council.partners[x]===partner))fail('Select a distinct foreign trade partner.');}globalThis.KingdomsV36.councilAppointment(a.council,role,i,t);}
- else if(kind==='PARTNER'){let role=p.role,partner=p.partner;if(!A.includes(role)||typeof partner!=='string')fail('Invalid trade appointment.');if(partner&&(!Object.hasOwn(REGIONS,partner)||partner===k||!size(w,partner)||A.some(x=>x!==role&&a.council.seats[x]&&a.council.partners[x]===partner)))fail('Invalid trade partner.');globalThis.KingdomsV36.councilTradePartner(a.council,role,partner,t);}
+ else if(kind==='COUNCIL'){let role=p.role,i=p.id;if(!C.includes(role)||!['','aldric','elara'].includes(i))fail('Invalid council appointment.');globalThis.KingdomsV36.councilAppointment(a.council,role,i,t);}
  else if(kind==='ATTACK'||kind==='TRANSFER'){if(!Object.hasOwn(S,p.from)||!Object.hasOwn(S,p.to))fail('Unknown site.');let from=S[p.from],to=S[p.to],n=p.n;if(from.id===to.id||from.type!=='town'||w.site[from.id].owner!==k||!Number.isSafeInteger(n)||n<1||n>w.site[from.id].troops)fail('Invalid troop order.');if(kind==='ATTACK'){if(to.type==='land'||w.site[to.id].owner===k)fail('Invalid frontier target.');}else if(to.type!=='town'||w.site[to.id].owner!==k)fail('Invalid reinforcement target.');let path=route(w,k,from.id,to.id);if(!path||!path.hours||path.legs.length>8)fail('Location is outside movement range.');w.site[from.id].troops-=n;order(w,k,kind==='ATTACK'?'march':'transfer',from.id,to.id,n,path,t);report(w,k,n+' footmen dispatched to '+to.name+'.',t,null,{order:w.orders.at(-1).id,site:to.id});}
  else fail('Unsupported command.');detect(w,t);w.revision++;return {ok:true};
 }

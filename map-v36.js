@@ -123,10 +123,20 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return {growth,rates,total,realmRate};
  }
  const councilLockMs=24*3600000;
- function cleanCouncil(c){c.seats??={};c.partners??={};c.locks??={};delete c.seats.provisioner;delete c.locks.provisioner;return c;}
+ const councilRoles=Object.freeze(['marshal','treasurer','steward','loremaster','spymaster','architect']);
+ const architectReduction=.05;
+ // Free retired seats and their appointment locks without touching the remaining advisors.
+ function retireAmbassadors(c){
+  if(!c)return false;
+  let changed=false;
+  for(const record of [c.seats,c.locks,c.partners])for(const k of ['amb1','amb2','amb3'])if(record&&Object.hasOwn(record,k)){delete record[k];changed=true;}
+  return changed;
+ }
+ function migrateCouncilWorld(w){let changed=false;for(const a of Object.values(w.realms||{}))if(retireAmbassadors(a.council))changed=true;return changed;}
+ function cleanCouncil(c){c.seats??={};c.partners??={};c.locks??={};delete c.seats.provisioner;delete c.locks.provisioner;retireAmbassadors(c);return c;}
+ function constructionMinutes(raw,council){return Math.max(1,Math.round(raw*(1-(council?.seats?.architect?architectReduction:0))));}
  function councilLocked(c,role,now){return !!c.seats?.[role]&&(c.locks?.[role]??0)>now;}
- function councilAppointment(c,role,id,now){cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
- function councilTradePartner(c,role,partner,now){cleanCouncil(c);if((c.partners[role]||'')===partner)return false;if(councilLocked(c,role,now))throw Error('Ambassador locked for 24 hours after appointment.');if(!partner&&c.seats[role])throw Error('Vacate ambassador first.');c.partners[role]=partner;if(c.seats[role])c.locks[role]=now+councilLockMs;return true;}
+ function councilAppointment(c,role,id,now){if(!councilRoles.includes(role))throw Error('Invalid council appointment.');cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
  // V50: specialized research is linear; resource income uses current site ownership.
  const innovationKeys=Object.freeze(['warfare','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
  const innovationSiteKeys=Object.freeze({forest:'forestry',harbor:'seaTrade',mine:'mining'});
@@ -439,7 +449,7 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2:rd*2-1};
  }
 
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
 
 })();
 

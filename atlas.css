@@ -32,12 +32,6 @@
 }
 #gameShell.strategy-layout #drawerHeader[data-section="Intrigue"] {--offset:33.33333%}
 #gameShell #drawerHeader h2 {color:var(--gold)}
-#gameShell #content .citybadge {width:clamp(38px,5vw,76px);height:auto;flex:none}
-#gameShell #content .citybadge .vignette {
-  width:100%;height:auto;aspect-ratio:1;
-  background-size:500% 500%;
-  mask-image:linear-gradient(90deg,black 75%,transparent);
-}
 #gameShell .citytable-v55 {container-type:inline-size}
 #gameShell .citycell .vignette {display:block;margin-bottom:2px}
 @container (min-width:460px) {
@@ -73,9 +67,6 @@
   #gameShell #content .innovation-name small {display:inline;margin-left:3px}
   #gameShell #content .research-art {width:59px}
 }
-#gameShell .council-seat-name .vignette {width:clamp(13px,3cqi,30px);height:auto;aspect-ratio:1}
-#gameShell #content .council-seat-mobile {height:auto;min-height:42px}
-#gameShell .council-seat-mobile .vignette {float:left;margin-right:3px}
 #gameShell .chronicle-report .vignette {float:left;width:19px;height:19px;margin:1px 5px 1px 0}
 #gameShell .global-realm-dot.realm-shield {
   width:14px;height:17px;border-radius:0;
@@ -93,3 +84,21 @@
 @media(max-height:490px) {
   #gameShell.strategy-layout #drawerHeader[data-section]:not([hidden]) {min-height:32px}
 }
+
+/* Compact reference for the battle sequence. */
+#gameShell .game-overview .combat-guide {display:grid;gap:8px;min-width:0}
+#gameShell .combat-step,#gameShell .combat-notes {padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);min-width:0}
+#gameShell .combat-guide h5 {display:flex;align-items:center;gap:5px;margin:0 0 7px;font:normal 14px Georgia,serif;color:var(--gold)}
+#gameShell .combat-guide h5>span {display:grid;place-items:center;min-width:21px;height:21px;border-radius:50%;border:1px solid var(--line);color:var(--gold);font:600 11px system-ui}
+#gameShell .combat-guide .metric-icon,#gameShell .combat-guide .site-mini-art {width:16px;height:16px;vertical-align:middle}
+#gameShell .combat-guide .overview-table {width:100%;margin:4px 0 7px}
+#gameShell .combat-size>div {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin:5px 0 9px}
+#gameShell .combat-size>div>span {background:var(--bg);text-align:center;padding:4px 1px;border-radius:3px}
+#gameShell .combat-size b {display:block;color:var(--gold);font-size:14px}
+#gameShell .combat-size small {font-size:clamp(8px,2.4vw,10px);overflow-wrap:anywhere}
+#gameShell .combat-equation,#gameShell .combat-order {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;padding:7px 4px;margin:6px 0;background:var(--bg);color:var(--gold);text-align:center;font-size:12px}
+#gameShell .combat-equation>span,#gameShell .combat-order>span {color:var(--muted)}
+#gameShell .combat-win {color:var(--green)}
+#gameShell .combat-notes ul {padding-left:17px;margin:0;display:grid;gap:4px;font-size:12px}
+#gameShell .combat-guide p {margin:4px 0}
+#gameShell .combat-guide .overview-table td,#gameShell .combat-guide .overview-table th {overflow-wrap:anywhere}
