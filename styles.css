@@ -94,7 +94,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 #gameShell.strategy-layout:not([hidden]){display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden}
 .strategy-layout header.topchrome{position:relative;flex:0 0 auto;z-index:20;padding:5px 10px 4px;max-width:none;width:100%;margin:0}
 .strategy-layout .header-lower{gap:4px}.strategy-layout .head-controls{gap:5px}.strategy-layout #persistentZoom{gap:3px;flex-wrap:nowrap}
-.strategy-layout #persistentZoom .action,.strategy-layout #layoutSwitch,.strategy-layout .test-save-actions .action{padding:4px 6px;font-size:11px;white-space:nowrap}
+.strategy-layout #persistentZoom .action,.strategy-layout .test-save-actions .action{padding:4px 6px;font-size:11px;white-space:nowrap}
 .strategy-layout #persistentZoom input{width:76px}
 .strategy-layout .test-save-actions{display:flex;gap:3px;flex-wrap:wrap;margin:0}
 .strategy-layout .test-save-actions[hidden]{display:none!important}
@@ -254,7 +254,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
  .strategy-layout .head-controls>*{flex-shrink:0}
  .strategy-layout #persistentZoom{gap:2px}
  .strategy-layout #persistentZoom input{width:48px}
- .strategy-layout #persistentZoom .action,.strategy-layout #layoutSwitch,.strategy-layout .test-save-actions .action,.strategy-layout .test-menu-button{font-size:9px;padding:2px 4px;min-height:25px}
+ .strategy-layout #persistentZoom .action,.strategy-layout .test-save-actions .action,.strategy-layout .test-menu-button{font-size:9px;padding:2px 4px;min-height:25px}
  .strategy-layout .testbar.compact{gap:2px;padding:1px 2px}
  .strategy-layout .testbar.compact .testbuttons{gap:2px}
  .strategy-layout .testbar.compact .action{font-size:9px;padding:2px 4px;min-height:23px}
@@ -377,7 +377,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
  .strategy-layout .header-main .metric-values small{font-size:7px}
  .strategy-layout .header-lower nav button{font-size:8px;padding:2px 5px;min-height:23px}
  .strategy-layout #persistentZoom input{width:38px}
- .strategy-layout #persistentZoom .action,.strategy-layout #layoutSwitch,.strategy-layout .test-save-actions .action,.strategy-layout .test-menu-button,.strategy-layout .testbar.compact .action{font-size:8px;padding:1px 3px;min-height:23px}
+ .strategy-layout #persistentZoom .action,.strategy-layout .test-save-actions .action,.strategy-layout .test-menu-button,.strategy-layout .testbar.compact .action{font-size:8px;padding:1px 3px;min-height:23px}
  .strategy-layout .world-box .worldtime{font-size:8px}
  .strategy-layout .world-box .eyebrow,.strategy-layout .world-box small{font-size:6.5px}
  .strategy-layout #chronicleOverlay{width:116px;top:3px;right:3px;bottom:20px}
@@ -449,7 +449,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 #gameShell.admin-page #main{width:min(1500px,100%);max-width:1500px;margin:auto;padding:20px 24px;min-height:0;height:auto;overflow:visible}
 #gameShell.admin-page .layout{display:block;height:auto;min-height:0;overflow:visible}
 #gameShell.admin-page #leftDrawer,#gameShell.admin-page #content{position:static;width:100%;height:auto;max-height:none;overflow:visible;padding:0;border:0;background:none;box-shadow:none}
-#gameShell.admin-page #persistentMap,#gameShell.admin-page #chronicleOverlay,#gameShell.admin-page #drawerHeader,#gameShell.admin-page #persistentZoom,#gameShell.admin-page #layoutSwitch{display:none!important}
+#gameShell.admin-page #persistentMap,#gameShell.admin-page #chronicleOverlay,#gameShell.admin-page #drawerHeader,#gameShell.admin-page #persistentZoom{display:none!important}
 #gameShell.admin-page .page-heading{display:flex}
 #gameShell.admin-page .game-model{margin-top:0;padding:20px;background:linear-gradient(150deg,#30382e,#242a27 62%);border-color:#645b45}
 .model-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:20px}
@@ -728,8 +728,14 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 @media(max-width:650px){.strategy-layout #content .game-overview p{font-size:12px;line-height:1.45;margin:4px 0 8px}.strategy-layout #content .game-overview h4{font-size:14px;line-height:1.3;margin:17px 0 5px}}
 
 /* Victory scoring, concise realm header. */
-.victory-status:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px;padding:5px 12px;color:#f6e1aa;background:#383526;border-bottom:1px solid #8e7644;font-size:13px}
-.victory-status b{display:inline-flex;align-items:center;gap:5px}.victory-status .metric-icon{width:20px;height:20px}.victory-status .action{padding:3px 9px;font-size:12px}
+.header-main .brand{min-width:0;max-width:100%}
+.kingdom-title{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;min-width:0}
+.victory-status:not([hidden]){display:flex;align-items:center;min-width:0;color:var(--gold);font-size:13px;line-height:1.2}
+.victory-score{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
+.victory-score:hover{color:#fff1c8}.victory-score:focus-visible{outline:1px solid var(--gold);outline-offset:3px;border-radius:2px}
+.victory-status .metric-icon{width:17px;height:17px;flex-shrink:0}.victory-status>b{font-weight:600;overflow-wrap:anywhere}
+@media(max-width:850px){.kingdom-title{gap:2px 7px}.victory-status:not([hidden]){font-size:11px}.victory-status .metric-icon{width:13px;height:13px}}
+@media(max-width:420px){.kingdom-title{gap:2px 5px}.victory-status:not([hidden]){font-size:10px}.victory-status .metric-icon{width:12px;height:12px}}
 .monster-roster{line-height:1.45}.circle-power-site{cursor:pointer}.circle-power-art{pointer-events:none}
 #testVictoryTarget,#mpVictoryTarget{width:100%;margin-bottom:8px}
 
