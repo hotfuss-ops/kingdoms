@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-const base='http://127.0.0.1:8787';
+const base='http://127.0.0.1:8787',pub='https://kingdoms.swkraths89.workers.dev';
 async function call(path,body,token,status=200){
  const res=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
  const result=await res.json();assert.equal(res.status,status,path+' '+JSON.stringify(result));return result;
@@ -10,6 +10,10 @@ let hosted;
 async function connect(mode,user,width,height){
  const page=await browser.newPage({viewport:{width,height}});
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await page.route(pub+'/api/**',async route=>{
+  const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;
+  const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
+ });
  await page.goto(base);
  await page.getByRole('button',{name:new RegExp('^'+mode+' game')}).click();
  await page.getByLabel('Username',{exact:true}).fill(user);
