@@ -1,0 +1,95 @@
+/* Painted fragments belong to the panels. The map and its markers are independent. */
+#gameShell .vignette {
+  display:inline-block;
+  flex:none;
+  width:24px;
+  height:24px;
+  vertical-align:middle;
+  background:url(assets/court.webp) no-repeat;
+  background-size:500% 500%;
+  border-radius:3px;
+  pointer-events:none;
+}
+#gameShell #content .hero {
+  background:linear-gradient(90deg,#181c1bf5,#181c1bba 41%,transparent 90%),
+             url(assets/valley.webp) center / cover;
+  color:var(--ink);
+  text-shadow:0 1px 3px #111;
+}
+#gameShell.strategy-layout #drawerHeader:is([data-section="Innovations"],[data-section="Army"],[data-section="Intrigue"],[data-section="Global Stats"],[data-section="Game Overview"]) {
+  background:linear-gradient(90deg,var(--panel) 5%,#242a27cc 34%,transparent 84%),
+             var(--scene,url(assets/valley.webp)) right center / auto 100% no-repeat,var(--panel);
+  min-height:70px;
+  border-color:var(--line);
+  text-shadow:0 1px 3px #111;
+}
+#drawerHeader[data-section="Innovations"] {--scene:url(assets/scholars.webp)}
+#gameShell.strategy-layout #drawerHeader[data-section="Army"],
+#gameShell.strategy-layout #drawerHeader[data-section="Intrigue"] {
+  --offset:0%;
+  background:linear-gradient(90deg,var(--panel) 15%,#242a27ce 45%,transparent 90%),
+    url(assets/research.webp) right var(--offset) / auto 700% no-repeat,var(--panel);
+}
+#gameShell.strategy-layout #drawerHeader[data-section="Intrigue"] {--offset:33.33333%}
+#gameShell #drawerHeader h2 {color:var(--gold)}
+#gameShell #content .citybadge {width:clamp(38px,5vw,76px);height:auto;flex:none}
+#gameShell #content .citybadge .vignette {
+  width:100%;height:auto;aspect-ratio:1;
+  background-size:500% 500%;
+  mask-image:linear-gradient(90deg,black 75%,transparent);
+}
+#gameShell .citytable-v55 {container-type:inline-size}
+#gameShell .citycell .vignette {display:block;margin-bottom:2px}
+@container (min-width:460px) {
+  #gameShell .citycell .vignette {float:left;margin:0 6px 0 0;width:30px;height:30px}
+}
+#gameShell #content .innovation-grid-v55 {
+  container-type:inline-size;
+  grid-template-columns:minmax(0,1.9fr) minmax(48px,1fr) minmax(53px,1fr) minmax(48px,.76fr);
+  column-gap:0;
+}
+#gameShell #content .innovation-grid-v55>div:not(.innovation-head) {
+  min-height:56px;padding:3px 1px;border-bottom:1px solid var(--line);
+}
+#gameShell #content .innovation-grid-v55 .innovation-name {flex-wrap:nowrap;gap:5px}
+#gameShell #content .innovation-name strong {font:normal clamp(12px,3cqi,17px) Georgia,serif;color:var(--gold)}
+#gameShell .innovation-next .city-output {color:var(--green)}
+#gameShell .research-art {
+  display:block;flex:none;width:clamp(48px,18cqi,96px);aspect-ratio:100/53;
+  background:url(assets/research.webp) center top / 100% 700% no-repeat;
+  mask-image:linear-gradient(90deg,black 76%,transparent);
+}
+#gameShell [data-chronicle-research="logistics"] .research-art {background-position-y:16.666667%}
+#gameShell [data-chronicle-research="intelligence"] .research-art {background-position-y:33.333333%}
+#gameShell [data-chronicle-research="provisioning"] .research-art {background-position-y:50%}
+#gameShell [data-chronicle-research="forestry"] .research-art {background-position-y:66.666667%}
+#gameShell [data-chronicle-research="seaTrade"] .research-art {background-position-y:83.333333%}
+#gameShell [data-chronicle-research="mining"] .research-art {background-position-y:100%}
+#gameShell #content .innovation-upgrade {min-height:36px;border:1px solid #e4c28380;color:var(--gold);background:var(--panel)}
+#gameShell #content .innovation-upgrade:enabled:hover {background:var(--line)}
+#gameShell #content .innovation-upgrade:disabled {opacity:.55}
+@container(max-width:410px) {
+  #gameShell #content .innovation-grid-v55 .innovation-name {flex-direction:column;align-items:flex-start;gap:1px}
+  #gameShell #content .innovation-name small {display:inline;margin-left:3px}
+  #gameShell #content .research-art {width:59px}
+}
+#gameShell .council-seat-name .vignette {width:clamp(13px,3cqi,30px);height:auto;aspect-ratio:1}
+#gameShell #content .council-seat-mobile {height:auto;min-height:42px}
+#gameShell .council-seat-mobile .vignette {float:left;margin-right:3px}
+#gameShell .chronicle-report .vignette {float:left;width:19px;height:19px;margin:1px 5px 1px 0}
+#gameShell .global-realm-dot.realm-shield {
+  width:14px;height:17px;border-radius:0;
+  clip-path:polygon(0 0,100% 0,95% 66%,50% 100%,5% 66%);
+  background:linear-gradient(90deg,#fff3 50%,#0002 50%),var(--realm-color);
+}
+.campaign-preview {display:block;width:104px;max-width:100%;aspect-ratio:4/3;object-fit:contain;justify-self:center;border-radius:3px}
+.campaign-preview[hidden] {display:none}
+.campaign-list-row .campaign-preview {float:left;width:64px;margin-right:10px}
+@media(max-width:700px),(max-height:600px) {
+  #gameShell.strategy-layout #drawerHeader[data-section]:not([hidden]) {min-height:46px}
+  #gameShell #content .hero {min-height:58px}
+  .campaign-list-row .campaign-preview {width:48px;margin-right:6px}
+}
+@media(max-height:490px) {
+  #gameShell.strategy-layout #drawerHeader[data-section]:not([hidden]) {min-height:32px}
+}

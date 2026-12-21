@@ -8,6 +8,19 @@
   const pendingJoins=new Map();
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere',azure:'Azure Collegium',gild:'Gilded League',mire:'Mirefen',raven:'Ravenhold',iron:'Ironcrest'};
   const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player'};
+  function campaignPreview(version){
+    const preview=el('img','','campaign-preview');
+    preview.alt='';
+    preview.loading='lazy';
+    preview.addEventListener('error',()=>{preview.hidden=true;});
+    preview.addEventListener('load',()=>{preview.hidden=false;});
+    updatePreview(preview,version);
+    return preview;
+  }
+  function updatePreview(preview,version){
+    const players=parseInt(mapLabel[version],10);
+    preview.src=[5,6,8].includes(players)?'assets/map-realm-'+players+'-ink.webp':'assets/map.jpg';
+  }
   const newMaps=[16,17,18,19];
   const availableKingdoms=lobby=>Array.isArray(lobby?.kingdoms)?lobby.kingdoms:['sol','alder','frost'];
   const maxPlayers=lobby=>lobby?.maxPlayers??3;
@@ -205,9 +218,12 @@
       const titleLabel=el('label','Game name');titleLabel.htmlFor=campaignName.id;form.prepend(titleLabel,campaignName);
       const visibilityLabel=el('label','','campaign-visibility');listed=el('input');listed.type='checkbox';listed.id='mpListed';listed.checked=true;visibilityLabel.append(listed,document.createTextNode(' Show in Join Game list'));form.append(visibilityLabel);
       const mapLabelEl=el('label','Campaign map');mapLabelEl.htmlFor='mpMapVersion';mapSelect=el('select');mapSelect.id='mpMapVersion';mapSelect.setAttribute('aria-label','Campaign map');
-      for(const v of newMaps){const o=el('option',mapLabel[v]+' map');o.value=v;o.disabled=true;mapSelect.append(o);}form.append(mapLabelEl,mapSelect);const lengthLabel=el('label','Campaign length');lengthLabel.htmlFor='mpVictoryTarget';lengthSelect=el('select');lengthSelect.id='mpVictoryTarget';for(const [v,label] of [[1000,'Short · 1,000 VP'],[1500,'Medium · 1,500 VP'],[2000,'Long · 2,000 VP']]){const o=el('option',label);o.value=v;lengthSelect.append(o);}lengthSelect.value='1500';form.append(lengthLabel,lengthSelect);
+      for(const v of newMaps){const o=el('option',mapLabel[v]+' map');o.value=v;o.disabled=true;mapSelect.append(o);}const preview=campaignPreview(mapSelect.value||newMaps[0]);
+      mapSelect.addEventListener('change',()=>updatePreview(preview,mapSelect.value));
+      form.append(mapLabelEl,mapSelect,preview);
+      const lengthLabel=el('label','Campaign length');lengthLabel.htmlFor='mpVictoryTarget';lengthSelect=el('select');lengthSelect.id='mpVictoryTarget';for(const [v,label] of [[1000,'Short · 1,000 VP'],[1500,'Medium · 1,500 VP'],[2000,'Long · 2,000 VP']]){const o=el('option',label);o.value=v;lengthSelect.append(o);}lengthSelect.value='1500';form.append(lengthLabel,lengthSelect);
       // Do not offer expanded worlds until the deployed server confirms capability.
-      request('/api/health').then(h=>{if(!mapSelect.isConnected)return;for(const o of mapSelect.options)o.disabled=!h.newMapVersions?.includes(Number(o.value));}).catch(()=>{});
+      request('/api/health').then(h=>{if(!mapSelect.isConnected)return;for(const o of mapSelect.options)o.disabled=!h.newMapVersions?.includes(Number(o.value));updatePreview(preview,mapSelect.value||newMaps[0]);}).catch(()=>{});
       const label=el('label','','campaign-visibility');temporary=el('input');temporary.type='checkbox';temporary.id='mpTemporary';label.append(temporary,document.createTextNode(' Temporary test campaign (automatically deleted after 1 hour)'));form.append(label);}
     if(which==='join'){code=el('input');code.id='mpInviteCode';code.type='text';code.autocomplete='off';code.spellcheck=false;code.placeholder='e.g. 48271';code.value=id;code.setAttribute('aria-label','Campaign code');const codeLabel=el('label','5-digit invitation code or link');codeLabel.htmlFor=code.id;form.append(codeLabel,code);}
     const submit=el('button',which==='host'?'Create lobby':'Join game','menu-button primary');submit.type='submit';form.append(submit);
@@ -256,7 +272,7 @@
             detail.append(el('strong',game.campaignName),el('small',(mapLabel[game.mapVersion]||'Campaign')+' map · '+game.playerCount+'/'+game.maxPlayers+' players · '+state));
             const joined=validSession(sessions[game.id]);
             const join=action(joined?'Reconnect':game.joinable?'Join':state,()=>{if(busy)return;if(joined){void resume(game.id);return;}void submitJoin({preventDefault(){}},game);},!joined&&!game.joinable);
-            row.append(detail,join);list.append(row);
+            detail.prepend(campaignPreview(game.mapVersion));row.append(detail,join);list.append(row);
           }
           if(result.unavailable&&campaigns.length)list.append(el('small','Some games could not be loaded.','muted'));
         }catch(e){if(directory.isConnected)list.replaceChildren(el('p','Game list unavailable. Join by invitation or try Refresh.','menu-note'));}

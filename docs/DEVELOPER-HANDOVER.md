@@ -1,5 +1,10 @@
 # Kingdoms developer handover
 
+## V59 — Illustrated interface (21 December 2026)
+- The Kingdom panel retains Cities and all building actions. Seven tier images, building miniatures, council portraits and Chronicle symbols use assets/court.webp (5×5). The seven research illustrations in assets/research.webp are mapped by research key. Header art and realm shields live in atlas.css. Keep its Worker allowlist entry and the four WebP files together.
+- Host and Join previews reuse existing terrain images. The map renderer, controls, campaign schema and server rules are unchanged. Keep both current and next values in compact Innovations rows.
+- Local checks passed for JS syntax, 27 multiplayer tests, asset publication rules and simulated render calls for versions 16–19 with unchanged campaign state. Browser layout and production delivery still need verification.
+
 ## V58.6 — Named multiplayer campaigns (21 December 2026)
 - Host Game requires a 1–64 character game name, separate from player name. New games are listed by default; uncheck Show in Join Game list for invitation-only discovery. Named campaigns persist in their existing lobby record; authenticated lobby, saved sessions and Continue show the title. Existing unnamed campaigns retain a code-based label and invitation access, with no reset or automatic public exposure.
 - Join Game includes a read-only server-wide directory of explicitly listed campaigns with map, occupancy and waiting/full/running states; click Join for available seats or Reconnect for a saved session. Invitations remain supported for private or older games. The directory uses only opted-in lobby metadata from registered slots; no invite code, roster, session token, world state, automatic cleanup or gameplay writes. No change to capacity, account, gameplay or join validation rules. Frontend cache V58.6 (client/CSS), additive health marker campaignDirectoryVersion:1.
