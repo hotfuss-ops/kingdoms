@@ -745,3 +745,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 /* Keep monster names legible in the narrow mobile map popup. */
 .monster-roster-item span{min-width:0;overflow-wrap:anywhere;white-space:normal}
 @media(max-width:650px){.map-popup .monster-roster-list{grid-template-columns:minmax(0,1fr);gap:2px}.map-popup .monster-roster-item{font-size:11px}.map-popup .monster-roster-item svg{flex-basis:26px;width:26px;height:30px}}
+
+/* City growth and queued army waypoints */
+.city-growth-rate{color:inherit;font-weight:650;white-space:nowrap}.growth-preview,.waypoint-panel{border:1px solid var(--line,#a79b78);border-radius:8px;padding:12px;margin:12px 0}.growth-preview>div{font-size:1.25rem;margin:5px 0}.waypoint-panel h4{margin:0 0 6px}.waypoint-panel p{margin:6px 0}.waypoint-panel label{display:block;font-size:.85rem;margin:8px 0 4px}.waypoint-panel select{width:100%;max-width:100%;min-height:40px;padding:8px;color:#e8dfc7;background:#242d28;border:1px solid #625b48;border-radius:4px}.waypoint-panel .build-confirm-actions{margin:8px 0}.field-waypoint{color:inherit;background:transparent;border:0;text-align:left;padding:4px 0;font:inherit;font-weight:650;cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:normal}.waypoint-route{overflow-wrap:anywhere}
+.waypoint-action-label{display:block;font-size:.73rem;font-weight:500;line-height:1.2;text-decoration:none}

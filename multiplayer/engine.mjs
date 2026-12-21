@@ -30,7 +30,7 @@ export function economy(w,k){
  for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost)+(globalThis.KingdomsV36.hasPalace(s)?5:0);e.food+=output('granary',b.granary)+(globalThis.KingdomsV36.hasPalace(s)?200:0);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
  const goldBase=e.gold,foodBase=e.food;
  e.gold+=globalThis.KingdomsV36.innovationGold(list,q);e.food+=globalThis.KingdomsV36.innovationFood(q);e.goldResearch=e.gold-goldBase;e.foodResearch=e.food-foodBase;e.goldCouncil=e.gold*(c.treasurer?R.treasurer:0);e.foodCouncil=e.food*(c.steward?R.steward:0);e.councilInnovation=e.innovations*(c.loremaster?R.loremaster:0);e.gold+=e.goldCouncil;e.food+=e.foodCouncil;e.innovations+=e.councilInnovation;
- e.growth=globalThis.KingdomsV36.growthByTown(ts.map(s=>[s.id,w.site[s.id].pop]),e.food,e.consume,R.populationGrowth,0);e.pop=Object.values(e.growth).reduce((a,b)=>a+b,0);return e;
+ const plan=G.cityGrowthPlan(ts.map(s=>[s.id,w.site[s.id].pop,w.site[s.id].b.granary]),e.food,e.consume,R.populationGrowth);e.growth=plan.growth;e.growthRates=plan.rates;e.pop=plan.total;return e;
 }
 function tick(w,t){
  const grow=t>=w.start+24*H&&Math.floor((t-w.start)/(24*H))>Math.floor((t-H-w.start)/(24*H));
