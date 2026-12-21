@@ -22,7 +22,7 @@ try{
   await p.getByRole('button',{name:'Innovations',exact:true}).click();assert.match(await p.locator('.innovation-grid').innerText(),/Logging/);assert.doesNotMatch(await p.locator('.innovation-grid').innerText(),/Forestry/);assert.match(await p.locator('.innovation-grid').innerText(),/Defensive Tactics/);
   const rules=await p.evaluate(()=>({tiers:[0,500,1000,1800,3000,5000,8000].map(n=>cityTier(n).level),food:economy().armyFood,neutral:sites.filter(s=>s.type==='land'&&state.site[s.id].owner==='unclaimed').length}));assert.deepEqual(rules.tiers,[1,2,3,4,5,6,7]);assert.equal(rules.food,40);assert.ok(rules.neutral>0);await p.screenshot({path:'qa-screenshots/innovations-'+width+'.png'});
   const a=await p.evaluate(()=>{
-   const pair=sites.filter(s=>s.type==='watchtower'&&s.r===myRealm).map(from=>({from,dest:sites.find(s=>s.r!==myRealm&&s.type!=='land'&&route(from.id,s.id)?.hours>=4)})).find(x=>x.dest);const {from,dest}=pair;
+   const pair=sites.filter(s=>s.type==='watchtower'&&s.r===myRealm).map(from=>({from,dest:sites.find(s=>s.r!==myRealm&&s.type!=='land'&&s.type!=='barbarian'&&route(from.id,s.id)?.hours>=4)})).find(x=>x.dest);const {from,dest}=pair;
    state.site[from.id].troops=200;state.site[dest.id].owner='alder';state.site[dest.id].def=100;state.innovations=10000;
    origin=from.id;target=dest.id;amount=110;send();const o=state.orders.find(o=>o.type==='march'&&o.to===dest.id);armyInfo(o.id);return {id:o.id,end:o.end,to:o.to,preview:armyArrivalForecast(o).forecasts.get(o.id)};
   });

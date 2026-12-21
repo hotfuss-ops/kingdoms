@@ -5,7 +5,7 @@ async function call(path,body,token){
  const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
  const data=await r.json();assert.ok(r.ok,path+' '+r.status+' '+JSON.stringify(data).slice(0,400));return data;
 }
-const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11,12,13,14,15]);assert.deepEqual(health.newMapVersions,[12,13,14,15]);assert.equal(health.kingdomBorderVersion,1);assert.equal(health.warlordVersion,2);
+const health=await call('/api/health');assert.deepEqual(health.mapVersions,[2,9,10,11,12,13,14,15,16,17,18,19]);assert.deepEqual(health.newMapVersions,[16,17,18,19]);assert.equal(health.kingdomBorderVersion,1);assert.equal(health.warlordVersion,2);
 const browser=await chromium.launch(),errors=[];
 async function pageFor(viewport){
  const p=await browser.newPage({viewport});p.on('pageerror',e=>errors.push(e.message));
@@ -26,7 +26,7 @@ try{
  for(const [w,h] of [[1440,900],[390,844]]){
   const p=await pageFor({width:w,height:h});await menu(p);await p.screenshot({path:'qa-screenshots/continue-'+w+'.png'});await p.close();
  }
- for(const [v,n,count] of [[12,3,912],[13,5,1520],[14,6,1688],[15,8,2160]]){
+ for(const [v,n,count] of [[16,3,912],[17,5,1520],[18,6,1688],[19,8,2160]]){
   const p=await pageFor({width:1440,height:900});
   await p.getByRole('button',{name:/^Test Mode/}).click();await p.getByRole('button',{name:new RegExp('^'+n+'-player map')}).click();
   await p.waitForFunction(()=>!document.getElementById('gameShell').hidden);
@@ -53,9 +53,9 @@ try{
   if(n===3){await p.evaluate(()=>tab('Kingdom Council'));assert.match(await p.locator('#advisor-marshal').innerText(),/\+15% attack \/ defense/);await p.screenshot({path:'qa-screenshots/warmaster-council-desktop.png'});}
   await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));
   await p.close();console.log('Browser map',n,'passed');
-  const c=await call('/api/games',{name:'Realm QA '+n,mapVersion:v,temporary:true}),id=c.lobby.id,path='/api/games/'+id,t=c.sessionToken;
+  const c=await call('/api/games',{name:'Realm QA '+n,mapVersion:v,victoryTarget:2000,temporary:true}),id=c.lobby.id,path='/api/games/'+id,t=c.sessionToken;
   try{
-   assert.equal(c.lobby.maxPlayers,n);assert.equal(c.lobby.mapVersion,v);assert.equal(c.lobby.kingdoms.length,n);
+   assert.equal(c.lobby.maxPlayers,n);assert.equal(c.lobby.mapVersion,v);assert.equal(c.lobby.victoryTarget,2000);assert.equal(c.lobby.kingdoms.length,n);
    const participants=[{token:t,realm:c.lobby.kingdoms[0]}];
    await call(path+'/claim',{kingdom:participants[0].realm},t);
    for(const [i,realm] of c.lobby.kingdoms.slice(1).entries()){
@@ -63,7 +63,7 @@ try{
    }
    await call(path+'/start',{},t);
    const last=participants.at(-1),projection=await call(path+'/view?mapVersion='+v+'&economyVersion=57',undefined,last.token);
-   assert.equal(projection.mapVersion,v);assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
+   assert.equal(projection.mapVersion,v);assert.equal(projection.victoryTarget,2000);assert.equal(Object.keys(projection.vp).length,n);assert.equal(Object.values(projection.site).filter(s=>s.monsters).length,{3:9,5:15,6:16,8:20}[n]);assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
    assert.ok('b' in projection.site[last.realm+'0']);assert.ok(!('b' in projection.site[c.lobby.kingdoms[0]+'0']));
    const wrong=await fetch(base+path+'/view?mapVersion='+2+'&economyVersion=57',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
    if(n===8){

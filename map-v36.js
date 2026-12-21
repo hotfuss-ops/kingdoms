@@ -261,7 +261,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  }
  // Only forecast committed, visible movements. Current actual strengths are used, but
  // foreign garrisons, research levels, buildings and undetected orders are not serialized.
- function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,modern=true}){
+ function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,recruitFor,modern=true}){
   const result=new Map(),groups=new Map(),H=3600000;
   for(const o of orderList){if(!groups.has(o.to))groups.set(o.to,[]);groups.get(o.to).push(o);}
   for(const [id,orders] of groups){
@@ -270,7 +270,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    let ownershipChanged=false;
    for(const o of orders.sort((a,b)=>a.end-b.end)){
     const ticks=Math.max(0,Math.floor((o.end-tick)/H)+1);
-    if(ticks){const recruited=ticks*rateFor(site,owner,level)+carry,added=Math.floor(recruited+1e-9);troops+=added;carry=recruited-added;tick+=ticks*H;}
+    if(ticks){const recruited=(recruitFor?recruitFor(site,owner,level,tick,ticks):ticks*rateFor(site,owner,level))+carry,added=Math.floor(recruited+1e-9);troops+=added;carry=recruited-added;tick+=ticks*H;}
     if(o.type==='build'){if(!ownershipChanged&&owner===o.owner){if(o.building==='barracks')level++;if(o.building==='fortification')fort++;}continue;}
     const hostile=o.type==='march'||o.type==='raid',raid=o.type==='raid';
     if(!hostile||(!raid&&owner===o.owner)){
@@ -309,7 +309,8 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    }
    for(const site of slots)if(!used.has(site.id))layout[site.id]={type:'land',name:'Open land',r:k,neutralResource:false};
   }
-  for(const k of Object.keys(regions).filter(k=>!realms.includes(k))){
+  if(options.circles)globalThis.KingdomsCircles.neutralLayout(sites,hexes,regions,realms,random,layout,pops);
+  else for(const k of Object.keys(regions).filter(k=>!realms.includes(k))){
    const count=campaignSettlementCount(cfg.neutralSettlementsMin,cfg.neutralSettlementsMax,random);
    if(options.symmetric){
     // Keep the five planned civilian/economic pressure sources, varying only their types.
