@@ -35,10 +35,10 @@ export function makeGraph(w,map){
    const forward=path.slice(1).reduce((n,id)=>n+terrain(hex[id]),0),back=path.slice(0,-1).reduce((n,id)=>n+terrain(hex[id]),0);
    near[from.id].push({to:to.id,hours:forward});near[to.id].push({to:from.id,hours:back});
   }
-  cached={near};graphCache.set(key,cached);
+  cached={near,hex,terrain};graphCache.set(key,cached);
  }
  // Location types can differ by seed; never cache the mutable site layout.
- return {near:cached.near,named,by:Object.fromEntries(named.map(s=>[s.id,s])),players:map.playerKeys,playerSet:new Set(map.playerKeys),rules:map.rules};
+ return {near:cached.near,hex:cached.hex,terrain:cached.terrain,named,by:Object.fromEntries(named.map(s=>[s.id,s])),players:map.playerKeys,playerSet:new Set(map.playerKeys),rules:map.rules};
 }
 
 /* Privacy-equivalent lightweight observation: own state + public site owner/pop
@@ -47,13 +47,13 @@ export function makeGraph(w,map){
  * E.view performs costly forecasts; those aren't needed by these simple bots.
  */
 export function observe(w,k,graph){
- const me=w.realms[k],site={};
+ const me=w.realms[k],site={},reach=G.intelligenceReach(graph.hex,w.site,k,E.detectionHours(w,k),graph.terrain);
  for(const s of graph.named){
   const v=w.site[s.id];site[s.id]={owner:v.owner,pop:v.pop};
   if(v.owner===k)Object.assign(site[s.id],{troops:v.troops,b:{...v.b}});
-  else if(!graph.playerSet.has(v.owner))site[s.id].publicTroops=v.troops;
+  else if(!graph.playerSet.has(v.owner)&&reach.has(s.hex))site[s.id].publicTroops=v.troops;
  }
- const orders=w.orders.filter(o=>o.owner===k||w.intel?.[k]?.[o.id]!==undefined&&o.end>w.processedThrough&&o.type!=='build').map(o=>({id:o.id,owner:o.owner,type:o.type,to:o.to,n:o.n,end:o.end,...(o.owner===k?{from:o.from,building:o.building}:{})}));
+ const orders=w.orders.filter(o=>o.owner===k||w.intel?.[k]?.[o.id]!==undefined&&o.end>w.processedThrough&&o.type!=='build'&&(graph.playerSet.has(o.owner)||G.neutralMarchInSight(o,w.processedThrough,reach))).map(o=>({id:o.id,owner:o.owner,type:o.type,to:o.to,n:o.n,end:o.end,...(o.owner===k?{from:o.from,building:o.building}:{})}));
  return {realm:k,time:w.processedThrough,hour:(w.processedThrough-w.start)/H,site,orders,resources:{gold:me.gold,innovations:me.innovations},research:{...me.research},council:clone(me.council),vp:{...w.vp},income:E.economy(w,k),reserve:me.reserve};
 }
 const owned=(o,g)=>g.named.filter(s=>o.site[s.id].owner===o.realm);
@@ -130,7 +130,7 @@ function estimate(o,g,s,hours){
  if(!enemy){
   const reinforcement=s.type==='barbarian'?10*Math.max(0,Math.floor(arrival/3)-Math.floor(o.hour/3)):0;
   // A raid may return unseen; the policy risk buffer supplies an uncertainty margin.
-  return {d:Math.max(0,(v.publicTroops??0)+reinforcement),mult:1,fort:0};
+  return {d:Math.max(0,(v.publicTroops??(s.type==='town'?Math.round(v.pop*.1):s.type==='barbarian'?100:20))+reinforcement),mult:1,fort:0};
  }
  // Deliberately approximate rivals from public location type and public population,
  // never their actual garrison/buildings/research.

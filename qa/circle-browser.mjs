@@ -14,9 +14,9 @@ try{
   assert.deepEqual(await page.evaluate(()=>({version:mapVersion,target:state.victoryTarget,number:sites.filter(s=>s.type==='barbarian').length})),{version:17,target:1000,number:15});
   assert.ok((await page.request.get(base+'/assets/circle-power.webp')).ok());
   assert.ok((await page.request.get(base+'/assets/monster-atlas.webp')).ok());
-  await page.evaluate(()=>{const s=sites.find(s=>s.type==='barbarian');chooseTarget(s.id)});
+  await page.evaluate(()=>{const s=sites.find(s=>s.type==='barbarian'&&!troopHidden(s));if(s)chooseTarget(s.id)});
   await page.waitForTimeout(500);
-  assert.match(await page.locator('#mapPopup').innerText(),/Monster group/);
+  const known=await page.evaluate(()=>sites.some(s=>s.type==='barbarian'&&!troopHidden(s)));if(known)assert.match(await page.locator('#mapPopup').innerText(),/Monster group/);
   assert.match(await page.locator('#victoryStatus').innerText(),/1,000 VP/);
   assert.equal(await page.locator('.brand .kingdom-title #victoryStatus').count(),1);
   assert.equal(await page.getByRole('button',{name:'Home',exact:true}).count(),0);

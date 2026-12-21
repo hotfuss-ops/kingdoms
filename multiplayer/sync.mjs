@@ -30,7 +30,8 @@ export class ProjectionCache {
  constructor(makeId=()=>crypto.randomUUID()){this.realms=new Map();this.makeId=makeId;}
  current(w,k,now,project){
   let entry=this.realms.get(k);
-  if(entry&&entry.revision===w.revision)return entry;
+  const sightBucket=w.orders?.some(o=>!w.realms?.[o.owner])?Math.floor(now/900000):0;
+  if(entry&&entry.revision===w.revision&&entry.sightBucket===sightBucket)return entry;
   const raw=project(w,k,now);
   const {revision,serverNow,...state}=raw;
   const ids=entry?.ids||new Map(),used=new Set();
@@ -38,10 +39,11 @@ export class ProjectionCache {
   state.orders=state.orders.map(o=>({...o,id:opaque('order',o.id)}));
   for(const key of ['reports','worldEvents'])state[key]=(state[key]||[]).map(r=>({...r,id:opaque(key,r.id),link:r.link?{...r.link,...(r.link.order?{order:opaque('order',r.link.order)}:{})}:null}));
   for(const key of ids.keys())if(!used.has(key))ids.delete(key);
-  if(entry&&same(entry.state,state)){entry.revision=w.revision;return entry;}
+  if(entry&&same(entry.state,state)){entry.revision=w.revision;entry.sightBucket=sightBucket;return entry;}
   const token=this.makeId(),history=entry?[{token:entry.token,state:entry.state},...entry.history].slice(0,4):[];
-  entry={revision:w.revision,state,token,history,ids};this.realms.set(k,entry);return entry;
+  entry={revision:w.revision,sightBucket,state,token,history,ids};this.realms.set(k,entry);return entry;
  }
+ resolveOrder(k,id){const entry=this.realms.get(k);for(const [key,value] of entry?.ids||[])if(value===id&&key.startsWith('order:'))return key.slice(6);return null;}
  response(w,k,now,since,project){
   const e=this.current(w,k,now,project);
   if(since===e.token)return {sync:'unchanged',token:e.token,serverNow:now};
