@@ -11,6 +11,7 @@
   const newMaps=[16,17,18,19];
   const availableKingdoms=lobby=>Array.isArray(lobby?.kingdoms)?lobby.kingdoms:['sol','alder','frost'];
   const maxPlayers=lobby=>lobby?.maxPlayers??3;
+  const campaignTitle=lobby=>lobby?.campaignName||(lobby?.invitation?.code?'Campaign '+lobby.invitation.code:'Campaign '+(lobby?.id||'').slice(0,8));
   const by = id => document.getElementById(id);
   const el = (tag,text,cls) => {const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
   let active=null, view=null, generation=0, busy=false, timer=null, mode='', gameplay=false, checkedHealth=false, commandBusy=false, pollInFlight=false;
@@ -51,7 +52,7 @@
   async function accountAuth(key){return hex(await accountDigest(key,'auth'));}
   async function cipherKey(key){return crypto.subtle.importKey('raw',await accountDigest(key,'encryption'),'AES-GCM',false,['encrypt','decrypt']);}
   async function encryptSession(key,s){
-    const iv=crypto.getRandomValues(new Uint8Array(12)),data=encoder.encode(JSON.stringify({id:s.id,token:s.token,name:s.name,invitation:s.invitation??null,host:s.host===true}));
+    const iv=crypto.getRandomValues(new Uint8Array(12)),data=encoder.encode(JSON.stringify({id:s.id,token:s.token,name:s.name,campaignName:s.campaignName??null,invitation:s.invitation??null,host:s.host===true}));
     const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(s.id)},await cipherKey(key),data));
     const packed=new Uint8Array(iv.length+cipher.length);packed.set(iv);packed.set(cipher,iv.length);
     return btoa(String.fromCharCode(...packed));
@@ -198,26 +199,31 @@
     const form=el('form');form.className='menu-actions';form.noValidate=true;
     const name=el('input');name.required=true;name.id='mpPlayerName';name.maxLength=32;name.placeholder='Player name';name.autocomplete='nickname';if(accountKey)name.value=accountKey;name.setAttribute('aria-label','Player name');
     const nameLabel=el('label','Player name');nameLabel.htmlFor=name.id;form.append(nameLabel,name);
-    let code,temporary,mapSelect,lengthSelect;
-    if(which==='host'){const mapLabelEl=el('label','Campaign map');mapLabelEl.htmlFor='mpMapVersion';mapSelect=el('select');mapSelect.id='mpMapVersion';mapSelect.setAttribute('aria-label','Campaign map');
+    let code,temporary,mapSelect,lengthSelect,campaignName,listed;
+    if(which==='host'){
+      campaignName=el('input');campaignName.id='mpCampaignName';campaignName.required=true;campaignName.maxLength=64;campaignName.placeholder='e.g. War of the Three Crowns';campaignName.autocomplete='off';
+      const titleLabel=el('label','Game name');titleLabel.htmlFor=campaignName.id;form.prepend(titleLabel,campaignName);
+      const visibilityLabel=el('label','','campaign-visibility');listed=el('input');listed.type='checkbox';listed.id='mpListed';listed.checked=true;visibilityLabel.append(listed,document.createTextNode(' Show in Join Game list'));form.append(visibilityLabel);
+      const mapLabelEl=el('label','Campaign map');mapLabelEl.htmlFor='mpMapVersion';mapSelect=el('select');mapSelect.id='mpMapVersion';mapSelect.setAttribute('aria-label','Campaign map');
       for(const v of newMaps){const o=el('option',mapLabel[v]+' map');o.value=v;o.disabled=true;mapSelect.append(o);}form.append(mapLabelEl,mapSelect);const lengthLabel=el('label','Campaign length');lengthLabel.htmlFor='mpVictoryTarget';lengthSelect=el('select');lengthSelect.id='mpVictoryTarget';for(const [v,label] of [[1000,'Short · 1,000 VP'],[1500,'Medium · 1,500 VP'],[2000,'Long · 2,000 VP']]){const o=el('option',label);o.value=v;lengthSelect.append(o);}lengthSelect.value='1500';form.append(lengthLabel,lengthSelect);
       // Do not offer expanded worlds until the deployed server confirms capability.
       request('/api/health').then(h=>{if(!mapSelect.isConnected)return;for(const o of mapSelect.options)o.disabled=!h.newMapVersions?.includes(Number(o.value));}).catch(()=>{});
-      const label=el('label');temporary=el('input');temporary.type='checkbox';temporary.id='mpTemporary';label.append(temporary,document.createTextNode(' Temporary test campaign (automatically deleted after 1 hour)'));form.append(label);}
-    if(which==='join'){code=el('input');code.id='mpInviteCode';code.required=true;code.type='text';code.autocomplete='off';code.spellcheck=false;code.placeholder='e.g. 48271';code.value=id;code.setAttribute('aria-label','Campaign code');const codeLabel=el('label','5-digit invitation code or link');codeLabel.htmlFor=code.id;form.append(codeLabel,code);}
+      const label=el('label','','campaign-visibility');temporary=el('input');temporary.type='checkbox';temporary.id='mpTemporary';label.append(temporary,document.createTextNode(' Temporary test campaign (automatically deleted after 1 hour)'));form.append(label);}
+    if(which==='join'){code=el('input');code.id='mpInviteCode';code.type='text';code.autocomplete='off';code.spellcheck=false;code.placeholder='e.g. 48271';code.value=id;code.setAttribute('aria-label','Campaign code');const codeLabel=el('label','5-digit invitation code or link');codeLabel.htmlFor=code.id;form.append(codeLabel,code);}
     const submit=el('button',which==='host'?'Create lobby':'Join game','menu-button primary');submit.type='submit';form.append(submit);
-    const submitJoin=async e=>{
+    const submitJoin=async (e,selection=null)=>{
       e.preventDefault();if(busy)return;
       const player=name.value.trim();if(!player||player.length>32){message('Enter a player name of 1–32 characters.');return;}
-      const gameId=which==='join'?inviteId(code.value):null;
-      if(which==='join'&&!gameId){message('Enter a five-digit code or a valid invitation link.');return;}
+      if(which==='host'&&(!campaignName.value.trim()||campaignName.value.trim().length>64)){message('Enter a game name of 1–64 characters.');campaignName.focus();return;}
+      const gameId=which==='join'?(selection?.id||inviteId(code.value)):null;
+      if(which==='join'&&!gameId){message('Choose a listed game, or enter a five-digit invitation code or link.');return;}
       if(gameId&&validSession(sessions[gameId])){await resume(gameId);return;}
       if(validCode(gameId)){const saved=Object.values(sessions).find(s=>validSession(s)&&s.invitation?.code===gameId&&s.invitation.expiresAt>Date.now()&&s.name.toLowerCase()===player.toLowerCase());if(saved){await resume(saved.id);return;}}
-      const g=generation;busy=true;submit.disabled=true;submit.textContent=which==='host'?'Creating…':'Joining…';message(which==='host'?'Creating campaign…':'Joining campaign '+gameId+'…');
+      const g=generation;busy=true;submit.disabled=true;submit.textContent=which==='host'?'Creating…':'Joining…';message(which==='host'?'Creating campaign…':'Joining '+(selection?.campaignName||'campaign')+'…');
       const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():null;
       try{
-        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(which==='host'?{temporary:temporary.checked,mapVersion:Number(mapSelect.value),victoryTarget:Number(lengthSelect.value)}:{}),...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
-        const s={id:result.lobby.id,token:result.sessionToken,name:player,invitation:result.lobby.invitation??null,host:result.lobby.me===result.lobby.hostId};
+        const result=await request(which==='host'?'/api/games':validCode(gameId)?'/api/join/'+gameId:'/api/games/'+gameId+'/join',{method:'POST',data:{name:player,...(which==='host'?{campaignName:campaignName.value.trim(),listed:listed.checked,temporary:temporary.checked,mapVersion:Number(mapSelect.value),victoryTarget:Number(lengthSelect.value)}:{}),...(attemptKey?{joinToken:pendingJoin(attemptKey)}:{})}});
+        const s={id:result.lobby.id,token:result.sessionToken,name:player,campaignName:result.lobby.campaignName??null,invitation:result.lobby.invitation??null,host:result.lobby.me===result.lobby.hostId};
         if(!validSession(s))throw Error('Invalid session returned by server.');
         sessions[s.id]=s;let saved=persist();
         if(accountKey){try{await saveAccountSession(s);saved=true;}catch{saved=false;}}
@@ -230,7 +236,33 @@
     };
     form.addEventListener('submit',submitJoin);
     body.append(form);
-    if(which==='join'){body.append(el('p','Enter your name and code, then press Join game.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim()){if(form.requestSubmit)form.requestSubmit();else submitJoin({preventDefault(){}});}});}
+    if(which==='join'){
+      const directory=el('section','','campaign-directory');directory.setAttribute('aria-label','Available campaigns');
+      const heading=el('div','','campaign-directory-heading');heading.append(el('strong','Listed games'));
+      const list=el('div','','campaign-list');list.setAttribute('aria-live','polite');list.append(el('p','Loading games…','muted'));
+      const refresh=action('Refresh',loadDirectory);heading.append(refresh);directory.append(heading,list);
+      form.insertBefore(directory,code.previousElementSibling);
+      async function loadDirectory(){
+        refresh.disabled=true;
+        try{
+          const result=await request('/api/games');if(!directory.isConnected)return;
+          list.replaceChildren();
+          const campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
+          if(!campaigns.length)list.append(el('p',result.unavailable?'Some games could not be loaded. Try Refresh.':'No listed games. You can still join by invitation.','menu-note'));
+          for(const game of campaigns){
+            if(!validId(game.id)||typeof game.campaignName!=='string')continue;
+            const row=el('div','','campaign-list-row'),detail=el('div','','save-detail');
+            const state=game.status==='running'?'Running':game.joinable?'Waiting for players':'Full';
+            detail.append(el('strong',game.campaignName),el('small',(mapLabel[game.mapVersion]||'Campaign')+' map · '+game.playerCount+'/'+game.maxPlayers+' players · '+state));
+            const joined=validSession(sessions[game.id]);
+            const join=action(joined?'Reconnect':game.joinable?'Join':state,()=>{if(busy)return;if(joined){void resume(game.id);return;}void submitJoin({preventDefault(){}},game);},!joined&&!game.joinable);
+            row.append(detail,join);list.append(row);
+          }
+          if(result.unavailable&&campaigns.length)list.append(el('small','Some games could not be loaded.','muted'));
+        }catch(e){if(directory.isConnected)list.replaceChildren(el('p','Game list unavailable. Join by invitation or try Refresh.','menu-note'));}
+        finally{refresh.disabled=false;}
+      }
+      void loadDirectory();body.append(el('p','You can also join a private game using its invitation.','menu-note'));code.addEventListener('input',()=>{if(validCode(code.value.trim())&&name.value.trim()){if(form.requestSubmit)form.requestSubmit();else submitJoin({preventDefault(){}});}});}
   }
   function renderBrowserRecovery(){
     if(!accountKey)return;
@@ -251,7 +283,7 @@
           try{
             const lobby=await request('/api/games/'+s.id,{token:s.token});
             if(key!==accountKey||g!==generation||mode!=='resume')break;
-            s.host=lobby.me===lobby.hostId;sessions[s.id]=s;
+            s.host=lobby.me===lobby.hostId;s.campaignName=lobby.campaignName??null;sessions[s.id]=s;
             await saveAccountSession(s,key);
             delete guest[s.id];localStorage.setItem(KEY,JSON.stringify(guest));linked++;
           }catch{unavailable++;}
@@ -274,7 +306,7 @@
     if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns for this username. Other usernames may still have active server campaigns.':'No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
       const row=el('div','','save-row'), detail=el('div','','save-detail');
-      detail.append(el('strong',s.name||'Campaign'),el('small',(s.invitation?.code?'Campaign '+s.invitation.code:s.id)+(s.unsynced?' · Not synced':'')));
+      const title=el('strong',campaignTitle(s));detail.append(title,el('small','Playing as '+(s.name||'Player')+(s.invitation?.code?' · Code '+s.invitation.code:'')+(s.unsynced?' · Not synced':'')));
       const roster=el('small','Loading players…');detail.append(roster);
       row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
       // Old saved sessions do not include host metadata; verify with the server.
@@ -294,7 +326,7 @@
         });row.append(remove);
       };
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
-        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;persist();const players=campaignPlayerSummary(lobby);roster.textContent=(lobby.status==='running'?'Running':'Waiting in lobby')+' · '+players.length+'/'+maxPlayers(lobby)+' players · '+(mapLabel[lobby.mapVersion??2]||'Campaign')+' map'+(players.length?' — '+players.join(' | '):'');if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
+        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;s.campaignName=lobby.campaignName??null;title.textContent=campaignTitle(lobby);persist();const players=campaignPlayerSummary(lobby);roster.textContent=(lobby.status==='running'?'Running':'Waiting in lobby')+' · '+players.length+'/'+maxPlayers(lobby)+' players · '+(mapLabel[lobby.mapVersion??2]||'Campaign')+' map'+(players.length?' — '+players.join(' | '):'');if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
       }).catch(e=>{if(!row.isConnected)return;roster.textContent=e.status===404?'Campaign no longer exists.':'Player list unavailable.';if(e.status===404&&s.host)addDelete();});
     }
   }
@@ -306,7 +338,7 @@
   }
   function renderLobby(){
     if(!active||!view||!['lobby','review'].includes(mode))return;
-    by('multiplayerTitle').textContent='Campaign lobby';body.replaceChildren();
+    by('multiplayerTitle').textContent=campaignTitle(view);body.replaceChildren();
     const me=view.players.find(p=>p.id===view.me);
     body.append(el('p',view.players.length+' / '+maxPlayers(view)+' players · '+(mapLabel[view.mapVersion??2]||'Campaign')+' map'+(view.victoryTarget?' · '+view.victoryTarget.toLocaleString()+' VP to win':'')+' · '+(view.status==='lobby'?'Waiting in lobby':view.status),'muted'));
     if(view.temporaryExpiresAt)body.append(el('p','Temporary test campaign · automatically deletes at '+new Date(view.temporaryExpiresAt).toLocaleString()+'.','menu-note'));

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createLobby,joinLobby,claimKingdom,validateStart,lobbyView,canStart} from './lobby.mjs';
+import {createLobby,joinLobby,claimKingdom,validateStart,lobbyView,canStart,publicLobbySummary,validateCampaignName} from './lobby.mjs';
 const l=createLobby('room','p1','Host','hash1',100);
 assert.equal(l.players.length,1);
 assert.throws(()=>validateStart(l,'hash1'),{code:'NOT_READY'});
@@ -34,3 +34,21 @@ assert.throws(()=>claimKingdom(l,'hash1','alder'),{code:'ALREADY_STARTED'});
 assert.throws(()=>validateStart(l,'hash1'),{code:'ALREADY_STARTED'});
 assert.throws(()=>joinLobby(l,'p4','Fourth','hash4'),{code:'ALREADY_STARTED'});
 console.log('Lobby tests passed');
+
+const named=createLobby('named','host','Personal name','secret-hash',100,{code:'12345',expiresAt:1000},16,1500,'  Battle for the Crown  ',true);
+assert.equal(named.campaignName,'Battle for the Crown');
+assert.equal(lobbyView(named,'secret-hash').campaignName,'Battle for the Crown');
+assert.equal(lobbyView(named,'secret-hash').listed,true);
+assert.deepEqual(publicLobbySummary(named),{id:'named',campaignName:'Battle for the Crown',mapVersion:16,status:'lobby',playerCount:1,maxPlayers:3,joinable:true,victoryTarget:1500});
+assert.equal(publicLobbySummary({...named,listed:false}),null);
+assert.equal(publicLobbySummary(l),null);
+assert.equal(lobbyView(l,'hash1').campaignName,null);
+for(const value of [null,0,{},'', '  ','a'.repeat(65),'Bad\nName'])assert.throws(()=>validateCampaignName(value),{code:'INVALID_CAMPAIGN_NAME'});
+assert.equal(validateCampaignName('Πόλεμος των Στεμμάτων'),'Πόλεμος των Στεμμάτων');
+joinLobby(named,'p2','Second','hash2');joinLobby(named,'p3','Third','hash3');
+assert.equal(publicLobbySummary(named).joinable,false);
+named.status='running';assert.equal(publicLobbySummary(named).status,'running');
+assert.equal(publicLobbySummary(named).joinable,false);
+assert.ok(!JSON.stringify(publicLobbySummary(named)).includes('secret-hash'));
+assert.ok(!JSON.stringify(publicLobbySummary(named)).includes('12345'));
+assert.ok(!JSON.stringify(publicLobbySummary(named)).includes('Personal name'));
