@@ -1,5 +1,10 @@
 # Kingdoms developer handover
 
+## V61 — Host lobby kick (21 December 2026)
+- Waiting lobby hosts can remove another player using Kick beside their name, with confirmation. The server verifies host ownership and lobby status in the same transaction as the removal, frees the player's claimed kingdom, and updates the public lobby occupancy and roster revision.
+- Removed session token hashes are retained privately in the lobby's persisted state to revoke reconnects, claims and in-flight join retries. No hashes appear in public or player lobby views. A fresh explicit join remains possible; there is no account ban. Started campaigns and host seats are protected.
+- Kicked clients see a removal notice on the next lobby poll or command and discard the revoked local session. Account cleanup is best effort, and old credentials stay revoked even if cleanup fails. Native lobby tests pass; isolated browser regression added for host/guest actions and protection of started campaigns.
+
 ## V60 — Council cleanup and quick-reference combat guide (21 December 2026)
 - Owner requested restoration of the original settlement-tier icons in the Kingdom overview and removal of the small portraits beside the councilor names. Existing council table illustration, masks, and appointment controls remain.
 - Removed all three Ambassador roles and their trade income, partner selectors, partner commands and guide references. On loading an older campaign, retired positions and locks are cleared so their courtiers can be used again; other appointments and locks, earned gold, troop orders, and map layouts are preserved. The migration is idempotent and persisted by the Worker with a revision update.

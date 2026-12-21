@@ -110,6 +110,26 @@
   async function forgetSession(s){
     await removeAccountSession(s);delete sessions[s.id];persist();
   }
+  async function handleKicked(s,g){
+    if(!s||g!==generation)return;
+    const key=accountKey;
+    // Do not touch a replacement session or a different username.
+    if(sessions[s.id]?.token===s.token){delete sessions[s.id];persist();}
+    clearPending(s.id+'|'+(s.name||'').toLowerCase());
+    if(s.invitation?.code)clearPending(s.invitation.code+'|'+(s.name||'').toLowerCase());
+    stop();mode='removed';
+    const removedGeneration=generation;
+    by('multiplayerTitle').textContent='Removed from lobby';body.replaceChildren();
+    body.append(el('p','The host removed you from '+campaignTitle(s)+'.','menu-note'));
+    body.append(action('Join game',()=>show('join')),action('Back to menu',back));
+    message('Your previous player session is no longer valid.');
+    if(key){
+      try{
+        const remote=await fetchAccount(key);
+        if(removedGeneration===generation&&accountKey===key&&remote[s.id]?.token===s.token)await removeAccountSession(s,key);
+      }catch{ /* Revoked server credentials stay invalid even if account cleanup cannot complete. */ }
+    }
+  }
   function renderAccount(){
     const box=el('div','','save-row account-row'),detail=el('div','','save-detail');
     detail.append(el('strong',accountKey?'Playing as '+accountKey:'Enter your username'));
@@ -234,7 +254,7 @@
       const gameId=which==='join'?(selection?.id||inviteId(code.value)):null;
       if(which==='join'&&!gameId){message('Choose a listed game, or enter a five-digit invitation code or link.');return;}
       if(gameId&&validSession(sessions[gameId])){await resume(gameId);return;}
-      if(validCode(gameId)){const saved=Object.values(sessions).find(s=>validSession(s)&&s.invitation?.code===gameId&&s.invitation.expiresAt>Date.now()&&s.name.toLowerCase()===player.toLowerCase());if(saved){await resume(saved.id);return;}}
+      if(validCode(gameId)){const saved=Object.values(sessions).find(s=>validSession(s)&&s.invitation?.code===gameId&&s.invitation.expiresAt>Date.now()&&(s.name||'').toLowerCase()===player.toLowerCase());if(saved){await resume(saved.id);return;}}
       const g=generation;busy=true;submit.disabled=true;submit.textContent=which==='host'?'Creating…':'Joining…';message(which==='host'?'Creating campaign…':'Joining '+(selection?.campaignName||'campaign')+'…');
       const attemptKey=which==='join'?gameId+'|'+player.toLowerCase():null;
       try{
@@ -247,7 +267,7 @@
         if(g!==generation)return;
         active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Account or browser could not save your session. Keep this tab open and use Sync under Continue Game.');
         busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
-      }catch(e){if(g===generation){message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume'));b.id='manageCampaigns';body.append(b);}}}
+      }catch(e){if(g===generation){if(e.code==='KICKED'&&attemptKey)clearPending(attemptKey);message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume'));b.id='manageCampaigns';body.append(b);}}}
       finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
     };
     form.addEventListener('submit',submitJoin);
@@ -343,13 +363,13 @@
       };
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
         if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;s.campaignName=lobby.campaignName??null;title.textContent=campaignTitle(lobby);persist();const players=campaignPlayerSummary(lobby);roster.textContent=(lobby.status==='running'?'Running':'Waiting in lobby')+' · '+players.length+'/'+maxPlayers(lobby)+' players · '+(mapLabel[lobby.mapVersion??2]||'Campaign')+' map'+(players.length?' — '+players.join(' | '):'');if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
-      }).catch(e=>{if(!row.isConnected)return;roster.textContent=e.status===404?'Campaign no longer exists.':'Player list unavailable.';if(e.status===404&&s.host)addDelete();});
+      }).catch(e=>{if(!row.isConnected)return;roster.textContent=e.code==='KICKED'?'Removed by the host.':e.status===404?'Campaign no longer exists.':'Player list unavailable.';if(e.status===404&&s.host)addDelete();});
     }
   }
   async function resume(id){
     if(busy||accountBusy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
     try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode=view.status==='running'?'review':'lobby';renderLobby();message('Reconnected.');busy=false;if(mode==='lobby'){poll();await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}}
-    catch(e){if(g===generation)message(e.message);}
+    catch(e){if(g===generation){if(e.code==='KICKED')await handleKicked(sessions[id],g);else message(e.message);}}
     finally{if(g===generation)busy=false;}
   }
   function renderLobby(){
@@ -382,15 +402,24 @@
     }
     body.append(el('h3','Choose your kingdom'),seats);
     if(me?.kingdom&&view.status==='lobby')body.append(action('Release kingdom',()=>command('claim',{kingdom:null})));
-    const list=el('div','','menu-actions');for(const p of view.players)list.append(el('p',p.name+(p.id===view.hostId?' (host)':'')+' · '+(kingdoms[p.kingdom]||'Selecting kingdom')));
+    const list=el('div','','menu-actions');for(const p of view.players){
+      const row=el('div','','campaign-list-row'),detail=el('div','','save-detail');
+      detail.append(el('strong',p.name+(p.id===view.hostId?' (host)':'')),el('small',kingdoms[p.kingdom]||'Selecting kingdom'));
+      row.append(detail);
+      if(view.me===view.hostId&&p.id!==view.hostId){
+        const kick=action('Kick',()=>{if(!busy&&confirm('Remove '+p.name+' from this lobby? Their kingdom will become available.'))void command('kick',{playerId:p.id});});
+        kick.setAttribute('aria-label','Kick '+p.name);row.append(kick);
+      }
+      list.append(row);
+    }
     body.append(el('h3','Players'),list);
     if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':(checkedHealth?'Start campaign — server not enabled':'Start campaign — checking server'),()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
     body.append(el('p',gameplay?'Start with 1–'+maxPlayers(view)+' players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){
-    if(!active)return;if(busy){message('An order is already being processed. Try again shortly.');return;}const g=generation,s=active;busy=true;message(kind==='start'?'Starting campaign…':'Updating kingdom selection…');
-    try{const next=await request('/api/games/'+s.id+'/'+kind,{method:'POST',token:s.token,data});if(g===generation){view=next;renderLobby();message(kind==='start'?'Campaign started.':data.kingdom?'Kingdom selected.':'Kingdom released.');if(view.status==='running')await enterLive();}}
-    catch(e){if(g===generation)message(e.message);}
+    if(!active)return;if(busy){message('An order is already being processed. Try again shortly.');return;}const g=generation,s=active;busy=true;message(kind==='start'?'Starting campaign…':kind==='kick'?'Removing player…':'Updating kingdom selection…');
+    try{const next=await request('/api/games/'+s.id+'/'+kind,{method:'POST',token:s.token,data});if(g===generation){view=next;renderLobby();message(kind==='start'?'Campaign started.':kind==='kick'?'Player removed.':data.kingdom?'Kingdom selected.':'Kingdom released.');if(view.status==='running')await enterLive();}}
+    catch(e){if(g===generation){if(e.code==='KICKED')await handleKicked(s,g);else message(e.message);}}
     finally{if(g===generation)busy=false;}
   }
   function acceptSync(packet){
@@ -474,7 +503,7 @@
           if(changed||gameplay!==before)renderLobby();
           if(view.status==='running')await enterLive();
         }
-      }catch(e){if(g===generation){if(mode==='lobby')message('Refresh failed: '+e.message);else connection(false);}}
+      }catch(e){if(g===generation){if(mode==='lobby'&&e.code==='KICKED')await handleKicked(active,g);else if(mode==='lobby')message('Refresh failed: '+e.message);else connection(false);}}
       finally{if(g===generation)pollInFlight=false;}}
       if(g===generation)poll();
     },delay??(mode==='live'?livePollDelay(synced,performance.now()-syncMono,failures):5000));

@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member,validMapVersion,validateCampaignName,publicLobbySummary} from './lobby.mjs';
+import {LobbyError,createLobby,joinLobby,kickPlayer,claimKingdom,validateStart,lobbyView,member,validMapVersion,validateCampaignName,publicLobbySummary} from './lobby.mjs';
 import * as legacy from './engine.mjs';
 import * as modern from './engine-v36.mjs';
 import {SITES as legacySites} from './world-v30.mjs';
@@ -87,7 +87,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,combatModelVersion:1,campaignDirectoryVersion:1,councilVersion:2,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,combatModelVersion:1,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -131,7 +131,7 @@ export default {
           response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:body.name,code,joinToken:body.joinToken})}));
         }
       }else{
-        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|start|view|actions|delete))?$/i);
+        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|kick|start|view|actions|delete))?$/i);
         if(!match)response=error(404,'NOT_FOUND','Unknown endpoint.');
         else{
           const [,id,action]=match;
@@ -346,7 +346,7 @@ export class Campaign extends DurableObject {
         await this.schedule();
         return world?json(this.projection(world,p.kingdom,now,url.searchParams.get('sync')==='1',url.searchParams.get('since'))):error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.');
       }
-      if(request.method!=='POST'||!['create','join','claim','start','actions','delete'].includes(action))return error(405,'METHOD','Method not allowed.');
+      if(request.method!=='POST'||!['create','join','claim','kick','start','actions','delete'].includes(action))return error(405,'METHOD','Method not allowed.');
       const body=await payload(request);
       if(action==='create'||action==='join'){
         const supplied=action==='join'?body.joinToken:undefined;
@@ -407,7 +407,8 @@ export class Campaign extends DurableObject {
           if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','The multiplayer simulation is not enabled yet.');
           const now=Date.now(),seed=crypto.getRandomValues(new Uint32Array(1))[0];const w=createWorld(now,seed,seedSettings,lobby.mapVersion??2,lobby.victoryTarget??1500);lobby.status='running';lobby.startedAt=now;lobby.revision++;this.saveWorld(w);this.save(lobby);return lobbyView(lobby,hash);
         }
-        claimKingdom(lobby,hash,body.kingdom);
+        if(action==='kick')kickPlayer(lobby,hash,body.playerId);
+        else claimKingdom(lobby,hash,body.kingdom);
         this.save(lobby);
         return lobbyView(lobby,hash);
       });
