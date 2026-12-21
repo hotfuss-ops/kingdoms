@@ -68,6 +68,14 @@ function encounterPair(a,b,fromTime=-Infinity){
  }
  return best;
 }
+// Intelligence is an hours-of-travel perimeter measured from currently owned hexes.
+function intelligenceReach(hexBy,siteState,realm,hours,travel){
+ const dist=new Map(),pending=new Set();for(const h of Object.values(hexBy))if(siteState[h.site]?.owner===realm)dist.set(h.id,0);
+ for(const id of [...dist.keys()]){const h=hexBy[id];for(const key of h.neighbors){if(dist.has(key))continue;const d=travel(hexBy[key]);if(d<=hours){dist.set(key,d);pending.add(key);}}}
+ while(pending.size){let id=[...pending].sort((a,b)=>dist.get(a)-dist.get(b))[0];pending.delete(id);for(const n of hexBy[id].neighbors){const d=dist.get(id)+travel(hexBy[n]);if(d<=hours&&d<(dist.get(n)??Infinity)){dist.set(n,d);pending.add(n);}}}
+ return dist;
+}
+function neutralMarchInSight(o,now,reach){const legs=o.legs||[],elapsed=(now-o.start)/3600000;let i=legs.findIndex(l=>elapsed<l.arrivalHours);if(i<0)i=legs.length-1;return i>=0&&(reach.has(o.hexes?.[i])||reach.has(o.hexes?.[i+1]));}
 function nextEncounter(orders,fromTime=-Infinity){
  const groups=new Map();let best=null;
  for(const o of orders)if(isAttack(o)){
@@ -416,7 +424,7 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   const as=won?Math.ceil((A-(ra-1)*dp)/1000):0,ds=won?0:Math.min(d,Math.ceil((D-rd*ap)/1000));
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2-1:rd*2};
  }
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
+globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterCombatMultiplier,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,neutralWarfareMultiplier,fortificationBonus,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilTradePartner};
 
 })();
 

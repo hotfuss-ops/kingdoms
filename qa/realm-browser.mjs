@@ -63,7 +63,7 @@ try{
    }
    await call(path+'/start',{},t);
    const last=participants.at(-1),projection=await call(path+'/view?mapVersion='+v+'&economyVersion=57',undefined,last.token);
-   assert.equal(projection.mapVersion,v);assert.equal(projection.victoryTarget,2000);assert.equal(Object.keys(projection.vp).length,n);assert.equal(Object.values(projection.site).filter(s=>s.monsters).length,{3:9,5:15,6:16,8:20}[n]);assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
+   assert.equal(projection.mapVersion,v);assert.equal(projection.victoryTarget,2000);assert.equal(Object.keys(projection.vp).length,n);assert.ok(Object.values(projection.site).filter(s=>s.monsters).length<{3:9,5:15,6:16,8:20}[n]);assert.ok(Object.values(projection.site).some(s=>s.intelHidden));assert.ok(Object.values(projection.site).filter(s=>s.intelHidden).every(s=>s.monsters===undefined&&s.publicTroops===undefined));assert.equal(projection.globalStats.length,n);assert.equal(Object.keys(projection.site).length,count);
    assert.ok('b' in projection.site[last.realm+'0']);assert.ok(!('b' in projection.site[c.lobby.kingdoms[0]+'0']));
    const wrong=await fetch(base+path+'/view?mapVersion='+2+'&economyVersion=57',{headers:{Authorization:'Bearer '+last.token}});assert.equal(wrong.status,426);
    if(n===8){

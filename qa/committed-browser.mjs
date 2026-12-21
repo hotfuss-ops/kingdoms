@@ -43,10 +43,10 @@ try{
   await call(path+'/claim',{kingdom:'sol'},t);await call(path+'/start',{},t);
   const get=()=>call(path+'/view?mapVersion=11&economyVersion=57',undefined,t);
   const projection=await get(),m=campaignMap(11),sites=m.sites.map(s=>({...s,...projection.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
-  const pair=sites.filter(s=>s.type==='watchtower'&&s.r==='sol').map(from=>({from,to:sites.find(s=>s.r!=='sol'&&['mine','forest','harbor','town'].includes(s.type)&&G.paths(by,from.hex,8).dist.has(s.hex))})).find(x=>x.to);assert.ok(pair);const {from,to}=pair;
+  const pair=sites.filter(s=>s.type==='watchtower'&&s.r==='sol').map(from=>({from,to:sites.find(s=>s.r!=='sol'&&!projection.site[s.id].intelHidden&&['mine','forest','harbor','town'].includes(s.type)&&G.paths(by,from.hex,8).dist.has(s.hex))})).find(x=>x.to);assert.ok(pair);const {from,to}=pair;
   const action=async(kind,payload)=>{const a=await call(path+'/actions',{kind,payload,commandId:crypto.randomUUID(),mapVersion:11,economyVersion:57},t);assert.ok(a.outcome?.ok,JSON.stringify(a).slice(0,200));return a;};
   await action('ATTACK',{from:from.id,to:to.id,n:40});
-  const first=(await get()).orders.find(o=>o.type==='march');assert.equal(first.forecast.kind,'battle');assert.equal(first.forecast.defender,projection.site[to.id].owner);
+  const first=(await get()).orders.find(o=>o.type==='march');assert.equal(first.forecast.kind,'battle');assert.equal(first.forecast.defender,projection.site[to.id].owner);await action('WAYPOINT',{orderId:first.id,to:from.id});assert.equal((await get()).orders.find(o=>o.id===first.id).waypoint,from.id);await action('WAYPOINT',{orderId:first.id,to:null});assert.equal((await get()).orders.find(o=>o.id===first.id).waypoint,undefined);
   await action('RESEARCH',{key:'logistics'});const updated=(await get()).orders.find(o=>o.type==='march');assert.equal(first.id,updated.id);assert.ok(updated.end<first.end);
   await action('COUNCIL',{role:'marshal',id:'aldric'});const warmed=(await get()).orders.find(o=>o.type==='march');assert.equal(warmed.forecast.kind,'battle');assert.ok(warmed.forecast.as>=updated.forecast.as);
   console.log('Isolated Worker accepted active march Logistics and Warmaster changes; forecast projected.');
