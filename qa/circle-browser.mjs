@@ -5,6 +5,7 @@ try{
  for(const [name,viewport] of [['desktop',{width:1440,height:1000}],['mobile',{width:390,height:844}]]){
   const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route(pub+'/api/**',async route=>{const url=new URL(route.request().url()),headers={...route.request().headers()};delete headers.origin;delete headers.referer;delete headers.host;const response=await route.fetch({url:base+url.pathname+url.search,headers});await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});});
+  await page.addInitScript(()=>localStorage.setItem('kingdoms-layout','classic'));
   await page.goto(base);
   await page.getByRole('button',{name:/^Test Mode/}).click();
   await page.locator('#testVictoryTarget').selectOption('1000');
@@ -17,13 +18,19 @@ try{
   await page.waitForTimeout(500);
   assert.match(await page.locator('#mapPopup').innerText(),/Monster group/);
   assert.match(await page.locator('#victoryStatus').innerText(),/1,000 VP/);
+  assert.equal(await page.locator('.brand .kingdom-title #victoryStatus').count(),1);
+  assert.equal(await page.getByRole('button',{name:'Home',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Classic layout',exact:true}).count(),0);
+  assert.ok(await page.locator('#gameShell').evaluate(el=>el.classList.contains('strategy-layout')));
+  assert.ok(await page.locator('.kingdom-title').evaluate(el=>{const a=el.querySelector('h1').getBoundingClientRect(),b=el.querySelector('#victoryStatus').getBoundingClientRect();return b.left>=a.right-1&&Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<5&&b.right<=innerWidth;}));
   await page.screenshot({path:'qa-screenshots/circle-'+name+'.png'});
-  await page.evaluate(()=>tab('Global Stats'));assert.match(await page.locator('.global-stats-panel').innerText(),/Victory points/);
+  await page.locator('.victory-score').click();assert.match(await page.locator('.global-stats-panel').innerText(),/Victory points/);
   await page.screenshot({path:'qa-screenshots/vp-'+name+'.png'});
   await page.evaluate(()=>tab('Game Overview'));assert.match(await page.locator('.game-overview').innerText(),/Dragon/);
   const win=await page.evaluate(()=>{const s=sites.find(s=>s.type==='barbarian'),a=state.site[s.id];a.owner=myRealm;delete a.monsters;a.def=0;a.troops=20;state.vp[myRealm]=999;process(state.nextTick);update();return {score:state.vp[myRealm],winner:state.victory.winners[0]};});
   assert.deepEqual(win,{score:1000,winner:'sol'});
   assert.match(await page.locator('#victoryStatus').innerText(),/Campaign complete/);
+  assert.ok(await page.locator('#victoryStatus').evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}
