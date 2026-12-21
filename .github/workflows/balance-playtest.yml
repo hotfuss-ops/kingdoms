@@ -1,0 +1,66 @@
+name: Offline balance playtest
+on:
+  push:
+    branches: [feature/balance-lab]
+  workflow_dispatch:
+    inputs:
+      maps:
+        description: Map sizes, comma-separated
+        default: '3,5,6,8'
+        type: string
+      blocks:
+        description: Six rotated strategy campaigns per block per map
+        default: '4'
+        type: string
+      controls:
+        description: Identical balanced-policy campaigns per map
+        default: '8'
+        type: string
+      seed:
+        description: Reproducible base seed
+        default: '6202601'
+        type: string
+      target:
+        description: Victory points
+        default: '1500'
+        type: choice
+        options: ['1000','1500','2000']
+      interval:
+        description: Hours between AI decisions
+        default: '6'
+        type: string
+      max_hours:
+        description: Campaign duration cap in game hours
+        default: '720'
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test multiplayer/*.test.mjs qa/*.test.mjs
+      - name: Smoke run (branch push)
+        if: github.event_name == 'push'
+        run: node qa/balance/run.mjs --maps 3,8 --blocks 1 --controls 1 --max-hours 24 --workers 2 --out /tmp/kingdoms-balance/smoke
+      - name: Full offline playtest (manual)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MAPS: ${{ inputs.maps }}
+          BLOCKS: ${{ inputs.blocks }}
+          CONTROLS: ${{ inputs.controls }}
+          SEED: ${{ inputs.seed }}
+          TARGET: ${{ inputs.target }}
+          INTERVAL: ${{ inputs.interval }}
+          HOURS: ${{ inputs.max_hours }}
+        run: node qa/balance/run.mjs --maps "$MAPS" --blocks "$BLOCKS" --controls "$CONTROLS" --seed "$SEED" --target "$TARGET" --interval "$INTERVAL" --max-hours "$HOURS" --out /tmp/kingdoms-balance/run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kingdom-balance-results
+          path: /tmp/kingdoms-balance/
+          if-no-files-found: error

@@ -16,6 +16,10 @@ Three players claim separate kingdoms. A SQLite-backed Cloudflare Durable Object
 
 Read [AGENTS.md](AGENTS.md) and the handbook first. Run `node --test multiplayer/*.test.mjs`, `node --check game.js`, `node --check multiplayer-client.js` and `sha256sum -c assets/SHA256SUMS`. For isolated multiplayer use Wrangler (`npx wrangler dev --config multiplayer/wrangler.jsonc --local` from repository root). Browser API routing currently points at the production Worker for other origins; explicitly intercept/configure test API calls to the local Worker before testing multiplayer. Never create or delete production campaigns for QA.
 
+## Offline balance playtesting
+
+See the [balance lab](qa/balance/README.md) for rule-based multiplayer simulations that use the actual campaign engine. The [balance reports](docs/balance/README.md) record seeded benchmark results. No live campaign is accessed.
+
 ## Project structure
 
 - index.html, styles.css, game.js: browser UI and local simulation.
