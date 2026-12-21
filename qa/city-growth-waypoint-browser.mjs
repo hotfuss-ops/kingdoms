@@ -24,10 +24,12 @@ try{
   await modal.getByRole('button',{name:'Queue waypoint'}).click();
   await modal.getByRole('button',{name:'Change waypoint'}).waitFor();
   assert.match(await modal.locator('.waypoint-route').innerText(),/→/);
+  assert.match(await page.locator('#orders').textContent(),/Sunfield → Solgard/);
   await page.screenshot({path:'qa-screenshots/waypoint-'+name+'.png'});
   await modal.getByRole('button',{name:'Remove'}).click();
   await modal.getByRole('button',{name:'Queue waypoint'}).waitFor();
   assert.equal(await page.evaluate(()=>marches().some(o=>o.waypoint)),false);
+  assert.doesNotMatch(await page.locator('#orders').textContent(),/Sunfield → Solgard/);
   await modal.locator('#waypointTarget').selectOption('sol0');await modal.getByRole('button',{name:'Queue waypoint'}).click();
   await modal.getByRole('button',{name:'Change waypoint'}).waitFor();
   await modal.getByRole('button',{name:'Close army information'}).click();
