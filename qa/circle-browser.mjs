@@ -26,7 +26,7 @@ try{
   await page.screenshot({path:'qa-screenshots/circle-'+name+'.png'});
   await page.locator('.victory-score').click();assert.match(await page.locator('.global-stats-panel').innerText(),/Victory points/);
   await page.screenshot({path:'qa-screenshots/vp-'+name+'.png'});
-  await page.evaluate(()=>tab('Game Overview'));assert.match(await page.locator('.game-overview').innerText(),/Dragon/);
+  await page.evaluate(()=>tab('Game Overview'));assert.match(await page.locator('.game-overview').innerText(),/Dragon/);assert.match(await page.locator('.game-overview p').first().innerText(),/1,000 Victory Points/);assert.equal(await page.locator('.game-overview h3').first().innerText(),'How to win');const targets=await page.evaluate(()=>{const original=state.victoryTarget;try{return [1000,1500,2000].map(v=>{state.victoryTarget=v;return renderGameOverview().includes(v.toLocaleString('en-US')+' Victory Points');});}finally{state.victoryTarget=original;}});assert.deepEqual(targets,[true,true,true]);
   const win=await page.evaluate(()=>{const s=sites.find(s=>s.type==='barbarian'),a=state.site[s.id];a.owner=myRealm;delete a.monsters;a.def=0;a.troops=20;state.vp[myRealm]=999;process(state.nextTick);update();return {score:state.vp[myRealm],winner:state.victory.winners[0]};});
   assert.deepEqual(win,{score:1000,winner:'sol'});
   assert.match(await page.locator('#victoryStatus').innerText(),/Campaign complete/);
