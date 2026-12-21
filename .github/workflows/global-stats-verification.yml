@@ -42,7 +42,7 @@ jobs:
         run: |
           set -e
           for i in {1..32}; do
-            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 56 and .gameplay == true' >/dev/null &&
+            if curl -fsS 'https://kingdoms.swkraths89.workers.dev/api/health' | jq -e '.globalStatsVersion == 1 and .economyVersion == 57 and .gameplay == true' >/dev/null &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/?qa=global-stats-56.9' | grep -q 'global-stats.js?v=56.10.1' &&
                curl -fsS 'https://hotfuss-ops.github.io/kingdoms/?qa=global-stats-56.9' | grep -q 'global-stats.js?v=56.10.1' &&
                curl -fsS 'https://kingdoms.swkraths89.workers.dev/global-stats.js?v=56.10.1' -o /tmp/worker-stats.js &&
