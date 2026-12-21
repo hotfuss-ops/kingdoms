@@ -15,7 +15,7 @@ test('legacy saved campaigns: a defender appointment during an attack changes fo
  const at=Math.min(H/2,o.end/2);Legacy.advance(w,at);
  Legacy.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},at);const updated=Legacy.view(w,'sol',at).orders.find(x=>x.id===o.id).forecast;
  assert.deepEqual(result(first),result(G.deterministicBattle(100,100,1,1)));
- assert.deepEqual(result(updated),result(G.deterministicBattle(100,100,1,1.15)));
+ assert.deepEqual(result(updated),result(G.deterministicBattle(100,100,1,2)));
  assert.notDeepEqual(result(updated),result(first));Legacy.advance(w,o.end);
  const actual=w.realms.sol.reports.find(x=>x.battle?.site===to.id).battle;
  assert.deepEqual(result(actual),result(updated));
@@ -30,7 +30,7 @@ test('reciprocal marches: defender Warmaster is applied after dispatch to encoun
  const first=E.view(w,'sol',H).orders.find(o=>o.id===a.id).forecast;assert.equal(first.kind,'encounter');
  E.apply(w,'alder','COUNCIL',{role:'marshal',id:'elara'},H);const f=E.view(w,'sol',H).orders.find(o=>o.id===a.id).forecast;
  assert.deepEqual(result(first),result(G.deterministicBattle(150,100,1,1)));
- assert.deepEqual(result(f),result(G.deterministicBattle(150,100,1,1.15)));
+ assert.deepEqual(result(f),result(G.deterministicBattle(150,100,1,2)));
  assert.notDeepEqual(result(f),result(first));E.advance(w,e.at);
  const actual=w.realms.sol.reports.find(x=>x.battle?.encounter).battle;
  assert.deepEqual(result(actual),result(f));

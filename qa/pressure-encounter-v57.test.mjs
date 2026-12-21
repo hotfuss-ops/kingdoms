@@ -11,10 +11,10 @@ test('pressure: strongest single named location, distance 3, equal pressure neut
 });
 test('seven city thresholds, all food thresholds, growth slope and default economy',()=>{
  for(const [pop,tier] of [[0,1],[499,1],[500,2],[999,2],[1000,3],[1799,3],[1800,4],[2999,4],[3000,5],[4999,5],[5000,6],[7999,6],[8000,7]])assert.equal(G.settlementTier(pop),tier);
- for(const [food,bonus,growth] of [[0,.95,0],[95,.95,.035],[95.01,1,.03501],[100,1,.04],[109.99,1,.04999],[110,1.05,.05],[115,1.05,.055],[120,1.1,.06]]){assert.equal(G.provisioning(food,100).multiplier,bonus);assert.ok(Math.abs(G.foodGrowthRate(food,100)-growth)<1e-8);}
+ for(const [food,bonus,growth] of [[0,-1,0],[95,-1,.035],[95.01,0,.03501],[100,0,.04],[109.99,0,.04999],[110,1,.05],[115,1,.055],[120,2,.06]]){assert.equal(G.provisioning(food,100).attack,bonus);assert.ok(Math.abs(G.foodGrowthRate(food,100)-growth)<1e-8);}
  assert.equal(G.validateCampaignSettings().neutralPopulation,1300);
- const w=E.createWorld(0,1234,{},11),income=E.economy(w,'sol');assert.equal(income.gold,24);assert.equal(income.civilianFood,500);assert.equal(income.armyFood,40);assert.equal(income.consume,540);assert.equal(G.provisioning(income.food,income.consume).multiplier,1.05);
- const clone=JSON.parse(JSON.stringify(w));clone.realms.sol.research.defensiveTactics=undefined;delete clone.realms.sol.research.defensiveTactics;assert.ok(G.migrateWorldInnovations(clone));assert.equal(clone.realms.sol.research.defensiveTactics,0);
+ const w=E.createWorld(0,1234,{},11),income=E.economy(w,'sol');assert.equal(income.gold,24);assert.equal(income.civilianFood,500);assert.equal(income.armyFood,40);assert.equal(income.consume,540);assert.equal(G.provisioning(income.food,income.consume).attack,1);
+ const clone=JSON.parse(JSON.stringify(w));clone.realms.sol.research.defensiveTactics=2;clone.realms.sol.research.warfare=0;assert.ok(G.migrateWorldInnovations(clone));assert.equal(clone.realms.sol.research.defensiveTactics,undefined);assert.equal(clone.realms.sol.research.warfare,1);assert.equal(clone.realms.sol.innovations,w.realms.sol.innovations+334);assert.equal(G.migrateWorldInnovations(clone),false);
 });
 for(const version of [2,9,10,11])test(version+' seeded/captured pressure matches sources; benchmark only on ownership changes',()=>{
  const w=E.createWorld(0,1234,{},version),m=E.campaignMap(version),S=Object.fromEntries(m.sites.map(s=>[s.id,{...s,...w.layout[s.id]}])),X=Object.fromEntries(m.hexes.map(h=>[h.id,h]));

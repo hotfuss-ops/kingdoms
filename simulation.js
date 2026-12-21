@@ -11,7 +11,7 @@
   const event=(at,id,text,uncertain=false)=>events.push({at,id,text,uncertain});
   const stop=(o,at,reason)=>{const a=w.site[o.to];if(a)a.uncertain=true;event(at,o.to,reason,true);};
   function food(extra=0){const f=ctx.foodModel;if(!f)return null;const ts=[],owned=Object.values(ctx.sites).filter(s=>w.site[s.id].owner===k);let production=f.base,demand=0,troops=f.reserve+extra;for(const s of owned){const a=w.site[s.id];troops+=a.troops||0;if(s.type==='town'){ts.push([s.id,a.pop,a.b?.granary||0]);demand+=a.pop*f.civil;production+=(a.b?.granary||0)*f.granary;if(f.palaces.includes(s.id))production+=200;}if(s.type==='farm')production+=f.pasture;}troops+=w.orders.filter(o=>own(o)&&o.type!=='build').reduce((n,o)=>n+o.n,0);demand+=troops*f.soldier;return {production:production*(1+f.steward),demand,ts};}
-  const strength=(realm,at,attack,extra=0)=>{if(realm!==k)return ctx.players.includes(realm)?null:attack?G.neutralWarfareMultiplier(w.start,at):1;const f=food(extra);return f?(attack?ctx.foodModel.attackBase:ctx.foodModel.defenseBase)*G.provisioning(f.production,f.demand).multiplier:attack?ctx.attack:ctx.defense;};
+  const strength=(realm,at,attack,extra=0)=>{if(realm!==k)return ctx.players.includes(realm)?null:G.neutralWarfareLevel(w.start,at);const f=food(extra);return f?(attack?ctx.foodModel.attackBase:ctx.foodModel.defenseBase)+G.provisioning(f.production,f.demand).attack:attack?ctx.attack:ctx.defense;};
   function onward(o,n,at){
    if(!own(o)||!o.waypoint||!n)return;
    const a=w.site[o.to],b=w.site[o.waypoint],r=ctx.route(o.to,o.waypoint);

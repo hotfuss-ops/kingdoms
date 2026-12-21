@@ -66,17 +66,17 @@ test('legacy saved lobby and mapless world retain original compatibility',()=>{
  const l=L.createLobby('game','p','player','token',0);delete l.mapVersion;
  assert.equal(L.lobbyView(l,'token').mapVersion,2);assert.equal(L.lobbyView(l,'token').maxPlayers,3);
  assert.throws(()=>L.createLobby('game','p','player','token',0,null,8));
- assert.equal(G.warmasterCombatMultiplier({seats:{marshal:'aldric'}}),1.15);
- assert.equal(G.warmasterCombatMultiplier({seats:{marshal:'elara'}}),1.15);
- assert.equal(G.warmasterCombatMultiplier({seats:{treasurer:'aldric'}}),1);
+ assert.equal(G.warmasterAttack({seats:{marshal:'aldric'}}),1);
+ assert.equal(G.warmasterAttack({seats:{marshal:'elara'}}),1);
+ assert.equal(G.warmasterAttack({seats:{treasurer:'aldric'}}),0);
 });
-test('real server combat: active Warmaster applies +15% on both sides, evaluated on arrival',()=>{
+test('real server combat: active Warmaster adds +1 attack to both sides, evaluated on arrival',()=>{
  for(const version of [2,9,10,11]){
   function run(attack,defend,appoint=false){
    const w=E.createWorld(0,1234,{},version);w.raids={};const m=E.campaignMap(version),sites=m.sites.map(s=>({...s,...w.layout[s.id]}));
    // Choose a named destination on an actual <=8 hex route and assign it to another player to isolate defense effects.
    const from=sites.find(s=>s.r==='sol'&&s.type==='watchtower');
-   const to=sites.find(s=>s.r!=='sol'&&s.type!=='land'&&E.expeditionRoute(w,'sol',from.id,s.id));assert.ok(to);
+   const to=sites.find(s=>s.r!=='sol'&&s.type!=='land'&&s.type!=='watchtower'&&E.expeditionRoute(w,'sol',from.id,s.id));assert.ok(to);
    w.site[from.id].troops=100;w.site[to.id].owner='alder';w.site[to.id].troops=100;w.site[to.id].b={barracks:0,academy:0,granary:0,tradepost:0,fortification:0};
    balanceFood(E,w,'sol');balanceFood(E,w,'alder');
    if(attack&&!appoint)E.apply(w,'sol','COUNCIL',{role:'marshal',id:'aldric'},0);
@@ -94,9 +94,9 @@ test('real server combat: active Warmaster applies +15% on both sides, evaluated
    assert.deepEqual([f.won,f.as,f.ds],[battle.won,battle.as,battle.ds]);
    return [battle.won,battle.as,battle.ds];
   }
-  assert.deepEqual(run(false,false),[false,0,5]);
-  assert.deepEqual(run(false,true),[false,0,18]);
-  assert.deepEqual(run(false,true,true),[false,0,18]);
-  assert.deepEqual(run(true,false),[true,9,0]);assert.deepEqual(run(true,true,true),[false,0,5]);
+  assert.deepEqual(run(false,false),[false,0,2]);
+  assert.deepEqual(run(false,true),[false,0,34]);
+  assert.deepEqual(run(false,true,true),[false,0,34]);
+  assert.deepEqual(run(true,false),[true,32,0]);assert.deepEqual(run(true,true,true),[false,0,1]);
  }
 });

@@ -29,7 +29,7 @@ function createWorldInner(now,seed,seedSettings,mapVersion,victoryTarget){
  if(M.enabled(mapVersion)){w.seedSettings={...w.seedSettings,neutralPopulation:1300,neutralSettlementsMin:2,neutralSettlementsMax:2};w.victoryTarget=M.target(victoryTarget);w.vp=Object.fromEntries(REALMS.map(k=>[k,0]));w.victory=null;}
  const {layout,pops}=G.campaignLayout(SITES,HEXES,REGIONS,w.seedSettings,()=>rand(w),mapVersion===2?{}:{preserveGeography:true,realms:REALMS,symmetric:campaignMap(mapVersion).symmetric===true,circles:M.enabled(mapVersion)});w.layout=layout;
  for(const k of REALMS){
-  w.realms[k]={gold:R.startGold,food:0,innovations:R.startInnovations,research:Object.fromEntries(Q.map(x=>[x,0])),council:{seats:{},partners:{},locks:{}},reserve:0,reports:[]};}
+  w.realms[k]={gold:R.startGold,food:0,innovations:R.startInnovations,research:Object.fromEntries(Q.map(x=>[x,x==='warfare'?1:0])),council:{seats:{},partners:{},locks:{}},reserve:0,reports:[]};}
  const cfg=w.seedSettings;
  for(const base of SITES){const s={...base,...layout[base.id]},p=player(s.r),t=s.type==='town';w.site[s.id]={owner:s.r,pop:s.type==='barbarian'?0:t?pops[s.id]:s.type==='land'?0:s.pop,troops:s.type==='barbarian'?cfg.barbWarriors:p?(s.id===s.r+'0'?cfg.capitalTroops:s.type==='watchtower'?cfg.towerTroops:t?cfg.otherTownTroops:0):t?Math.round(pops[s.id]*cfg.neutralGarrisonRate):s.type==='land'?0:cfg.seedSiteDefense,recruitCarry:0,popCarry:0,b:{barracks:p&&s.id===s.r+'0'?R.startBarracks:0,academy:p&&s.id===s.r+'0'?R.startAcademy:0,granary:p&&t?R.startGranary:0,tradepost:p&&s.id===s.r+'0'?R.startTradepost:0,fortification:0}};if(s.type==='barbarian'){w.raids[s.id]=raidSlot(w,now);if(w.victoryTarget){const group=M.seedGroup(s,HEXES,REALMS,()=>rand(w));w.site[s.id].monsters=group;w.site[s.id].troops=M.total(group);}}}
  return w;
@@ -110,9 +110,9 @@ function worldNews(w,o,s,old,count=1){
  w.worldEvents.splice(100);
 }
 const strength=(w,k,at,attacking=false,extraTroops=0)=>{
- if(!player(k))return attacking?G.neutralWarfareMultiplier(w.start,at):1;
- const e=economy(w,k),q=w.realms[k].research,provision=G.provisioning(e.food,e.consume+extraTroops*R.soldierFood).multiplier;
- return researchMultiplier(attacking?'warfare':'defensiveTactics',q[attacking?'warfare':'defensiveTactics'])*provision*G.warmasterCombatMultiplier(w.realms[k].council);
+ if(!player(k))return G.neutralWarfareLevel(w.start,at);
+ const e=economy(w,k),q=w.realms[k].research;
+ return G.combatAttack(q.warfare,w.realms[k].council,e.food,e.consume+extraTroops*R.soldierFood);
 };
 function encounter(w,e){
  const a=e.attacker,d=e.defender,m=G.deterministicBattle(a.n,d.n,strength(w,a.owner,e.at,true),strength(w,d.owner,e.at,false)),winner=m.won?a:d,loser=m.won?d:a;

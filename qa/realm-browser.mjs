@@ -48,9 +48,9 @@ try{
   await p.screenshot({path:'qa-screenshots/map-'+n+'.png'});
   await p.getByRole('button',{name:'Fit',exact:true}).click();await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/fit-'+n+'.png'});
   if(n!==3){await p.evaluate(()=>{focusMap(myRealm+'0');setMapZoom(3)});await p.waitForTimeout(300);await p.screenshot({path:'qa-screenshots/map-'+n+'-zoom.png'});}
-  const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as,expected:KingdomsV36.deterministicBattle(100,100,1.05*1.15,1).as};});
-  assert.ok(Math.abs(b.attack-1.05*1.15)<1e-8);assert.ok(Math.abs(b.defense-1.05*1.15)<1e-8);assert.equal(b.survivors,b.expected);
-  if(n===3){await p.evaluate(()=>tab('Kingdom Council'));assert.match(await p.locator('#advisor-marshal').innerText(),/\+15% attack \/ defense/);await p.screenshot({path:'qa-screenshots/warmaster-council-desktop.png'});}
+  const b=await p.evaluate(()=>{appointCouncil('marshal','aldric');return {attack:combatStrength(myRealm,world(),true),defense:combatStrength(myRealm,world(),false),survivors:battleModel(100,100).as,expected:KingdomsV36.deterministicBattle(100,100,3,1).as};});
+  assert.ok(b.attack===3);assert.ok(b.defense===3);assert.equal(b.survivors,b.expected);
+  if(n===3){await p.evaluate(()=>tab('Kingdom Council'));assert.match(await p.locator('#advisor-marshal').innerText(),/\+1 attack/);await p.screenshot({path:'qa-screenshots/warmaster-council-desktop.png'});}
   await p.evaluate(()=>openMainMenu());await p.getByRole('button',{name:/^Continue Resume/}).click();await p.getByRole('button',{name:'Test games',exact:true}).click();assert.match(await p.locator('#savedCampaigns').innerText(),new RegExp(n+'-player test'));
   await p.close();console.log('Browser map',n,'passed');
   const c=await call('/api/games',{name:'Realm QA '+n,mapVersion:v,victoryTarget:2000,temporary:true}),id=c.lobby.id,path='/api/games/'+id,t=c.sessionToken;

@@ -6,12 +6,12 @@ import * as E from '../../multiplayer/engine-v36.mjs';
 const G=globalThis.KingdomsV36,H=E.H;
 export const MAPS={3:16,5:17,6:18,8:19};
 export const POLICIES={
- conqueror:{roles:['marshal','amb1'],build:{barracks:14,academy:6,granary:5,tradepost:5,fortification:2},research:{warfare:14,defensiveTactics:5,logistics:11,intelligence:2,provisioning:5,forestry:3,mining:3,seaTrade:3},target:{town:115,barbarian:128,watchtower:60,mine:42,harbor:42,forest:42,farm:54},reserve:.11,risk:1.30,send:.75,rival:1.15},
- economist:{roles:['amb1','amb2'],build:{barracks:7,academy:7,granary:8,tradepost:14,fortification:2},research:{warfare:7,defensiveTactics:4,logistics:7,intelligence:2,provisioning:8,forestry:9,mining:9,seaTrade:9},target:{town:135,barbarian:115,watchtower:34,mine:82,harbor:82,forest:82,farm:102},reserve:.15,risk:1.45,send:.63,rival:.8},
- scholar:{roles:['loremaster','amb1'],build:{barracks:8,academy:15,granary:5,tradepost:7,fortification:2},research:{warfare:13,defensiveTactics:10,logistics:12,intelligence:4,provisioning:7,forestry:5,mining:5,seaTrade:5},target:{town:133,barbarian:123,watchtower:40,mine:53,harbor:53,forest:53,farm:65},reserve:.15,risk:1.35,send:.68,rival:.93},
- defender:{roles:['marshal','steward'],build:{barracks:10,academy:5,granary:7,tradepost:5,fortification:9},research:{warfare:7,defensiveTactics:14,logistics:6,intelligence:5,provisioning:9,forestry:3,mining:3,seaTrade:3},target:{town:100,barbarian:145,watchtower:90,mine:45,harbor:45,forest:45,farm:72},reserve:.26,risk:1.65,send:.60,rival:.75},
- victory:{roles:['marshal','amb1'],build:{barracks:14,academy:6,granary:6,tradepost:6,fortification:1},research:{warfare:12,defensiveTactics:5,logistics:12,intelligence:3,provisioning:7,forestry:3,mining:3,seaTrade:3},target:{town:75,barbarian:240,watchtower:42,mine:28,harbor:28,forest:28,farm:60},reserve:.10,risk:1.20,send:.80,rival:1.15},
- balanced:{roles:['amb1','marshal'],build:{barracks:11,academy:9,granary:7,tradepost:9,fortification:3},research:{warfare:11,defensiveTactics:7,logistics:10,intelligence:3,provisioning:8,forestry:5,mining:5,seaTrade:5},target:{town:120,barbarian:165,watchtower:55,mine:56,harbor:56,forest:56,farm:81},reserve:.16,risk:1.40,send:.68,rival:1}
+ conqueror:{roles:['marshal','amb1'],build:{barracks:14,academy:6,granary:5,tradepost:5,fortification:2},research:{warfare:14,logistics:11,intelligence:2,provisioning:5,forestry:3,mining:3,seaTrade:3},target:{town:115,barbarian:128,watchtower:60,mine:42,harbor:42,forest:42,farm:54},reserve:.11,risk:1.30,send:.75,rival:1.15},
+ economist:{roles:['amb1','amb2'],build:{barracks:7,academy:7,granary:8,tradepost:14,fortification:2},research:{warfare:7,logistics:7,intelligence:2,provisioning:8,forestry:9,mining:9,seaTrade:9},target:{town:135,barbarian:115,watchtower:34,mine:82,harbor:82,forest:82,farm:102},reserve:.15,risk:1.45,send:.63,rival:.8},
+ scholar:{roles:['loremaster','amb1'],build:{barracks:8,academy:15,granary:5,tradepost:7,fortification:2},research:{warfare:13,logistics:12,intelligence:4,provisioning:7,forestry:5,mining:5,seaTrade:5},target:{town:133,barbarian:123,watchtower:40,mine:53,harbor:53,forest:53,farm:65},reserve:.15,risk:1.35,send:.68,rival:.93},
+ defender:{roles:['marshal','steward'],build:{barracks:10,academy:5,granary:7,tradepost:5,fortification:9},research:{warfare:7,logistics:6,intelligence:5,provisioning:9,forestry:3,mining:3,seaTrade:3},target:{town:100,barbarian:145,watchtower:90,mine:45,harbor:45,forest:45,farm:72},reserve:.26,risk:1.65,send:.60,rival:.75},
+ victory:{roles:['marshal','amb1'],build:{barracks:14,academy:6,granary:6,tradepost:6,fortification:1},research:{warfare:12,logistics:12,intelligence:3,provisioning:7,forestry:3,mining:3,seaTrade:3},target:{town:75,barbarian:240,watchtower:42,mine:28,harbor:28,forest:28,farm:60},reserve:.10,risk:1.20,send:.80,rival:1.15},
+ balanced:{roles:['amb1','marshal'],build:{barracks:11,academy:9,granary:7,tradepost:9,fortification:3},research:{warfare:11,logistics:10,intelligence:3,provisioning:8,forestry:5,mining:5,seaTrade:5},target:{town:120,barbarian:165,watchtower:55,mine:56,harbor:56,forest:56,farm:81},reserve:.16,risk:1.40,send:.68,rival:1}
 };
 export const POLICY_NAMES=Object.keys(POLICIES);
 const DEFAULT={victoryTarget:1500,interval:6,maxHours:720};
@@ -124,18 +124,18 @@ function buildingOrders(o,g,p){
  }
  return actions;
 }
-function armyStrength(o,attack=true){return G.innovationMultiplier(attack?'warfare':'defensiveTactics',o.research[attack?'warfare':'defensiveTactics'])*G.provisioning(o.income.food,o.income.consume).multiplier*G.warmasterCombatMultiplier(o.council);}
+function armyStrength(o,attack=true){return G.combatAttack(o.research.warfare,o.council,o.income.food,o.income.consume);}
 function estimate(o,g,s,hours){
  const v=o.site[s.id],enemy=g.playerSet.has(v.owner),arrival=o.hour+hours;
  if(!enemy){
   const reinforcement=s.type==='barbarian'?10*Math.max(0,Math.floor(arrival/3)-Math.floor(o.hour/3)):0;
   // A raid may return unseen; the policy risk buffer supplies an uncertainty margin.
-  return {d:Math.max(0,(v.publicTroops??(s.type==='town'?Math.round(v.pop*.1):s.type==='barbarian'?100:20))+reinforcement),mult:1,fort:0};
+  return {d:Math.max(0,(v.publicTroops??(s.type==='town'?Math.round(v.pop*.1):s.type==='barbarian'?100:20))+reinforcement),mult:G.neutralWarfareLevel(0,arrival*3600000),fort:0};
  }
  // Deliberately approximate rivals from public location type and public population,
  // never their actual garrison/buildings/research.
  const d=s.type==='town'?Math.min(700,Math.max(45,28+v.pop*.012+arrival*.65)):s.type==='barbarian'?50+arrival*.47:s.type==='watchtower'?50+arrival*.28:20+arrival*.13;
- return {d:Math.ceil(d),mult:1.13+Math.min(.6,arrival*.0015),fort:s.type==='town'?Math.min(3,Math.floor(arrival/100)):0};
+ return {d:Math.ceil(d),mult:1+Math.min(12,Math.floor(arrival/36)),fort:s.type==='town'?Math.min(3,Math.floor(arrival/100)):0};
 }
 function garrison(o,g,p,s){
  const rival=g.near[s.id].some(x=>g.playerSet.has(o.site[x.to].owner)&&o.site[x.to].owner!==o.realm);
@@ -149,7 +149,11 @@ function attackOptions(o,g,p,from,available,busy,random){
  for(const edge of g.near[from.id]){
   const to=g.by[edge.to],v=o.site[to.id];if(v.owner===o.realm||busy.has(to.id))continue;
   const hours=edge.hours/speed,enemy=g.playerSet.has(v.owner),est=estimate(o,g,to,hours);
-  const minimum=Math.ceil(est.d*(to.type==='watchtower'?1.1:1.05)*(est.mult+est.fort*.025)/Math.max(.1,att)*p.risk)+15;
+  // Find minimum winning army with the actual stepwise, capped size bonus.
+  if(!G.deterministicBattle(available,est.d,att,est.mult,est.fort,to.type==='watchtower').won)continue;
+  let lo=1,hi=available;
+  while(lo<hi){const mid=Math.floor((lo+hi)/2);if(G.deterministicBattle(mid,est.d,att,est.mult,est.fort,to.type==='watchtower').won)hi=mid;else lo=mid+1;}
+  const minimum=Math.ceil(lo*p.risk)+15;
   if(available<minimum)continue;
   const n=Math.min(available,Math.max(minimum,Math.floor(available*p.send)));
   const predicted=G.deterministicBattle(n,est.d,att,est.mult,est.fort,to.type==='watchtower');if(!predicted.won||predicted.as<8)continue;
