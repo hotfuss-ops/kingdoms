@@ -1,6 +1,6 @@
 export const KINGDOMS=Object.freeze(['sol','alder','frost']);
 export const MAX_PLAYERS=3; // legacy/default lobby; selected map determines its actual limit
-export const CAMPAIGN_MAPS=Object.freeze({2:KINGDOMS,9:Object.freeze(['sol','alder','frost','gild','mire']),10:Object.freeze(['sol','alder','frost','azure','gild','mire']),11:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron']),12:KINGDOMS,13:Object.freeze(['sol','alder','frost','gild','mire']),14:Object.freeze(['sol','alder','frost','azure','gild','mire']),15:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron'])});
+export const CAMPAIGN_MAPS=Object.freeze({2:KINGDOMS,9:Object.freeze(['sol','alder','frost','gild','mire']),10:Object.freeze(['sol','alder','frost','azure','gild','mire']),11:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron']),12:KINGDOMS,13:Object.freeze(['sol','alder','frost','gild','mire']),14:Object.freeze(['sol','alder','frost','azure','gild','mire']),15:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron']),16:KINGDOMS,17:Object.freeze(['sol','alder','frost','gild','mire']),18:Object.freeze(['sol','alder','frost','azure','gild','mire']),19:Object.freeze(['sol','alder','frost','azure','gild','mire','raven','iron'])});
 export function validMapVersion(v){return Number.isInteger(v)&&Object.hasOwn(CAMPAIGN_MAPS,v);}
 const seats=lobby=>CAMPAIGN_MAPS[lobby.mapVersion??2];
 export class LobbyError extends Error {
@@ -13,9 +13,10 @@ function nameOf(name){
   if(n.length<1||n.length>32||/[\u0000-\u001f\u007f]/.test(n))fail(400,'INVALID_NAME','Use 1–32 printable characters.');
   return n;
 }
-export function createLobby(id,playerId,name,tokenHash,now,invitation=null,mapVersion=2){
+export function createLobby(id,playerId,name,tokenHash,now,invitation=null,mapVersion=2,victoryTarget=1500){
   if(!validMapVersion(mapVersion))fail(400,'INVALID_MAP','Choose an available campaign map.');
-  return {id,mapVersion,status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
+  if(mapVersion>=16&&![1000,1500,2000].includes(victoryTarget))fail(400,'INVALID_VICTORY_TARGET','Choose Short, Medium or Long.');
+  return {id,mapVersion,...(mapVersion>=16?{victoryTarget}:{}),status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
 }
 export function member(lobby,hash){
   const p=lobby.players.find(p=>p.tokenHash===hash);
@@ -52,6 +53,6 @@ export function validateStart(lobby,hash){
 }
 export function lobbyView(lobby,hash){
   const me=member(lobby,hash);
-  return {id:lobby.id,mapVersion:lobby.mapVersion??2,maxPlayers:seats(lobby).length,kingdoms:seats(lobby),status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
+  return {id:lobby.id,mapVersion:lobby.mapVersion??2,...(lobby.victoryTarget?{victoryTarget:lobby.victoryTarget}:{}),maxPlayers:seats(lobby).length,kingdoms:seats(lobby),status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
 }
 

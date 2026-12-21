@@ -9,6 +9,7 @@
 !/map-atlas.js
 !/map-realm.js
 !/map-symmetric.js
+!/circle-rules.js
 !/global-stats.js
 !/savegames.js
 !/multiplayer-client.js
