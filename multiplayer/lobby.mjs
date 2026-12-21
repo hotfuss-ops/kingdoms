@@ -13,10 +13,23 @@ function nameOf(name){
   if(n.length<1||n.length>32||/[\u0000-\u001f\u007f]/.test(n))fail(400,'INVALID_NAME','Use 1–32 printable characters.');
   return n;
 }
-export function createLobby(id,playerId,name,tokenHash,now,invitation=null,mapVersion=2,victoryTarget=1500){
+export function validateCampaignName(name){
+  if(name===undefined)return null; // older clients and existing campaigns remain compatible
+  if(typeof name!=='string')fail(400,'INVALID_CAMPAIGN_NAME','Enter a game name.');
+  const n=name.trim();
+  if(n.length<1||n.length>64||/[\u0000-\u001f\u007f]/.test(n))fail(400,'INVALID_CAMPAIGN_NAME','Use 1–64 printable characters for the game name.');
+  return n;
+}
+export function publicLobbySummary(lobby){
+  if(!lobby||lobby.listed!==true||typeof lobby.campaignName!=='string'||!lobby.campaignName||!['lobby','running'].includes(lobby.status))return null;
+  const maxPlayers=seats(lobby).length;
+  return {id:lobby.id,campaignName:lobby.campaignName,mapVersion:lobby.mapVersion??2,status:lobby.status,playerCount:lobby.players.length,maxPlayers,joinable:lobby.status==='lobby'&&lobby.players.length<maxPlayers,...(lobby.victoryTarget?{victoryTarget:lobby.victoryTarget}:{})};
+}
+export function createLobby(id,playerId,name,tokenHash,now,invitation=null,mapVersion=2,victoryTarget=1500,campaignName=undefined,listed=false){
   if(!validMapVersion(mapVersion))fail(400,'INVALID_MAP','Choose an available campaign map.');
   if(mapVersion>=16&&![1000,1500,2000].includes(victoryTarget))fail(400,'INVALID_VICTORY_TARGET','Choose Short, Medium or Long.');
-  return {id,mapVersion,...(mapVersion>=16?{victoryTarget}:{}),status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
+  const title=validateCampaignName(campaignName);
+  return {id,mapVersion,...(title?{campaignName:title,listed:listed===true}:{}),...(mapVersion>=16?{victoryTarget}:{}),status:'lobby',hostId:playerId,createdAt:now,revision:1,players:[{id:playerId,name:nameOf(name),tokenHash,kingdom:null}],startedAt:null,invitation};
 }
 export function member(lobby,hash){
   const p=lobby.players.find(p=>p.tokenHash===hash);
@@ -53,6 +66,6 @@ export function validateStart(lobby,hash){
 }
 export function lobbyView(lobby,hash){
   const me=member(lobby,hash);
-  return {id:lobby.id,mapVersion:lobby.mapVersion??2,...(lobby.victoryTarget?{victoryTarget:lobby.victoryTarget}:{}),maxPlayers:seats(lobby).length,kingdoms:seats(lobby),status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
+  return {id:lobby.id,campaignName:lobby.campaignName??null,listed:lobby.listed===true,mapVersion:lobby.mapVersion??2,...(lobby.victoryTarget?{victoryTarget:lobby.victoryTarget}:{}),maxPlayers:seats(lobby).length,kingdoms:seats(lobby),status:lobby.status,revision:lobby.revision,hostId:lobby.hostId,me:me.id,canStart:me.id===lobby.hostId&&canStart(lobby),players:lobby.players.map(({id,name,kingdom})=>({id,name,kingdom})),startedAt:lobby.startedAt,invitation:lobby.invitation??null,temporaryExpiresAt:lobby.temporaryExpiresAt??null};
 }
 

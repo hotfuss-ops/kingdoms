@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member,validMapVersion} from './lobby.mjs';
+import {LobbyError,createLobby,joinLobby,claimKingdom,validateStart,lobbyView,member,validMapVersion,validateCampaignName,publicLobbySummary} from './lobby.mjs';
 import * as legacy from './engine.mjs';
 import * as modern from './engine-v36.mjs';
 import {SITES as legacySites} from './world-v30.mjs';
@@ -42,6 +42,23 @@ async function reconcileCapacity(env,approvedReset=false){
  for(const slot of remaining){const state=observed.get(slot.id);counts[Object.hasOwn(counts,state)?state:'unknown']++;}
  return {used:remaining.length,max:MAX_CAMPAIGNS,available:Math.max(0,MAX_CAMPAIGNS-remaining.length),cleaned,unverified,counts};
 }
+// Read-only bounded directory: only opted-in lobby metadata; no roster, invite
+// code, session token, world data, cleanup or migration on this path.
+async function campaignDirectory(env){
+ const list=await registryRequest(env,'list-slots',{});
+ if(!list.ok)throw new LobbyError(503,'REGISTRY_UNAVAILABLE','Campaign list is temporarily unavailable.');
+ const {slots}=await list.json();
+ let unavailable=0;
+ const summaries=await Promise.all(slots.map(async ({id})=>{
+  try{
+   const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
+   const res=await stub.fetch(new Request('https://campaign.internal/directory/'+id));
+   if(!res.ok){unavailable++;return null;}
+   return (await res.json()).campaign;
+  }catch{unavailable++;return null;}
+ }));
+ return {campaigns:summaries.filter(Boolean).sort((a,b)=>Number(b.joinable)-Number(a.joinable)||a.campaignName.localeCompare(b.campaignName)||a.id.localeCompare(b.id)),unavailable};
+}
 async function hashToken(token){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -70,7 +87,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,combatModelVersion:1,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,combatModelVersion:1,campaignDirectoryVersion:1,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -83,12 +100,15 @@ export default {
         const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName('account:'+accountId));
         response=await stub.fetch(new Request('https://campaign.internal/account',{method:request.method,headers:{'Content-Type':'application/json'},body:request.method==='POST'?request.body:undefined}));
       }
+      else if(path==='/api/games'&&request.method==='GET')response=json(await campaignDirectory(env));
       else if(path==='/api/games'&&request.method==='POST'){
         const body=await payload(request);
         // Reject malformed names or map selectors before reserving an invitation.
         if(body.victoryTarget!==undefined&&![1000,1500,2000].includes(body.victoryTarget))throw new LobbyError(400,'INVALID_VICTORY_TARGET','Choose Short, Medium or Long.');
         if(body.mapVersion!==undefined&&!validMapVersion(body.mapVersion))throw new LobbyError(400,'INVALID_MAP','Choose an available campaign map.');
         if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(body.name.trim()))throw new LobbyError(400,'INVALID_NAME','Use 1–32 printable characters.');
+        const campaignName=validateCampaignName(body.campaignName);
+        if(body.listed!==undefined&&typeof body.listed!=='boolean')throw new LobbyError(400,'INVALID_LISTING','Choose whether to list the game.');
         const id=crypto.randomUUID().replaceAll('-','');
         let reserved=await registryRequest(env,'reserve-code',{id});
         if(reserved.status===409){await reconcileCapacity(env,resetHost(request));reserved=await registryRequest(env,'reserve-code',{id});}
@@ -96,7 +116,7 @@ export default {
         else{
           const invitation=await reserved.json();
           const stub=env.CAMPAIGNS.get(env.CAMPAIGNS.idFromName(id));
-          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,invitation,mapVersion:body.mapVersion??16,victoryTarget:body.victoryTarget??1500,temporary:body.temporary===true}),headers:{'Content-Type':'application/json'}}));
+          response=await stub.fetch(new Request('https://campaign.internal/create/'+id,{method:'POST',body:JSON.stringify({name:body.name,...(campaignName?{campaignName,listed:body.listed===true}:{}),invitation,mapVersion:body.mapVersion??16,victoryTarget:body.victoryTarget??1500,temporary:body.temporary===true}),headers:{'Content-Type':'application/json'}}));
           if(!response.ok)await registryRequest(env,'release-campaign',{id,code:invitation.code}).catch(()=>{});
         }
       }else if(/^\/api\/join\/\d{5}$/.test(path)&&request.method==='POST'){
@@ -303,6 +323,12 @@ export class Campaign extends DurableObject {
         return json({reason,state:lobby?(lobby.status==='running'?(hasWorld?'running':'orphaned'):'lobby'):(hasWorld?'orphaned':'reservation')});
       }
       const existing=this.readLobby(),expiry=temporaryExpiry(existing);
+      if(action==='directory'&&request.method==='GET'){
+        // Unlike capacity maintenance this must never delete or advance campaigns.
+        const expired=expiry!==null&&Date.now()>=expiry;
+        const unused=existing?.status==='lobby'&&cleanupReason(existing,false,Date.now(),Date.now())==='unusedLobby';
+        return json({campaign:!expired&&!unused?publicLobbySummary(existing):null});
+      }
       if(existing&&expiry!==null&&Date.now()>=expiry){await this.expireCampaign(existing);return error(404,'NOT_FOUND','Temporary campaign expired and was deleted.');}
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
@@ -330,7 +356,7 @@ export class Campaign extends DurableObject {
           let lobby=this.load();
           if(action==='create'){
             if(lobby||[...this.sql.exec('SELECT singleton FROM deleted_campaign WHERE singleton=1')].length)throw new LobbyError(409,'EXISTS','Game already exists or was deleted.');
-            lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null,body.mapVersion??16,body.victoryTarget??1500);
+            lobby=createLobby(id,playerId,body.name,hash,Date.now(),body.invitation??null,body.mapVersion??16,body.victoryTarget??1500,body.campaignName,body.listed);
             if(body.temporary===true){const override=Number(this.env.TEST_CAMPAIGN_TTL_MS);lobby.temporaryExpiresAt=Date.now()+(Number.isFinite(override)&&override>=1000?Math.min(TEST_TTL,override):TEST_TTL);}
           }else{
             if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
