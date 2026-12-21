@@ -6,6 +6,7 @@ on:
       - circle-rules.js
       - game.js
       - simulation.js
+      - qa/circle-browser.mjs
       - multiplayer/engine-v36.mjs
       - .github/workflows/monster-stack-qa.yml
   workflow_dispatch:
