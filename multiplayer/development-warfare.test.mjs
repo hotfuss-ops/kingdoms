@@ -15,9 +15,9 @@ test('City cost uses existing completed levels only, with non-compounding 5% and
  assert.equal(G.cityDevelopmentCost(504,{barracks:2,academy:2,granary:2,tradepost:2,fortification:1}),731);
  assert.equal(G.cityDevelopmentCost(300,{barracks:6,academy:6,granary:6,tradepost:6,fortification:5}),735);
 });
-test('Neutral Warfare levels begin at campaign day 2 and repeat on days 5, 8, 11',()=>{
+test('Neutral Warfare starts at 1 on day 1 and upgrades on days 2, 5, 8, 11',()=>{
  const start=123456789;
- for(const [offset,expected] of [[0,0],[DAY-1,0],[DAY,1],[4*DAY-1,1],[4*DAY,2],[7*DAY-1,2],[7*DAY,3],[10*DAY,4],[100*DAY,34]]){
+ for(const [offset,expected] of [[-1,1],[0,1],[DAY-1,1],[DAY,2],[4*DAY-1,2],[4*DAY,3],[7*DAY-1,3],[7*DAY,4],[10*DAY,5],[100*DAY,35]]){
   assert.equal(G.neutralWarfareLevel(start,start+offset),expected);
  }
 });
@@ -41,7 +41,7 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
   assert.equal(before-old.realms.sol.gold,Math.round(300*(100+5*G.cityBuildingLevels(other))/100));
  });
  test(name+' neutral Warfare affects both offense and defense',()=>{
-  for(const [at,owner,level] of [[DAY-1,'mire',0],[DAY,'mire',1],[4*DAY,'mire',2],[7*DAY,'alder',0]]){
+  for(const [at,owner,level] of [[DAY-1,'mire',1],[DAY,'mire',2],[4*DAY,'mire',3],[7*DAY,'alder',0]]){
    const start=1234000,w=e.createWorld(start,1234);w.raids={};w.site.sol1.owner=owner;w.site.sol1.b.barracks=0;w.site.sol1.troops=100;
    const route=(name==='modern'?e.expeditionRoute:e.route)(w,'sol','sol0','sol1');assert.ok(route);
    const departure=start+at-Math.round(route.hours*e.H);
@@ -60,7 +60,7 @@ for(const [name,e,sites] of [['legacy',legacy,legacySites],['modern',modern,mode
   const end=DAY,start=end-Math.round(r.hours*e.H);
   assert.ok(start>=0);e.advance(w,start);w.site.sol0.troops=100;balanceFood(e,w,'sol');
   const n=105;w.orders.push({id:'neutral-raid-qa',owner:'mire',type:'raid',from:'sol1',to:'sol0',n,start,end,victim:'sol',hexes:r.hexes,legs:r.legs,points:r.points});
-  const expected=G.deterministicBattle(n,100,1,1);
+  const expected=G.deterministicBattle(n,100,2,1);
   e.advance(w,end);const report=w.realms.sol.reports.find(x=>x.battle?.raid&&x.battle.site==='sol0').battle;
   assert.equal(report.as,expected.as);assert.equal(report.ds,expected.ds);assert.equal(w.site.sol0.owner,'sol');
  });
