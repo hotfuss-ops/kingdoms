@@ -763,3 +763,22 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .campaign-list-row:last-child{border-bottom:0;padding-bottom:0}
 .campaign-list-row .save-detail{flex:1;min-width:0}
 .campaign-list .menu-note{text-align:left;margin:8px 0 2px}
+
+/* V65 – price directly before action, with a second row in narrow drawers. */
+.intel-line{grid-template-columns:42px minmax(0,1.3fr) minmax(0,.6fr) minmax(0,1fr) minmax(0,.8fr) minmax(52px,.7fr) max-content 36px 36px;grid-template-areas:"army source strength dest eta cost sabotage route goto"}
+.intel-line>.intel-army{grid-area:army}.intel-line>.intel-source{grid-area:source}.intel-line>.intel-strength{grid-area:strength}.intel-line>.intel-cell:nth-child(4){grid-area:dest}.intel-line>.intel-eta{grid-area:eta}.intel-line>.intel-cost{grid-area:cost}.intel-line>.sabotage-button{grid-area:sabotage}.intel-line>.intel-toggle{grid-area:route}.intel-line>.intel-goto{grid-area:goto}
+.intel-cost strong{color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sabotage-button{font-size:12px;padding:5px 8px;white-space:nowrap}
+.sabotage-info{border-left:2px solid #bb7965;padding:4px 7px;margin:6px 0;color:#edc4af;font-size:12px;line-height:1.35}
+.sabotage-info small,.sabotaged-label{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.strategy-layout #content .intel-line{grid-template-columns:24px minmax(0,1.2fr) minmax(0,.65fr) minmax(0,1fr) minmax(0,.8fr) 25px 25px;grid-template-areas:"army source strength dest eta route goto" ". . cost cost sabotage sabotage sabotage";gap:4px}
+.strategy-layout #content .sabotage-button{justify-self:start}
+@media(max-width:650px){.intel-line,.strategy-layout #content .intel-line{grid-template-columns:20px minmax(0,1.1fr) minmax(0,.55fr) minmax(0,.85fr) minmax(0,.8fr) 22px 22px;grid-template-areas:"army source strength dest eta route goto" ". . cost cost sabotage sabotage sabotage";gap:3px}.sabotage-button,.strategy-layout #content .sabotage-button{justify-self:start;min-height:26px;font-size:10px;padding:3px 6px}.sabotage-info{font-size:10px}.sabotage-info small{font-size:9px}}
+
+/* Keep the compact Intrigue row clear at desktop drawer widths too. */
+.intel-line .intel-cost strong{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.intel-line .intel-cost .metric-icon{display:inline-block;width:14px;height:14px;flex:none;margin:0}
+.strategy-layout #content .intel-army,.strategy-layout #content .intel-army svg{width:24px;height:28px}
+.strategy-layout #content .intel-eta strong{white-space:normal;overflow-wrap:normal;font-size:10px}
+.strategy-layout #content .intel-cost{justify-self:end;text-align:right}
+@media(max-width:650px){.strategy-layout #content .intel-army,.strategy-layout #content .intel-army svg{width:20px;height:23px}.strategy-layout #content .intel-eta strong{font-size:8px}.intel-line .intel-cost .metric-icon{width:12px;height:12px}}
