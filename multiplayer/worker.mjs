@@ -87,7 +87,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,combatModelVersion:1,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,combatModelVersion:1,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -172,11 +172,16 @@ export class Campaign extends DurableObject {
     if(typeof body.id!=='string'||! /^[a-f0-9]{32}$/.test(body.id))return error(400,'INVALID_ID','Invalid campaign ID.');
     if(body.action==='remove'){
       this.sql.exec('DELETE FROM account_sessions WHERE id=?',body.id);
-    }else if(body.action==='save'){
+    }else if(body.action==='save'||body.action==='link'){
       if(typeof body.ciphertext!=='string'||body.ciphertext.length>3000||! /^[A-Za-z0-9+/=]+$/.test(body.ciphertext))return error(400,'INVALID_RECORD','Invalid encrypted session.');
       const count=[...this.sql.exec('SELECT COUNT(*) AS n FROM account_sessions')][0].n;
       if(count>=100&&! [...this.sql.exec('SELECT id FROM account_sessions WHERE id=?',body.id)].length)return error(409,'ACCOUNT_FULL','Account campaign limit reached.');
-      this.sql.exec('INSERT INTO account_sessions(id,ciphertext) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET ciphertext=excluded.ciphertext',body.id,body.ciphertext);
+      // Recovery is insert-only: an account row created by another device since
+      // the client's GET must not be overwritten by a stale repair attempt.
+      if(body.action==='link'){
+        if([...this.sql.exec('SELECT id FROM account_sessions WHERE id=?',body.id)].length)return error(409,'ACCOUNT_LINK_EXISTS','Campaign already linked; Sync again to check the existing account record.');
+        this.sql.exec('INSERT INTO account_sessions(id,ciphertext) VALUES(?,?)',body.id,body.ciphertext);
+      }else this.sql.exec('INSERT INTO account_sessions(id,ciphertext) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET ciphertext=excluded.ciphertext',body.id,body.ciphertext);
     }else return error(400,'INVALID_ACTION','Invalid account action.');
     return json({ok:true});
   }
