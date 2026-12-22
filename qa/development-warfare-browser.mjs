@@ -37,14 +37,14 @@ try{
     state.orders=[];state.start=world()-22*H;
     const dest=byId('sol1');state.site.sol1.owner='mire';state.site.sol1.def=100;state.site.sol1.troops=0;state.site.sol1.b.barracks=0;state.site.sol1.b.fortification=0;state.site.sol0.troops=105;
     tab('World Map');const r=route('sol0',dest.id);return {current:neutralLevel(),arrival:neutralLevel(world()+Math.round(r.hours*H)),hours:r.hours};
-   });assert.equal(fixture.current,0);assert.equal(fixture.arrival,1);
+   });assert.equal(fixture.current,1);assert.equal(fixture.arrival,2);
    await page.evaluate(()=>{chooseTarget('sol0');selectArmyOrigin('sol0');chooseTarget('sol1');});
    await page.locator('#popupTroops').fill('105');
-   assert.match(await page.locator('#movePreview').innerText(),/Neutral Warfare Lv. 1 at arrival/);
+   assert.match(await page.locator('#movePreview').innerText(),/Neutral Warfare Lv. 2 at arrival/);
    await page.screenshot({path:'qa-screenshots/neutral-preview-'+file+'.png'});
    await page.locator('#moveConfirm').click();await page.waitForFunction(()=>state.orders.some(o=>o.type==='march'&&o.to==='sol1'));
-   const result=await page.evaluate(()=>{const o=state.orders.find(o=>o.type==='march'&&o.to==='sol1');const f=armyArrivalForecast(o);armyInfo(o.id);return {id:o.id,m:f.rows[0].m,expected:KingdomsV36.deterministicBattle(105,100,1,1.05)};});
-   assert.deepEqual(result.m,result.expected);assert.match(await page.locator('#armyInfoForecast').innerText(),/Neutral Warfare Lv. 1/);
+   const result=await page.evaluate(()=>{const o=state.orders.find(o=>o.type==='march'&&o.to==='sol1');const f=armyArrivalForecast(o);armyInfo(o.id);return {id:o.id,m:f.rows[0].m,expected:KingdomsV36.deterministicBattle(105,100,combatStrength(myRealm,o.end,true,o.n),2)};});
+   assert.deepEqual(result.m,result.expected);assert.match(await page.locator('#armyInfoForecast').innerText(),/Neutral Warfare Lv. 2/);
    await page.screenshot({path:'qa-screenshots/neutral-arrival-'+file+'.png'});
    await page.getByRole('button',{name:'Close army information'}).click();
    const actual=await page.evaluate(id=>{const o=state.orders.find(o=>o.id===id);state.orders=state.orders.filter(x=>x.id!==id);finish(o);return state.reports.find(r=>r.battle?.site==='sol1').battle;},result.id);
@@ -53,7 +53,7 @@ try{
    const raid=await page.evaluate(()=>{
     const dest=byId('sol0'),camp=sites.find(s=>s.type==='barbarian'),now=world();state.start=now-4*24*H;state.site.sol0.troops=100;state.site.sol0.b.barracks=0;state.site.sol0.b.fortification=0;
     const o={id:'neutral-warfare-raid',type:'enemy',owner:camp.r,raid:true,victim:myRealm,from:camp.id,to:dest.id,n:105,start:now,end:now+H,points:[[camp.x,camp.y],[dest.x,dest.y]],legs:[{hex:dest.hex,hours:1,arrivalHours:1}],hexes:[camp.hex,dest.hex],detected:true};
-    state.orders=[o];const forecast=armyArrivalForecast(o).rows[0].m,expected=KingdomsV36.deterministicBattle(105,100,1.10,1);finishRaid(o);return {forecast,expected,actual:state.site.sol0.troops};
+    state.orders=[o];const forecast=armyArrivalForecast(o).rows[0].m,expected=KingdomsV36.deterministicBattle(105,100,3,combatStrength(myRealm,o.end,false));finishRaid(o);return {forecast,expected,actual:state.site.sol0.troops};
    });assert.deepEqual(raid.forecast,raid.expected);assert.equal(raid.actual,raid.expected.ds);
   }
   await page.close();

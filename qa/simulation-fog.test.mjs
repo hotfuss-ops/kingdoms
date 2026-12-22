@@ -32,7 +32,7 @@ test('military scrub replay is deterministic, reversible, and never mutates the 
  const {base,ctx}=fixture(false),copy=JSON.stringify(base);
  const before=Sim.project(base,H,ctx),after=Sim.project(base,2*H,ctx),end=Sim.project(base,4*H,ctx);
  assert.equal(before.state.orders[0].id,'one');assert.equal(after.state.site.b.owner,'sol');assert.equal(after.state.site.b.troops,0);
- const m=G.deterministicBattle(80,20,1,0);assert.equal(after.state.orders[0].n,m.as);assert.equal(end.state.site.c.troops,10+m.as);
+ const m=G.deterministicBattle(80,20,1,1);assert.equal(after.state.orders[0].n,m.as);assert.equal(end.state.site.c.troops,10+m.as);
  assert.deepEqual(Sim.project(base,H,ctx),before);assert.equal(JSON.stringify(base),copy);
 });
 test('unknown defenders never produce a fabricated capture or queued leg',()=>{

@@ -455,8 +455,8 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  // City development counts completed constructible levels only (no Palace or retired building keys).
  function cityBuildingLevels(b={}){return ['barracks','academy','granary','tradepost','fortification'].reduce((sum,k)=>sum+Math.max(0,Math.floor(Number(b?.[k])||0)),0);}
  function cityDevelopmentCost(base,b){return Math.max(0,Math.round(Math.max(0,Math.round(base))*(100+5*cityBuildingLevels(b))/100));}
- // Campaign day 2 begins 24 hours after start, then every 72 hours (days 5, 8, 11...).
- function neutralWarfareLevel(start,at){const day=86400000,elapsed=at-start;return elapsed<day||!Number.isFinite(elapsed)?0:1+Math.floor((elapsed-day)/(3*day));}
+ // Neutral Warfare starts at level 1; first upgrade on campaign day 2, then every 72 hours (days 5, 8, 11...).
+ function neutralWarfareLevel(start,at){const day=86400000,elapsed=at-start;return elapsed<day||!Number.isFinite(elapsed)?1:2+Math.floor((elapsed-day)/(3*day));}
  // Army Size is evaluated once for each side at battle start, including monster power.
  function armySize(n){return Math.min(5,Math.ceil(Math.max(0,Math.floor(Number(n)||0))/100));}
  function fortificationBonus(level=0){return Math.max(0,Math.floor(Number(level)||0));}

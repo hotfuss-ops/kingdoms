@@ -25,7 +25,7 @@ for (const [name,engine,route] of [['legacy',legacy,legacy.route],['modern',mode
   assert.ok(orders[2].end>orders[0].end);
   assert.deepEqual(engine.view(w,'sol',delay).orders.filter(o=>o.type==='march').map(o=>o.id),orders.map(o=>o.id));
   const saved=JSON.parse(JSON.stringify(w));
-  const battle=globalThis.KingdomsV36.deterministicBattle(80,20,1,0);
+  const battle=globalThis.KingdomsV36.deterministicBattle(80,20,1,1);
   assert.ok(battle.won);
   engine.advance(w,orders[0].end);
   assert.equal(w.site[to].owner,'sol');
@@ -40,8 +40,8 @@ for (const [name,engine,route] of [['legacy',legacy,legacy.route],['modern',mode
  test(name+' follows up a failed attack with a second separately resolved battle',()=>{
   const w=engine.createWorld(0,1234);w.raids={};
   const to='sol1';w.site[to].owner='mire';w.site[to].troops=20;w.site[to].b.barracks=0;w.site.sol0.troops=100;balanceFood(engine,w,'sol');
-  const first=globalThis.KingdomsV36.deterministicBattle(10,20,1,0);
-  const second=globalThis.KingdomsV36.deterministicBattle(90,first.ds,1,0);
+  const first=globalThis.KingdomsV36.deterministicBattle(10,20,1,1);
+  const second=globalThis.KingdomsV36.deterministicBattle(90,first.ds,1,1);
   assert.equal(first.won,false);assert.equal(second.won,true);
   engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:10},0);
   engine.apply(w,'sol','ATTACK',{from:'sol0',to,n:90},0);
