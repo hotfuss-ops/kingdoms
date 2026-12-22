@@ -420,7 +420,12 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   for(const s of sites){if(!s.promotedVillage)continue;const a=w.site?.[s.id];if(!a||a.pop!==0)continue;a.pop=s.pop;if(!playerKeys.includes(a.owner)){if(server)a.troops=Math.max(a.troops||0,s.def);else a.def=Math.max(a.def||0,s.def);}}
   w.settlementVersion=43;if(server)w.revision=(w.revision||0)+1;return w;
  }
-goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);
+// Original map.jpg watercourses registered to the existing 35px axial grid.
+ const originalRiverIds=new Set(["h17_-3","h16_-3","h16_-2","h17_-2","h16_-1","h15_0","h14_1","h15_1","h16_1","h17_0","h17_1","h18_1","h19_1","h20_-1","h21_-1","h22_-1","h22_0","h23_-1","h27_-4","h26_-3","h25_-3","h25_-2","h31_-6","h30_-5","h31_-5","h19_6","h18_7","h18_8","h17_9","h16_10","h13_16","h13_17","h14_16","h14_17","h13_18","h12_18","h34_-3","h35_-4","h36_-4","h37_-5","h38_-5","h38_-4","h39_-5","h21_1","h29_5","h30_4","h31_4","h32_4","h34_0","h33_0","h33_1","h33_2","h33_3","h31_5","h32_5","h33_5","h33_6","h33_7"]);
+ function tagOriginalRivers(hexes){for(const h of hexes)if(originalRiverIds.has(h.id))h.river=true;}
+ const isRiver=h=>h.river===true||h.terrain==='river';
+ const movementTerrain=h=>isRiver(h)?'river':h.terrain;
+ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.sites,MAP.hexes,MAP.regions,MAP.rules);tagOriginalRivers(MAP.hexes);
  // V56: capital fixtures are derived from immutable site IDs; no save migration or build order needed.
  function hasPalace(site){return !!site&&site.type==='town'&&['sol0','alder0','frost0'].includes(site.id);}
  // Fixed-point combat eliminates floating point tie errors. Partial survivors round up.
@@ -449,7 +454,7 @@ goldSites(MAP.sites);MAP.rules=populationRules(MAP.rules);seedSettlements(MAP.si
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2:rd*2-1};
  }
 
-globalThis.KingdomsV36={...MAP,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
+globalThis.KingdomsV36={...MAP,isRiver,movementTerrain,tagOriginalRivers,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
 
 })();
 

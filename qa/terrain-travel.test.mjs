@@ -6,7 +6,7 @@ import {RULES as legacyRules,HEXES as legacyHexes,SITES as legacySites} from '..
 import '../map-six.js';
 import '../map-expanded.js';
 import '../map-atlas.js';
-const G=globalThis.KingdomsV36,H=E.H,expected=h=>h.terrain==='forest'?2.5:h.terrain==='mountain'?3:2;
+const G=globalThis.KingdomsV36,H=E.H,expected=h=>G.isRiver(h)?2:h.terrain==='forest'?2.5:h.terrain==='mountain'?3:2;
 function checks(r,by,speed=1){
  assert.ok(r);assert.equal(r.legs.length,r.hexes.length-1);
  let elapsed=0;
@@ -27,15 +27,15 @@ test('terrain defaults migrate old saved rules once and reach all historic and c
 });
 function pairFor(sites,by,terrain,max,realms=['sol']){
  for(const from of sites.filter(s=>realms.includes(s.r)&&s.type!=='land'))for(const to of sites.filter(s=>s.id!==from.id&&s.type!=='land')){
-  const path=G.symmetricPath(by,from.hex,to.hex,max);if(path&&path.slice(1).some(id=>by[id].terrain===terrain))return {from,to,path};
+  const path=G.symmetricPath(by,from.hex,to.hex,max);if(path&&path.slice(1).some(id=>G.movementTerrain(by[id])===terrain))return {from,to,path};
  }
  throw Error('No reachable '+terrain+' route');
 }
-for(const v of [2,9,10,11,12,13,14,15])test('Map '+v+' terrain crossing costs, speed, projected and dispatched routes',()=>{
+for(const v of [2,9,10,11,12,13,14,15,16,17,18,19])test('Map '+v+' terrain crossing costs, speed, projected and dispatched routes',()=>{
  const w=E.createWorld(0,1234,{},v);w.raids={};const m=E.campaignMap(v),sites=m.sites.map(s=>({...s,...w.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
- for(const terrain of ['forest','mountain']){
+ for(const terrain of ['forest','mountain','river']){
   const {from,to}=pairFor(sites,by,terrain,8,Object.keys(w.realms)),k=from.r;
-  const base=E.expeditionRoute(w,k,from.id,to.id);checks(base,by);assert.ok(base.legs.some(l=>l.hours===(terrain==='forest'?2.5:3)));assert.ok(base.legs.length<=8);
+  const base=E.expeditionRoute(w,k,from.id,to.id);checks(base,by);assert.ok(base.legs.some(l=>l.hours===(terrain==='river'?2:terrain==='forest'?2.5:3)));assert.ok(base.legs.length<=8);
   w.realms[k].research.logistics=2;const fast=E.expeditionRoute(w,k,from.id,to.id);checks(fast,by,1.1);assert.deepEqual(fast.hexes,base.hexes);w.realms[k].research.logistics=0;
   // Ensure the command is hostile and has enough troops; this is a disposable in-memory fixture.
   const priorOwner=w.site[to.id].owner;w.site[to.id].owner=Object.keys(w.realms).find(realm=>realm!==k);w.site[from.id].troops=100;E.apply(w,k,'ATTACK',{from:from.id,to:to.id,n:5},0);
@@ -43,9 +43,9 @@ for(const v of [2,9,10,11,12,13,14,15])test('Map '+v+' terrain crossing costs, s
   w.orders=[];w.site[to.id].owner=priorOwner;
  }
 });
-test('legacy multiplayer also uses forest and mountain times',()=>{
+test('legacy multiplayer also uses forest, mountain and river times',()=>{
  const w=L.createWorld(0,1234),by=Object.fromEntries(legacyHexes.map(h=>[h.id,h]));
- for(const terrain of ['forest','mountain']){const {from,to}=pairFor(legacySites,by,terrain,Infinity),r=L.route(w,'sol',from.id,to.id);checks(r,by);assert.ok(r.legs.some(l=>l.hours===(terrain==='forest'?2.5:3)));}
+ for(const terrain of ['forest','mountain','river']){const {from,to}=pairFor(legacySites,by,terrain,Infinity),r=L.route(w,'sol',from.id,to.id);checks(r,by);assert.ok(r.legs.some(l=>l.hours===(terrain==='river'?2:terrain==='forest'?2.5:3)));}
 });
 test('already dispatched legacy-duration legs stay unchanged when restored; Logistics still updates only remaining time',()=>{
  const w=E.createWorld(0,1234,{},13);w.raids={};const m=E.campaignMap(13),sites=m.sites.map(s=>({...s,...w.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h])),{from,to}=pairFor(sites,by,'forest',8);
@@ -54,4 +54,12 @@ test('already dispatched legacy-duration legs stay unchanged when restored; Logi
  const restored=JSON.parse(JSON.stringify(w)),oldEnd=o.end,at=H/2;
  E.advance(restored,at);const clone=restored.orders.find(x=>x.id===o.id);assert.equal(clone.end,oldEnd);assert.deepEqual(clone.legs,o.legs);
  restored.realms.sol.innovations=1000;E.apply(restored,'sol','RESEARCH',{key:'logistics'},at);assert.ok(Math.abs(clone.end-(at+(oldEnd-at)/1.05))<12);
+});
+
+test('Painted river registration and larger-map river counts are consistent',()=>{
+ for(const [v,count] of [[2,58],[9,48],[10,58],[11,79],[12,58],[13,48],[14,58],[15,79],[16,58],[17,48],[18,58],[19,79]]){
+  const map=E.campaignMap(v),rivers=map.hexes.filter(G.isRiver);assert.equal(rivers.length,count);assert.ok(rivers.every(h=>G.movementTerrain(h)==='river'));
+  if([2,12,16].includes(v)){assert.equal(rivers.filter(h=>['forest','mountain'].includes(h.terrain)).length,5);assert.deepEqual(rivers.map(h=>h.id).sort(),legacyHexes.filter(G.isRiver).map(h=>h.id).sort());}
+ }
+ assert.equal(legacyHexes.filter(G.isRiver).length,58);
 });
