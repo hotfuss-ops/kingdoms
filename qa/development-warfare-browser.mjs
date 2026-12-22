@@ -53,7 +53,7 @@ try{
    const raid=await page.evaluate(()=>{
     const dest=byId('sol0'),camp=sites.find(s=>s.type==='barbarian'),now=world();state.start=now-4*24*H;state.site.sol0.troops=100;state.site.sol0.b.barracks=0;state.site.sol0.b.fortification=0;
     const o={id:'neutral-warfare-raid',type:'enemy',owner:camp.r,raid:true,victim:myRealm,from:camp.id,to:dest.id,n:105,start:now,end:now+H,points:[[camp.x,camp.y],[dest.x,dest.y]],legs:[{hex:dest.hex,hours:1,arrivalHours:1}],hexes:[camp.hex,dest.hex],detected:true};
-    state.orders=[o];const forecast=armyArrivalForecast(o).rows[0].m,expected=KingdomsV36.deterministicBattle(105,100,3,combatStrength(myRealm,o.end,false));finishRaid(o);return {forecast,expected,actual:state.site.sol0.troops};
+    state.orders=[o];const forecast=armyArrivalForecast(o).rows[0].m,expected=KingdomsV36.deterministicBattle(105,100,5,combatStrength(myRealm,o.end,false));finishRaid(o);return {forecast,expected,actual:state.site.sol0.troops};
    });assert.deepEqual(raid.forecast,raid.expected);assert.equal(raid.actual,raid.expected.ds);
   }
   await page.close();

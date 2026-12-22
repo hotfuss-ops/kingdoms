@@ -9,6 +9,8 @@ test('V67 screenshot scenario: 115 v 90, excellent provisioning, Warfare 1 each,
  assert.deepEqual(G.battleDamage(115,90,3,level),{armySizeA:2,armySizeD:1,armor:0,attDamage:5,defDamage:2});
  assert.deepEqual(G.deterministicBattle(115,90,3,level),{won:true,al:36,dl:90,as:79,ds:0,rounds:36});
  assert.equal(G.deterministicBattle(115,90,3,G.neutralWarfareLevel(0,DAY)).as,61);
+ assert.equal(G.deterministicBattle(115,90,3,G.neutralWarfareLevel(0,2*DAY)).as,43);
+ assert.equal(G.deterministicBattle(115,90,3,G.neutralWarfareLevel(0,4*DAY)).as,7);
 });
 for(const version of [16,17,18,19])test('Map '+version+' authoritative village battle and pre-arrival forecast share level 1',()=>{
  const {w,from,to}=villageFixture(version);
