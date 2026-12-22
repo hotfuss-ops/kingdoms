@@ -37,7 +37,7 @@ function tick(w,t){
  if(grow)for(const s of SITES){const v=w.site[s.id];if(s.type==='town'&&!player(v.owner))v.pop+=globalThis.KingdomsV36.neutralGain(v.pop,R.populationGrowth,R.neutralFoodDeficit);}
  for(const s of SITES.filter(s=>s.type==='barbarian')){const v=w.site[s.id];if(v.owner!==s.r)continue;v.popCarry+=R.barbBaseGrowth*R.barbGrowth;let p=Math.floor(v.popCarry);v.pop+=p;v.popCarry-=p;v.recruitCarry+=R.barracksOutput*R.barbRecruit;let n=Math.floor(v.recruitCarry);v.troops+=n;v.recruitCarry-=n;}
 }
-const travel=h=>Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
+const travel=h=>G.isRiver(h)?2:Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
 const travelSpeed=(w,k)=>player(k)?researchMultiplier('logistics',w.realms[k].research.logistics):1;
 function pathData(path,speed=1){let hours=0;const legs=path.slice(1).map(hex=>{const h=Math.max(1,Math.round(travel(X[hex])*H/speed))/H;hours+=h;return {hex,hours:h,arrivalHours:hours};}),points=path.map(h=>[X[h].x,X[h].y]);return {hours,hexes:path,legs,points};}
 export function route(w,k,from,to,victim=null){

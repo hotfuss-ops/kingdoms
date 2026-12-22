@@ -55,7 +55,7 @@ const siteBy=Object.fromEntries(sites.map(s=>[s.id,s]));const byId=id=>siteBy[id
 for(const h of hexes){const site=byId(h.site);h.baseTravelHours=2;h.terrain=h.terrain||'grassland';h.road=false;h.travelModifiers=[];}
 import '../map-v36.js';
 globalThis.KingdomsV36.goldSites(sites);
-const seededRules=globalThis.KingdomsV36.populationRules(DEFAULT_RULES);globalThis.KingdomsV36.seedSettlements(sites,hexes,regions,seededRules);
+const seededRules=globalThis.KingdomsV36.populationRules(DEFAULT_RULES);globalThis.KingdomsV36.seedSettlements(sites,hexes,regions,seededRules);globalThis.KingdomsV36.tagOriginalRivers(hexes);
 export const RULES=Object.freeze(seededRules);
 export const SITES=Object.freeze(sites.map(s=>Object.freeze(s)));
 export const HEXES=Object.freeze(hexes.map(h=>Object.freeze(h)));
