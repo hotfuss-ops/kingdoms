@@ -6,7 +6,7 @@ import {RULES as legacyRules,HEXES as legacyHexes,SITES as legacySites} from '..
 import '../map-six.js';
 import '../map-expanded.js';
 import '../map-atlas.js';
-const G=globalThis.KingdomsV36,H=E.H,expected=h=>G.isRiver(h)?2:h.terrain==='forest'?2.5:h.terrain==='mountain'?3:2;
+const G=globalThis.KingdomsV36,H=E.H,expected=h=>G.isRiver(h)?3:h.terrain==='forest'?2.5:h.terrain==='mountain'?3:2;
 function checks(r,by,speed=1){
  assert.ok(r);assert.equal(r.legs.length,r.hexes.length-1);
  let elapsed=0;
@@ -35,7 +35,7 @@ for(const v of [2,9,10,11,12,13,14,15,16,17,18,19])test('Map '+v+' terrain cross
  const w=E.createWorld(0,1234,{},v);w.raids={};const m=E.campaignMap(v),sites=m.sites.map(s=>({...s,...w.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
  for(const terrain of ['forest','mountain','river']){
   const {from,to}=pairFor(sites,by,terrain,8,Object.keys(w.realms)),k=from.r;
-  const base=E.expeditionRoute(w,k,from.id,to.id);checks(base,by);assert.ok(base.legs.some(l=>l.hours===(terrain==='river'?2:terrain==='forest'?2.5:3)));assert.ok(base.legs.length<=8);
+  const base=E.expeditionRoute(w,k,from.id,to.id);checks(base,by);assert.ok(base.legs.some(l=>l.hours===(terrain==='river'?3:terrain==='forest'?2.5:3)));assert.ok(base.legs.length<=8);
   w.realms[k].research.logistics=2;const fast=E.expeditionRoute(w,k,from.id,to.id);checks(fast,by,1.1);assert.deepEqual(fast.hexes,base.hexes);w.realms[k].research.logistics=0;
   // Ensure the command is hostile and has enough troops; this is a disposable in-memory fixture.
   const priorOwner=w.site[to.id].owner;w.site[to.id].owner=Object.keys(w.realms).find(realm=>realm!==k);w.site[from.id].troops=100;E.apply(w,k,'ATTACK',{from:from.id,to:to.id,n:5},0);
@@ -45,12 +45,12 @@ for(const v of [2,9,10,11,12,13,14,15,16,17,18,19])test('Map '+v+' terrain cross
 });
 test('legacy multiplayer also uses forest, mountain and river times',()=>{
  const w=L.createWorld(0,1234),by=Object.fromEntries(legacyHexes.map(h=>[h.id,h]));
- for(const terrain of ['forest','mountain','river']){const {from,to}=pairFor(legacySites,by,terrain,Infinity),r=L.route(w,'sol',from.id,to.id);checks(r,by);assert.ok(r.legs.some(l=>l.hours===(terrain==='river'?2:terrain==='forest'?2.5:3)));}
+ for(const terrain of ['forest','mountain','river']){const {from,to}=pairFor(legacySites,by,terrain,Infinity),r=L.route(w,'sol',from.id,to.id);checks(r,by);assert.ok(r.legs.some(l=>l.hours===(terrain==='river'?3:terrain==='forest'?2.5:3)));}
 });
-test('already dispatched legacy-duration legs stay unchanged when restored; Logistics still updates only remaining time',()=>{
- const w=E.createWorld(0,1234,{},13);w.raids={};const m=E.campaignMap(13),sites=m.sites.map(s=>({...s,...w.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h])),{from,to}=pairFor(sites,by,'forest',8);
+test('already dispatched pre-V64 river legs stay unchanged when restored; Logistics still updates only remaining time',()=>{
+ const w=E.createWorld(0,1234,{},13);w.raids={};const m=E.campaignMap(13),sites=m.sites.map(s=>({...s,...w.layout[s.id]})),by=Object.fromEntries(m.hexes.map(h=>[h.id,h])),{from,to}=pairFor(sites,by,'river',8);
  w.site[to.id].owner='alder';w.site[from.id].troops=100;E.apply(w,'sol','ATTACK',{from:from.id,to:to.id,n:5},0);
- const o=w.orders.at(-1);o.legs.forEach((l,i)=>{l.hours=2;l.arrivalHours=2*(i+1)});o.end=o.legs.length*2*H;
+ const o=w.orders.at(-1);assert.ok(o.legs.some(l=>G.isRiver(by[l.hex])&&l.hours===3));o.legs.forEach((l,i)=>{l.hours=2;l.arrivalHours=2*(i+1)});o.end=o.legs.length*2*H;
  const restored=JSON.parse(JSON.stringify(w)),oldEnd=o.end,at=H/2;
  E.advance(restored,at);const clone=restored.orders.find(x=>x.id===o.id);assert.equal(clone.end,oldEnd);assert.deepEqual(clone.legs,o.legs);
  restored.realms.sol.innovations=1000;E.apply(restored,'sol','RESEARCH',{key:'logistics'},at);assert.ok(Math.abs(clone.end-(at+(oldEnd-at)/1.05))<12);
