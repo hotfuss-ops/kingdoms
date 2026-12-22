@@ -1,7 +1,7 @@
-name: V67 neutral Warfare QA
+name: V68 daily neutral Warfare QA
 on:
   push:
-    branches: [qa/v67-neutral-warfare, main]
+    branches: [qa/v68-neutral-daily, main]
     paths:
       - map-v36.js
       - game.js
@@ -31,14 +31,14 @@ jobs:
       - name: Desktop and mobile neutral Warfare checks
         run: |
           mkdir -p qa-screenshots
-          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v67-qa >/tmp/worker.log 2>&1 &
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v68-qa >/tmp/worker.log 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
           node qa/neutral-warfare-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v67-neutral-warfare-screens
+          name: v68-neutral-warfare-screens
           path: qa-screenshots
           if-no-files-found: warn
   production:
@@ -57,12 +57,12 @@ jobs:
           for(let attempt=0;;attempt++){
             try{
               const response=await fetch(worker+'/api/health?qa='+Date.now());assert.ok(response.ok);
-              const h=await response.json();assert.equal(h.neutralWarfareStart,1);assert.equal(h.accountSyncVersion,1);assert.equal(h.sabotageVersion,1);assert.equal(h.riverCrossingHours,3);assert.equal(h.circleVictoryVersion,1);assert.equal(h.economyVersion,57);
+              const h=await response.json();assert.equal(h.neutralWarfareStart,1);assert.equal(h.neutralWarfareIntervalHours,24);assert.equal(h.accountSyncVersion,1);assert.equal(h.sabotageVersion,1);assert.equal(h.riverCrossingHours,3);assert.equal(h.circleVictoryVersion,1);assert.equal(h.economyVersion,57);
               for(const host of [worker,pages])for(const path of ['index.html','map-v36.js','game.js']){
                 const r=await fetch(host+'/'+path+'?qa='+Date.now());assert.ok(r.ok,host+'/'+path);
                 assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(path),host+'/'+path);
               }
-              console.log('V67 live health and byte-identical assets verified on both hosts');break;
+              console.log('V68 live health and byte-identical assets verified on both hosts');break;
             }catch(e){if(attempt>=25)throw e;console.log('Deployment pending, retry',attempt,e.message.slice(0,200));await delay(20000);}
           }
           JS
