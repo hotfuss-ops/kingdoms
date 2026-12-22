@@ -123,7 +123,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return {growth,rates,total,realmRate};
  }
  const councilLockMs=24*3600000;
- const councilRoles=Object.freeze(['marshal','treasurer','steward','loremaster','spymaster','architect']);
+ const councilRoles=Object.freeze(['marshal','treasurer','steward','loremaster','spymaster','architect','shadows']);
  const architectReduction=.05;
  // Free retired seats and their appointment locks without touching the remaining advisors.
  function retireAmbassadors(c){
@@ -287,14 +287,36 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  // Rebase the remaining route at the precise current position. Preserve the full outbound
  // hex path for return routing and leave completed distance untouched after any upgrade.
  function accelerateMarch(o,at,oldSpeed,newSpeed){
-  if(!['march','transfer','return'].includes(o.type)||!o.legs?.length||at<o.start||at>=o.end||!(newSpeed>oldSpeed))return false;
+  if(!['march','transfer','return'].includes(o.type)||!(newSpeed>oldSpeed))return false;
+  return rescheduleMarch(o,at,oldSpeed/newSpeed);
+ }
+ // Rescale only the distance still to travel, preserving exact current position and the original route.
+ function rescheduleMarch(o,at,ratio){
+  if(!o.legs?.length||!o.points?.length||at<o.start||at>=o.end||!Number.isFinite(ratio)||ratio<=0)return false;
   const H=3600000,elapsed=(at-o.start)/H,index=o.legs.findIndex(l=>l.arrivalHours>elapsed);
   if(index<0)return false;const leg=o.legs[index],fraction=Math.max(0,Math.min(1,(elapsed-leg.arrivalHours+leg.hours)/leg.hours)),a=o.points[index],b=o.points[index+1],pos=[a[0]+(b[0]-a[0])*fraction,a[1]+(b[1]-a[1])*fraction];
   o.routeHexes??=o.hexes.slice();o.departedAt??=o.start;
-  let ms=0;const ratio=oldSpeed/newSpeed;
+  let ms=0;
   o.legs=o.legs.slice(index).map((l,i)=>{const hours=i===0?l.arrivalHours-elapsed:l.hours,duration=Math.max(1,Math.round(hours*H*ratio));ms+=duration;return {hex:l.hex,hours:duration/H,arrivalHours:ms/H};});
   o.hexes=o.hexes.slice(index);o.points=[pos,...o.points.slice(index+1)];o.start=at;o.end=at+ms;return true;
  }
+ const sabotageSpeed=.8,sabotageRate=1.5,shadowDiscount=.5;
+ function sabotageCost(n,council){return n*sabotageRate*(council?.seats?.shadows?1-shadowDiscount:1);}
+ function sabotageEligible(o,at){return !!o&&['march','raid','enemy'].includes(o.type)&&Number.isSafeInteger(o.n)&&o.n>0&&o.start<=at&&o.end>at&&!!o.legs?.length;}
+ function sabotageMarch(o,at,by,account,expectedCost){
+  if(!sabotageEligible(o,at))throw Error('Army is no longer marching.');
+  if(o.sabotage||o.sabotaged)throw Error('This march has already been sabotaged.');
+  const cost=sabotageCost(o.n,account.council),discount=account.council?.seats?.shadows?shadowDiscount:0;
+  if(expectedCost!==cost)throw Error('Sabotage cost changed. Review the updated price.');
+  if(account.gold<cost)throw Error('Not enough gold for sabotage.');
+  const previousEnd=o.end;
+  if(!rescheduleMarch(o,at,1/sabotageSpeed))throw Error('Army is no longer marching.');
+  account.gold-=cost;
+  o.sabotage={by,at,n:o.n,baseCost:o.n*sabotageRate,discount,cost,speed:sabotageSpeed,previousEnd,newEnd:o.end};
+  return o.sabotage;
+ }
+ function sabotageDuration(ms){const s=Math.round(ms/1000);return Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m '+String(s%60).padStart(2,'0')+'s';}
+ function sabotageCalculation(s){const amount=n=>n.toLocaleString('en-US',{maximumFractionDigits:2}),eta=t=>new Date(t).toISOString().slice(0,19).replace('T',' ')+' UTC';return amount(s.n)+' × '+sabotageRate+(s.discount?' × '+(1-s.discount)+' (Master of Shadows)':'')+' = '+amount(s.cost)+' gold; speed −20%, remaining '+sabotageDuration(s.previousEnd-s.at)+' ÷ 0.8 = '+sabotageDuration(s.newEnd-s.at)+' (+'+sabotageDuration(s.newEnd-s.previousEnd)+'); arrival '+eta(s.previousEnd)+' → '+eta(s.newEnd)+'.';}
  // Only forecast committed, visible movements. Current actual strengths are used, but
  // foreign garrisons, research levels, buildings and undetected orders are not serialized.
  function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,recruitFor,modern=true}){
@@ -455,7 +477,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2:rd*2-1};
  }
 
-globalThis.KingdomsV36={...MAP,riverCrossingHours,isRiver,movementTerrain,tagOriginalRivers,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
+globalThis.KingdomsV36={...MAP,riverCrossingHours,isRiver,movementTerrain,tagOriginalRivers,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,sabotageSpeed,sabotageRate,shadowDiscount,sabotageCost,sabotageEligible,sabotageMarch,sabotageCalculation,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
 
 })();
 

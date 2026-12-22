@@ -1,5 +1,8 @@
 # Kingdoms developer handover
 
+## V65 — Sabotage and Master of Shadows (22 December 2026)
+Detected approaching hostile armies and visible neutral raids may be sabotaged in Intrigue. Base cost is 1.5 gold per current troop/monster strength, exactly halved by appointed Master of Shadows (fractional gold retained). One successful action per journey across all kingdoms; new waypoint legs use new orders. Authoritative detection, live-order eligibility, current quoted price and funds are validated transactionally, including opaque player-scoped IDs. Rescale only the remaining route at its current position by 1/0.8 (−20% speed, +25% remaining time), preserving the full path, combat scheduling, surviving troops and future Logistics speed ratios. The actor and player army owner see the same exact cost formula and original/revised timings in private order details and Chronicle on the normal projection update; third parties do not get attribution/cost. Master of Shadows occupies one formerly unused silhouette, uses the existing 24-hour lock and two-courtier cap. Remaining silhouettes have no title/controls; ambassador appointments remain retired. V65 cache keys, additive health sabotageVersion:1. No map reset.
+
 ## V64 — River crossing correction (22 December 2026)
 Owner corrected the V63 rule: rivers take **3 hours per entered hex**, before Logistics, on all maps and both engines. Ordinary land (2h), forest (2.5h), mountain (3h), map data/art, path selection, range and already committed legs remain unchanged. Shared `riverCrossingHours` is the authoritative value in the client, server and health endpoint. Tile labels and Game Overview use the new time; V64 frontend cache keys. V63 entry below/earlier is historical and its 2h river rule is superseded.
 

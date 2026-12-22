@@ -1,0 +1,72 @@
+name: V65 sabotage QA
+on:
+  push:
+    branches: [qa/v65-sabotage, main]
+    paths:
+      - map-v36.js
+      - game.js
+      - simulation.js
+      - qa/sabotage-browser.mjs
+      - multiplayer/engine-v36.mjs
+      - multiplayer/engine.mjs
+      - multiplayer/worker.mjs
+      - qa/terrain-travel.test.mjs
+      - index.html
+      - .github/workflows/sabotage-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs qa/*.test.mjs
+          node --check game.js
+          node --check circle-rules.js
+          node --check simulation.js
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Desktop and mobile sabotage checks
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v65-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node qa/sabotage-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v65-sabotage-screens
+          path: qa-screenshots
+          if-no-files-found: warn
+  production:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only deployed version and asset verification
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          const worker='https://kingdoms.swkraths89.workers.dev',pages='https://hotfuss-ops.github.io/kingdoms';
+          for(let attempt=0;;attempt++){
+            try{
+              const response=await fetch(worker+'/api/health?qa='+Date.now());assert.ok(response.ok);
+              const h=await response.json();assert.equal(h.sabotageVersion,1);assert.equal(h.riverCrossingHours,3);assert.equal(h.circleVictoryVersion,1);assert.equal(h.economyVersion,57);
+              for(const host of [worker,pages])for(const path of ['index.html','map-v36.js','game.js','styles.css','assets/council-room.webp']){
+                const r=await fetch(host+'/'+path+'?qa='+Date.now());assert.ok(r.ok,host+'/'+path);
+                assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(path),host+'/'+path);
+              }
+              console.log('V65 live health and byte-identical assets verified on both hosts');break;
+            }catch(e){if(attempt>=25)throw e;console.log('Deployment pending, retry',attempt,e.message.slice(0,200));await delay(20000);}
+          }
+          JS
