@@ -1,5 +1,8 @@
 # Kingdoms developer handover
 
+## V64 — River crossing correction (22 December 2026)
+Owner corrected the V63 rule: rivers take **3 hours per entered hex**, before Logistics, on all maps and both engines. Ordinary land (2h), forest (2.5h), mountain (3h), map data/art, path selection, range and already committed legs remain unchanged. Shared `riverCrossingHours` is the authoritative value in the client, server and health endpoint. Tile labels and Game Overview use the new time; V64 frontend cache keys. V63 entry below/earlier is historical and its 2h river rule is superseded.
+
 ## V63 — River crossing clarification and original-map registration (22 December 2026)
 Owner explicitly approved 2-hour river crossing and classifying the painted rivers on the original 3-player map too. Registered 58 traversable hexes against the existing original artwork by tracing visible watercourses onto the 35px hex grid and inspecting the overlay; 4 mountain and 1 forest underlying tiles now use the river crossing rule. Other original terrain, site placement, geography, water, and artwork unchanged. Retain the underlying terrain for layout/biome rules; display river as movement terrain. Larger approved maps already have 48/58/79 river-class hexes in 5/6/8-player versions. Shared isRiver recognizes either classification; all browser and multiplayer routes use 2 hours per entered river hex before Logistics (including legacy), overriding other terrain or custom road modifiers on river crossings. Previously committed legs remain untouched. Overview and tile labels state the river crossing time. V63 cache keys; Worker health riverCrossingHours:2. 
 

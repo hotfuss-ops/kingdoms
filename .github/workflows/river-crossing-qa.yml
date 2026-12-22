@@ -1,13 +1,17 @@
-name: V63 river crossing QA
+name: V64 river crossing QA
 on:
   push:
-    branches: [qa/v63-river-crossings, main]
+    branches: [qa/v64-river-crossings, main]
     paths:
       - map-v36.js
       - game.js
       - simulation.js
       - qa/river-browser.mjs
       - multiplayer/engine-v36.mjs
+      - multiplayer/engine.mjs
+      - multiplayer/worker.mjs
+      - qa/terrain-travel.test.mjs
+      - index.html
       - .github/workflows/river-crossing-qa.yml
   workflow_dispatch:
 permissions:
@@ -31,14 +35,14 @@ jobs:
       - name: Desktop and mobile river crossing checks
         run: |
           mkdir -p qa-screenshots
-          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v63-qa >/tmp/worker.log 2>&1 &
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v64-qa >/tmp/worker.log 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
           node qa/river-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v63-river-screens
+          name: v64-river-screens
           path: qa-screenshots
           if-no-files-found: warn
   production:
@@ -57,12 +61,12 @@ jobs:
           for(let attempt=0;;attempt++){
             try{
               const response=await fetch(worker+'/api/health?qa='+Date.now());assert.ok(response.ok);
-              const h=await response.json();assert.equal(h.riverCrossingHours,2);assert.equal(h.circleVictoryVersion,1);assert.equal(h.economyVersion,57);
+              const h=await response.json();assert.equal(h.riverCrossingHours,3);assert.equal(h.circleVictoryVersion,1);assert.equal(h.economyVersion,57);
               for(const host of [worker,pages])for(const path of ['index.html','map-v36.js','game.js','assets/map.jpg']){
                 const r=await fetch(host+'/'+path+'?qa='+Date.now());assert.ok(r.ok,host+'/'+path);
                 assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(path),host+'/'+path);
               }
-              console.log('V63 live health and byte-identical assets verified on both hosts');break;
+              console.log('V64 live health and byte-identical assets verified on both hosts');break;
             }catch(e){if(attempt>=25)throw e;console.log('Deployment pending, retry',attempt,e.message.slice(0,200));await delay(20000);}
           }
           JS

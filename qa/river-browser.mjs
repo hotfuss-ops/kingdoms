@@ -10,12 +10,12 @@ try{
   const x=await page.evaluate(()=>{
    const rivers=hexes.filter(KingdomsV36.isRiver),h=hexBy.h18_8;
    if(!KingdomsV36.isRiver(h))throw Error('Missing registered painted river');
-   const r=routeData([h.neighbors[0],h.id]);chooseTarget(h.site);return {count:rivers.length,allCosts:rivers.every(h=>travelHours(h)===2),cost:r.hours,tooltip:document.getElementById('hex-'+h.id).querySelector('title').textContent};
+   const r=routeData([h.neighbors[0],h.id]);chooseTarget(h.site);return {count:rivers.length,allCosts:rivers.every(h=>travelHours(h)===3),cost:r.hours,tooltip:document.getElementById('hex-'+h.id).querySelector('title').textContent};
   });
-  assert.equal(x.count,58);assert.equal(x.allCosts,true);assert.equal(x.cost,2);assert.match(x.tooltip,/river · 2h/);
-  assert.match(await page.locator('#mapPopup').innerText(),/river · 2h per hex/);
+  assert.equal(x.count,58);assert.equal(x.allCosts,true);assert.equal(x.cost,3);assert.match(x.tooltip,/river · 3h/);
+  assert.match(await page.locator('#mapPopup').innerText(),/river · 3h per hex/);
   await page.screenshot({path:'qa-screenshots/river-'+name+'.png'});
-  await page.evaluate(()=>tab('Game Overview'));assert.match(await page.locator('.game-overview').innerText(),/rivers 2 hours/);
+  await page.evaluate(()=>tab('Game Overview'));assert.match(await page.locator('.game-overview').innerText(),/rivers 3 hours/);
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}

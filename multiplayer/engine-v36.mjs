@@ -50,7 +50,7 @@ function tick(w,t){
  for(const s of SITES.filter(s=>s.type==='barbarian')){const v=w.site[s.id];if(v.owner!==s.r)continue;if(w.victoryTarget){const n=M.reinforcement(w.start,t);if(n){v.monsters.push(...M.reinforce(v.monsters,n));v.troops+=n;}continue;}if(!w.seedSettings){v.popCarry+=R.barbBaseGrowth*R.barbGrowth;let p=Math.floor(v.popCarry);v.pop+=p;v.popCarry-=p;}v.recruitCarry+=w.seedSettings?.barbRecruitHourly??(R.barracksOutput*R.barbRecruit);let n=Math.floor(v.recruitCarry);v.troops+=n;v.recruitCarry-=n;}
  M.addVictory(w,SITES,REALMS,t);
 }
-const travel=h=>G.isRiver(h)?2:Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
+const travel=h=>G.isRiver(h)?G.riverCrossingHours:Math.max(.25,R.travel+(h.road?R.roadMod:0)+(R[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
 const travelSpeed=(w,k)=>player(k)?researchMultiplier('logistics',w.realms[k].research.logistics):1;
 function pathData(path,speed=1){let hours=0;const legs=path.slice(1).map(hex=>{const h=Math.max(1,Math.round(travel(X[hex])*H/speed))/H;hours+=h;return {hex,hours:h,arrivalHours:hours};}),points=path.map(h=>[X[h].x,X[h].y]);return {hours,hexes:path,legs,points};}
 function logisticsInner(w,k){return Math.min(8,R.logisticsBase??8);}
