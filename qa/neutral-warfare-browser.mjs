@@ -21,8 +21,8 @@ try{
   await page.evaluate(([from,to])=>{tab('World Map');chooseTarget(from);selectArmyOrigin(from);chooseTarget(to);},[from.id,to.id]);
   await page.locator('#popupTroops').fill('115');
   const preview=page.locator('#movePreview');assert.match(await preview.innerText(),/Neutral Warfare Lv. 1 at arrival/);
-  assert.match(await preview.locator('.battle-victor-summary').innerText(),/79 surviving troops/);
-  const losses=preview.locator('.battle-loss').first();assert.match(await losses.innerText(),/90\s+Losses\s+36/);
+  assert.equal(await preview.locator('.battle-victor-summary b').innerText(),'79');
+  const losses=preview.locator('.battle-loss').first();assert.deepEqual(await losses.locator('b').allInnerTexts(),['90','36']);
   await page.screenshot({path:'qa-screenshots/neutral-warfare-'+name+'.png'});
   await page.locator('#moveConfirm').click();await page.waitForFunction(()=>state.orders.some(o=>o.type==='march'));
   const order=w.orders.find(o=>o.type==='march');assert.equal(order.n,115);
