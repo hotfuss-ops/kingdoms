@@ -5,6 +5,8 @@ on:
     paths:
       - map-v36.js
       - game.js
+      - styles.css
+      - qa/sabotage.test.mjs
       - simulation.js
       - qa/sabotage-browser.mjs
       - multiplayer/engine-v36.mjs
