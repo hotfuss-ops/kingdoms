@@ -25,7 +25,7 @@ export function makeGraph(w,map){
  let cached=graphCache.get(key);
  if(!cached){
   const hex=Object.fromEntries(map.hexes.map(h=>[h.id,h])),r=map.rules;
-  const terrain=h=>Math.max(.25,r.travel+(h.road?r.roadMod:0)+(r[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
+  const terrain=h=>G.isRiver(h)?G.riverCrossingHours:Math.max(.25,r.travel+(h.road?r.roadMod:0)+(r[h.terrain+'Mod']||0)+(h.travelModifiers||[]).reduce((n,m)=>n+(Number(m.hours)||0),0));
   const walks=new Map(named.map(s=>[s.hex,G.paths(hex,s.hex,8)]));
   const near=Object.fromEntries(named.map(s=>[s.id,[]]));
   for(let i=0;i<named.length;i++)for(let j=i+1;j<named.length;j++){
@@ -42,16 +42,16 @@ export function makeGraph(w,map){
 }
 
 /* Privacy-equivalent lightweight observation: own state + public site owner/pop
- * and neutral defender counts + detected enemy marches only. No hidden player
+ * and detected defender counts + detected enemy marches only. No hidden player
  * garrisons, innovations, gold, prospective orders, or monster raid schedule.
  * E.view performs costly forecasts; those aren't needed by these simple bots.
  */
 export function observe(w,k,graph){
- const me=w.realms[k],site={},reach=G.intelligenceReach(graph.hex,w.site,k,E.detectionHours(w,k),graph.terrain);
+ const me=w.realms[k],site={},reach=G.intelligenceReach(graph.hex,w.site,k,E.detectionHours(w,k),graph.terrain,graph.by);
  for(const s of graph.named){
   const v=w.site[s.id];site[s.id]={owner:v.owner,pop:v.pop};
   if(v.owner===k)Object.assign(site[s.id],{troops:v.troops,b:{...v.b}});
-  else if(!graph.playerSet.has(v.owner)&&reach.has(s.hex))site[s.id].publicTroops=v.troops;
+  else if(reach.has(s.hex))site[s.id].publicTroops=v.troops;
  }
  const orders=w.orders.filter(o=>o.owner===k||w.intel?.[k]?.[o.id]!==undefined&&o.end>w.processedThrough&&o.type!=='build'&&(graph.playerSet.has(o.owner)||G.neutralMarchInSight(o,w.processedThrough,reach))).map(o=>({id:o.id,owner:o.owner,type:o.type,to:o.to,n:o.n,end:o.end,...(o.owner===k?{from:o.from,building:o.building}:{})}));
  return {realm:k,time:w.processedThrough,hour:(w.processedThrough-w.start)/H,site,orders,resources:{gold:me.gold,innovations:me.innovations},research:{...me.research},council:clone(me.council),vp:{...w.vp},income:E.economy(w,k),reserve:me.reserve};
@@ -120,10 +120,10 @@ function estimate(o,g,s,hours){
   // A raid may return unseen; the policy risk buffer supplies an uncertainty margin.
   return {d:Math.max(0,(v.publicTroops??(s.type==='town'?Math.round(v.pop*.1):s.type==='barbarian'?100:20))+reinforcement),mult:G.neutralWarfareLevel(0,arrival*3600000),fort:0};
  }
- // Deliberately approximate rivals from public location type and public population,
- // never their actual garrison/buildings/research.
+ // Use currently visible garrisons when known; otherwise estimate from public type/population.
+ // Rival buildings and research are always private.
  const d=s.type==='town'?Math.min(700,Math.max(45,28+v.pop*.012+arrival*.65)):s.type==='barbarian'?50+arrival*.47:s.type==='watchtower'?50+arrival*.28:20+arrival*.13;
- return {d:Math.ceil(d),mult:1+Math.min(12,Math.floor(arrival/36)),fort:s.type==='town'?Math.min(3,Math.floor(arrival/100)):0};
+ return {d:v.publicTroops??Math.ceil(d),mult:1+Math.min(12,Math.floor(arrival/36)),fort:s.type==='town'?Math.min(3,Math.floor(arrival/100)):0};
 }
 function garrison(o,g,p,s){
  const rival=g.near[s.id].some(x=>g.playerSet.has(o.site[x.to].owner)&&o.site[x.to].owner!==o.realm);

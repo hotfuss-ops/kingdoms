@@ -9,7 +9,7 @@ const names=w=>E.campaignMap(w.mapVersion).sites.map(s=>({...s,...w.layout[s.id]
 test('intelligence frontier is bounded in travel hours, not unbounded propagation',()=>{
  const x={a:{id:'a',site:'a',neighbors:['b']},b:{id:'b',site:'b',neighbors:['a','c']},c:{id:'c',site:'c',neighbors:['b','d']},d:{id:'d',site:'d',neighbors:['c','e']},e:{id:'e',site:'e',neighbors:['d']}};
  const state=Object.fromEntries(Object.keys(x).map(id=>[id,{owner:id==='a'?'sol':'neutral'}]));
- assert.deepEqual([...G.intelligenceReach(x,state,'sol',6,()=>2).keys()],['a','b','c','d']);
+ assert.deepEqual([...G.intelligenceReach(x,state,'sol',6,()=>2,{a:{type:'town'}}).keys()],['a','b','c','d']);
 });
 test('neutral rosters, counts and committed battle forecasts cannot reveal hidden defenders; intelligence expands coverage',()=>{
  const w=fresh(),v=E.view(w,'sol',0),ss=names(w),hidden=ss.filter(s=>v.site[s.id].intelHidden),known=ss.filter(s=>v.site[s.id].publicTroops!==undefined);

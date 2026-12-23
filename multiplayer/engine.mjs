@@ -114,7 +114,7 @@ function launchRaid(w,id,t){let s=S[id],a=w.site[id];w.raids[id]=raidSlot(w,Math
 export function detectionHours(w,k){const a=w.realms[k];return Math.max(0,R.baseDetection*(1+(a.council.seats.spymaster?R.spymaster:0))*researchMultiplier('intelligence',a.research.intelligence));}
 function detectionAt(w,k,o,d){
  if(o.owner===k||!['march','raid'].includes(o.type)||o.type==='raid'&&o.victim!==k||w.intel?.[k]?.[o.id]!==undefined)return Infinity;
- const leg=o.legs?.find(l=>w.site[X[l.hex].site].owner===k);
+ const leg=o.legs?.find(l=>G.intelligenceOrigin(X[l.hex],S,w.site,k));
  return leg?Math.max(o.start,Math.round(o.start+(leg.arrivalHours-d)*H)):Infinity;
 }
 function detectionEvents(w){const active=w.orders.filter(o=>['march','raid'].includes(o.type));if(!active.length)return [];return REALMS.flatMap(k=>{const d=detectionHours(w,k);return active.map(o=>({k,o,at:detectionAt(w,k,o,d)})).filter(x=>Number.isFinite(x.at)&&x.at<x.o.end);});}
@@ -150,7 +150,7 @@ export function apply(w,k,kind,p,t){
  else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;if(p.key==='logistics')for(const o of w.orders)if(o.owner===k)G.accelerateMarch(o,t,researchMultiplier('logistics',level),researchMultiplier('logistics',level+1));}
  else if(kind==='SABOTAGE'){
   const o=w.orders.find(x=>x.id===p.orderId&&x.owner!==k&&['march','raid'].includes(x.type));
-  if(!o||w.intel?.[k]?.[o.id]===undefined||!G.sabotageEligible(o,t)||!player(o.owner)&&!G.neutralMarchInSight(o,t,G.intelligenceReach(X,w.site,k,detectionHours(w,k),travel)))fail('Army is not currently detectable.');
+  if(!o||w.intel?.[k]?.[o.id]===undefined||!G.sabotageEligible(o,t)||!player(o.owner)&&!G.neutralMarchInSight(o,t,G.intelligenceReach(X,w.site,k,detectionHours(w,k),travel,S)))fail('Army is not currently detectable.');
   const s=G.sabotageMarch(o,t,k,a,p.expectedCost),msg='Sabotage · '+REGIONS[k].name+' slowed '+REGIONS[o.owner].name+' army approaching '+S[o.to].name+'. '+G.sabotageCalculation(s);
   for(const realm of [k,o.owner])if(player(realm)){report(w,realm,msg,t,null,{order:o.id,site:o.to,tab:realm===k?'Intrigue':'Army'});w.realms[realm].reports[0].category='sabotage';}
  }
@@ -168,12 +168,12 @@ function spottedOrder(o,t){
  return {id:o.id,owner:o.owner,type:o.type,from:X[o.hexes[i]].site,to:o.to,n:o.n,start:t,end:o.end,points:[p,...o.points.slice(i+1)],hexes:o.hexes.slice(i),legs:remaining,spotted:true,...(o.victim?{victim:o.victim}:{})};
 }
 export function view(w,k,now){
- if(!player(k))fail('Invalid kingdom.');const a=w.realms[k],d=detectionHours(w,k);const reach=G.intelligenceReach(X,w.site,k,d,travel),inSight=s=>reach.has(s.hex);
- const site=Object.fromEntries(SITES.map(s=>{const v=w.site[s.id];return [s.id,v.owner===k?{owner:v.owner,pop:v.pop,troops:v.troops,b:copy(v.b)}:{owner:v.owner,pop:v.pop,...(!player(v.owner)&&s.type!=='land'?(inSight(s)?{publicTroops:v.troops}:{intelHidden:true}):{})}];}));
+ if(!player(k))fail('Invalid kingdom.');const a=w.realms[k],d=detectionHours(w,k);const reach=G.intelligenceReach(X,w.site,k,d,travel,S),inSight=s=>reach.has(s.hex);
+ const site=Object.fromEntries(SITES.map(s=>{const v=w.site[s.id];return [s.id,v.owner===k?{owner:v.owner,pop:v.pop,troops:v.troops,b:copy(v.b)}:{owner:v.owner,pop:v.pop,...(s.type!=='land'?(inSight(s)?{publicTroops:v.troops}:{intelHidden:true}):{})}];}));
  const visible=w.orders.filter(o=>o.owner===k||w.intel?.[k]?.[o.id]!==undefined&&o.end>now&&o.type!=='build'&&(player(o.owner)||G.neutralMarchInSight(o,now,reach)));
  const strengthCache=new Map(),forecastStrength=(realm,at,attack)=>{const key=realm+'|'+attack;if(!player(realm))return strength(w,realm,at,attack);if(!strengthCache.has(key))strengthCache.set(key,strength(w,realm,at,attack));return strengthCache.get(key);};
  const forecasts=G.committedForecasts({realm:k,orderList:visible,siteFor:id=>S[id],stateFor:id=>w.site[id],player,strength:forecastStrength,nextTick:w.nextTick,rateFor:(s,owner,level)=>s.type==='town'&&player(owner)?output('barracks',level):s.type==='barbarian'&&owner===s.r?R.barracksOutput*R.barbRecruit:0,modern:false});
  const encounters=G.encounterForecasts(visible,now,forecastStrength);
- const orders=visible.flatMap(o=>{const forecast=encounters.get(o.id)||(site[o.to]?.intelHidden?undefined:forecasts.get(o.id)),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(o.sabotage?{sabotaged:true,...(o.owner===k||o.sabotage.by===k?{sabotage:copy(o.sabotage)}:{})}:{}),...(o.owner!==k?{sabotageAvailable:['march','raid'].includes(o.type)&&!o.sabotage&&G.sabotageEligible(o,now)}:{}),...(forecast?{forecast}:{})}]:[];});
+ const orders=visible.flatMap(o=>{const forecast=encounters.get(o.id)||(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner)?undefined:forecasts.get(o.id)),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(o.sabotage?{sabotaged:true,...(o.owner===k||o.sabotage.by===k?{sabotage:copy(o.sabotage)}:{})}:{}),...(o.owner!==k?{sabotageAvailable:['march','raid'].includes(o.type)&&!o.sabotage&&G.sabotageEligible(o,now)}:{}),...(forecast?{forecast}:{})}]:[];});
  return {version:w.version,globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d};
 }
