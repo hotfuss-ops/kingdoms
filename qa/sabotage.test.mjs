@@ -9,7 +9,7 @@ function fixture(engine,v){
  const w=engine===E?E.createWorld(0,1234,{},v):L.createWorld(0,1234);w.raids={};
  const map=engine===E?E.campaignMap(v):{hexes:legacyHexes,sites:legacySites};
  const by=Object.fromEntries(map.hexes.map(h=>[h.id,h]));
- const h=map.hexes.find(h=>w.site[h.site].owner!=='alder'&&h.neighbors.some(n=>w.site[by[n].site].owner==='alder')),next=by[h.neighbors.find(n=>w.site[by[n].site].owner==='alder')];
+ const named=map.sites.map(s=>({...s,...w.layout?.[s.id]})).find(s=>s.type!=='land'&&w.site[s.id].owner==='alder'&&by[s.hex].neighbors.length),next=by[named.hex],h=by[next.neighbors[0]];
  const o={id:'sabotage-fixture',type:'march',owner:'sol',from:h.site,to:next.site,n:101,start:0,end:4*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
  w.orders.push(o);engine.advance(w,H);return {w,o,h,next};
 }
@@ -60,7 +60,7 @@ test('Visible monster raid supports sabotage by strength; neutral fog still bloc
  o.monsters=[{kind:'skeleton',power:2}];w.intel.alder[o.id]=t;
  E.apply(w,'alder','SABOTAGE',{orderId:o.id,expectedCost:45},t);assert.equal(o.sabotage.n,30);
  const hidden={...structuredClone(o),id:'hidden',type:'raid',start:t,end:t+4*H};delete hidden.sabotage;
- const map=E.campaignMap(16),by=Object.fromEntries(map.hexes.map(x=>[x.id,x])),reach=G.intelligenceReach(by,w.site,'alder',6,()=>1);
+ const map=E.campaignMap(16),by=Object.fromEntries(map.hexes.map(x=>[x.id,x])),reach=G.intelligenceReach(by,w.site,'alder',6,()=>1,Object.fromEntries(map.sites.map(s=>[s.id,{...s,...w.layout?.[s.id]}])));
  const far=map.hexes.find(x=>!reach.has(x.id)&&x.neighbors.some(y=>!reach.has(y))),adj=by[far.neighbors.find(x=>!reach.has(x))];hidden.hexes=[far.id,adj.id];hidden.points=[[far.x,far.y],[adj.x,adj.y]];hidden.legs=[{hex:adj.id,hours:4,arrivalHours:4}];w.orders.push(hidden);w.intel.alder.hidden=t;
  assert.throws(()=>E.apply(w,'alder','SABOTAGE',{orderId:'hidden',expectedCost:45},t),/detectable/);
 });

@@ -68,9 +68,10 @@ function encounterPair(a,b,fromTime=-Infinity){
  }
  return best;
 }
-// Intelligence is an hours-of-travel perimeter measured from currently owned hexes.
-function intelligenceReach(hexBy,siteState,realm,hours,travel){
- const dist=new Map(),pending=new Set();for(const h of Object.values(hexBy))if(siteState[h.site]?.owner===realm)dist.set(h.id,0);
+// Only directly controlled named locations are intelligence origins, never pressure-painted land.
+function intelligenceOrigin(h,siteBy,siteState,realm){return !!h&&!!siteBy[h.site]&&siteBy[h.site].type!=='land'&&siteState[h.site]?.owner===realm;}
+function intelligenceReach(hexBy,siteState,realm,hours,travel,siteBy){
+ const dist=new Map(),pending=new Set();for(const h of Object.values(hexBy))if(intelligenceOrigin(h,siteBy,siteState,realm))dist.set(h.id,0);
  for(const id of [...dist.keys()]){const h=hexBy[id];for(const key of h.neighbors){if(dist.has(key))continue;const d=travel(hexBy[key]);if(d<=hours){dist.set(key,d);pending.add(key);}}}
  while(pending.size){let id=[...pending].sort((a,b)=>dist.get(a)-dist.get(b))[0];pending.delete(id);for(const n of hexBy[id].neighbors){const d=dist.get(id)+travel(hexBy[n]);if(d<=hours&&d<(dist.get(n)??Infinity)){dist.set(n,d);pending.add(n);}}}
  return dist;
@@ -477,7 +478,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2:rd*2-1};
  }
 
-globalThis.KingdomsV36={...MAP,riverCrossingHours,isRiver,movementTerrain,tagOriginalRivers,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,sabotageSpeed,sabotageRate,shadowDiscount,sabotageCost,sabotageEligible,sabotageMarch,sabotageCalculation,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
+globalThis.KingdomsV36={...MAP,riverCrossingHours,isRiver,movementTerrain,tagOriginalRivers,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,sabotageSpeed,sabotageRate,shadowDiscount,sabotageCost,sabotageEligible,sabotageMarch,sabotageCalculation,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceOrigin,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};
 
 })();
 
