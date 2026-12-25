@@ -782,3 +782,18 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .strategy-layout #content .intel-eta strong{white-space:normal;overflow-wrap:normal;font-size:10px}
 .strategy-layout #content .intel-cost{justify-self:end;text-align:right}
 @media(max-width:650px){.strategy-layout #content .intel-army,.strategy-layout #content .intel-army svg{width:20px;height:23px}.strategy-layout #content .intel-eta strong{font-size:8px}.intel-line .intel-cost .metric-icon{width:12px;height:12px}}
+
+/* V70: account patch notes and small, non-interactive world-map construction marker. */
+#whatsNewModal{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid #ae9055;border-radius:8px;background:#272b23;color:#f0e9da;box-shadow:0 12px 48px #0009}
+#whatsNewModal::backdrop{background:#121611b8}
+#whatsNewModal h3{margin:0 0 16px;font-size:1.55rem;color:#e4c283}
+#whatsNewNotes{display:grid;gap:12px}
+.patch-note-release h4{margin:0 0 8px;color:#cbb990;font-size:.92rem}
+.patch-note-release ul{margin:0;padding-left:1.2em;line-height:1.5}
+.patch-note-release li+li{margin-top:8px}
+.patch-note-dismiss{display:flex;align-items:center;gap:9px;margin:20px 0 0;color:#e8dfcb;cursor:pointer}
+.patch-note-dismiss input{width:18px;height:18px;accent-color:#e4c283;flex:none}
+#whatsNewError{color:#e5a099;font-size:.85rem;margin:10px 0}
+#whatsNewError:empty{display:none}
+#whatsNewModal .build-confirm-actions{margin-top:20px}
+.map-construction{pointer-events:none}
