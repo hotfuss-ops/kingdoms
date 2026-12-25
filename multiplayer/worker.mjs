@@ -87,7 +87,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,globalStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -164,11 +164,19 @@ export class Campaign extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_sessions (id TEXT PRIMARY KEY, ciphertext TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
     const exists=()=>[...this.sql.exec('SELECT singleton FROM account_meta WHERE singleton=1')].length>0;
-    if(request.method==='GET')return exists()?json({sessions:[...this.sql.exec('SELECT id,ciphertext FROM account_sessions')]}):error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
+    // Account-local metadata; no changes to campaign sessions or world state.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_patch_notes (singleton INTEGER PRIMARY KEY CHECK(singleton=1), dismissed_through INTEGER NOT NULL)');
+    if(request.method==='GET')return exists()?json({sessions:[...this.sql.exec('SELECT id,ciphertext FROM account_sessions')],dismissedPatchThrough:[...this.sql.exec('SELECT dismissed_through FROM account_patch_notes WHERE singleton=1')][0]?.dismissed_through??0}):error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
     if(request.method!=='POST')return error(405,'METHOD','Method not allowed.');
     const body=await payload(request);
     if(body.action==='create'){this.sql.exec('INSERT OR IGNORE INTO account_meta(singleton) VALUES(1)');return json({ok:true});}
     if(!exists())return error(404,'ACCOUNT_NOT_FOUND','Account not found. Check your private key.');
+    if(body.action==='dismissPatchNotes'){
+      if(!Number.isSafeInteger(body.version)||body.version<1||body.version>1000000)return error(400,'INVALID_PATCH_VERSION','Invalid patch note version.');
+      // Monotonic, idempotent and safe if an older browser writes after a newer one.
+      this.sql.exec('INSERT INTO account_patch_notes(singleton,dismissed_through) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET dismissed_through=MAX(dismissed_through,excluded.dismissed_through)',body.version);
+      return json({ok:true});
+    }
     if(typeof body.id!=='string'||! /^[a-f0-9]{32}$/.test(body.id))return error(400,'INVALID_ID','Invalid campaign ID.');
     if(body.action==='remove'){
       this.sql.exec('DELETE FROM account_sessions WHERE id=?',body.id);

@@ -45,6 +45,49 @@
   const panel=by('menuMultiplayer'), home=by('menuHome'), cont=by('menuContinue');
   const status=by('multiplayerStatus'), body=by('multiplayerBody');
   const ACCOUNT_KEY='kingdoms-beta-username-v1', ACCOUNT_CACHE='kingdoms-beta-account-cache-v1';
+  // Player-facing release notes. Append a new, strictly increasing integer version
+  // with concise bullets for EVERY player-facing release; never edit a published version.
+  const PATCH_NOTES=[
+    {version:70,date:'26 December 2026',changes:[
+      'Cities under construction now display a small hammer on your world map. It disappears when construction ends.',
+      'What’s new? announces game improvements when you sign in. Tick “Don’t show this again” to dismiss these notes on every device using your username.'
+    ]}
+  ];
+  let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
+  function showWhatsNew(key,dismissedThrough){
+    if(key!==accountKey||patchShownFor===key)return;
+    const pending=PATCH_NOTES.filter(p=>p.version>dismissedThrough).sort((a,b)=>b.version-a.version);
+    if(!pending.length)return;
+    const modal=by('whatsNewModal');if(!modal||modal.open)return;
+    const notes=by('whatsNewNotes');notes.replaceChildren();
+    for(const patch of pending){
+      const section=el('section','','patch-note-release');
+      section.append(el('h4','V'+patch.version+' · '+patch.date));
+      const list=el('ul');for(const change of patch.changes)list.append(el('li',change));section.append(list);notes.append(section);
+    }
+    patchDialogKey=key;patchDialogVersion=pending[0].version;patchShownFor=key;
+    by('whatsNewDismiss').checked=false;by('whatsNewError').textContent='';
+    modal.showModal();
+  }
+  async function checkWhatsNew(key){
+    if(!key||patchShownFor===key)return;
+    try{const r=await request('/api/account',{token:await accountAuth(key)});
+      if(key===accountKey)showWhatsNew(key,r.dismissedPatchThrough??0);
+    }catch{ /* Announcements must never block login or account recovery. */ }
+  }
+  async function closeWhatsNew(){
+    const modal=by('whatsNewModal');if(!modal.open||patchSaving)return;
+    if(!by('whatsNewDismiss').checked){modal.close();return;}
+    const key=patchDialogKey,version=patchDialogVersion;
+    if(!key||key!==accountKey){modal.close();return;}
+    patchSaving=true;by('whatsNewContinue').disabled=true;by('whatsNewDismiss').disabled=true;
+    by('whatsNewError').textContent='';
+    try{
+      await request('/api/account',{method:'POST',token:await accountAuth(key),data:{action:'dismissPatchNotes',version}});
+      modal.close();
+    }catch{by('whatsNewError').textContent='Could not save your preference. Try again, or untick the box to continue.';}
+    finally{patchSaving=false;by('whatsNewContinue').disabled=false;by('whatsNewDismiss').disabled=false;}
+  }
   const isKey=k=>typeof k==='string'&&/^[a-z0-9_-]{3,32}$/.test(k);
   let afterAccount=null;
   let accountKey=null;
@@ -84,6 +127,7 @@
     }));
     const result=Object.fromEntries(items.filter(x=>x.session).map(x=>[x.session.id,x.session]));
     // An unreadable record must not block other campaigns or be overwritten.
+    Object.defineProperty(result,'dismissedPatchThrough',{value:r.dismissedPatchThrough??0,enumerable:false});
     Object.defineProperty(result,'unreadable',{value:new Set(items.filter(x=>x.unreadableId).map(x=>x.unreadableId)),enumerable:false});
     return result;
   }
@@ -157,6 +201,7 @@
         linked=uploaded.filter(s=>remote[s.id]?.token===s.token).length;unavailable+=uploaded.length-linked;
       }
       body.replaceChildren();renderSessions();message(accountStatus(remote,linked,unavailable));
+      showWhatsNew(key,remote.dismissedPatchThrough);
     }catch(e){if(current())message('Account sync failed: '+e.message+' Local campaigns were retained.');}
     finally{accountBusy=false;}
   }
@@ -195,7 +240,7 @@
     if(accountKey){
       detail.append(el('small','Testing only · anyone using this username can access these campaigns.'));
       box.append(detail,action('Sync',()=>{if(accountBusy){message('Still checking the account. Wait a moment, then click Sync again.');return;}void refreshAccount(true);}),
-        action('Switch username',()=>{if(accountBusy||busy)return;if(Object.values(sessions).some(s=>s.unsynced)){message('Sync unsaved campaigns before switching username.');return;}try{localStorage.removeItem(ACCOUNT_KEY);localStorage.removeItem(ACCOUNT_CACHE);}catch{message('Could not clear the username from this browser.');return;}accountKey=null;sessions=loadSessions(KEY);body.replaceChildren();renderSessions();}));
+        action('Switch username',()=>{if(accountBusy||busy)return;if(Object.values(sessions).some(s=>s.unsynced)){message('Sync unsaved campaigns before switching username.');return;}try{localStorage.removeItem(ACCOUNT_KEY);localStorage.removeItem(ACCOUNT_CACHE);}catch{message('Could not clear the username from this browser.');return;}accountKey=null;patchShownFor=null;sessions=loadSessions(KEY);body.replaceChildren();renderSessions();}));
     }else{
       detail.append(el('small','Use the same account username on any device (shown as “Playing as” on the other device), not necessarily your in-game player name. No password or email. Testing only: usernames are not private.'));
       const form=el('form');form.className='menu-actions';
@@ -228,6 +273,7 @@
           message('Username connected. '+accountStatus(confirmed));
           const next=afterAccount;afterAccount=null;
           if(next){accountBusy=false;show(next.which,next.id);}else{body.replaceChildren();renderSessions();}
+          showWhatsNew(key,confirmed.dismissedPatchThrough);
         }catch(e){if(g===generation){message(e.message);body.replaceChildren();renderSessions();}}
         finally{accountBusy=false;submit.disabled=false;}
       });
@@ -575,7 +621,11 @@
   }
   function onResume(){if(document.hidden){clearTimeout(timer);timer=null;return;}if(active&&['lobby','live'].includes(mode)&&!pollInFlight&&!commandBusy&&!busy)poll(0);}
   document.addEventListener('visibilitychange',onResume);window.addEventListener('focus',onResume);
+  by('whatsNewContinue').addEventListener('click',()=>void closeWhatsNew());
+  by('whatsNewModal').addEventListener('cancel',e=>{e.preventDefault();void closeWhatsNew();});
   window.Multiplayer={show,back,leaveGame,showTestSaves};
+  // A remembered username counts as a login on a fresh page load.
+  if(accountKey)void checkWhatsNew(accountKey);
   const id=new URL(location.href).searchParams.get('game');
   if(validCode(id))show('join',id);
   else if(validId(id)){show(validSession(sessions[id.toLowerCase()])?'resume':'join',id.toLowerCase());}

@@ -27,6 +27,7 @@ const saved=(page,id)=>page.evaluate(([k,id])=>JSON.parse(localStorage.getItem(k
 async function connect(page,name){
  await page.evaluate(()=>Multiplayer.show('resume'));
  await page.getByRole('textbox',{name:'Username'}).fill(name);await page.getByRole('button',{name:'Connect username'}).click();await waitStatus(page,'Username connected.');
+ const notes=page.locator('#whatsNewModal');if(await notes.isVisible()){await page.locator('#whatsNewDismiss').check();await page.locator('#whatsNewContinue').click();await notes.waitFor({state:'hidden'});}
 }
 async function openContinue(page){await page.evaluate(()=>Multiplayer.show('resume'));await waitStatus(page,'linked to ');}
 async function sync(page){await page.getByRole('button',{name:'Sync',exact:true}).click();await page.waitForFunction(()=>document.getElementById('multiplayerStatus').textContent.includes('linked to '));}
