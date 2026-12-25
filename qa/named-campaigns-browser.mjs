@@ -21,6 +21,7 @@ async function connect(page,mode,user){
  await page.getByLabel('Username',{exact:true}).fill(user);
  await page.getByRole('button',{name:'Connect username'}).click();
  await waitTitle(page,mode+' game');
+ const notes=page.locator('#whatsNewModal');if(await notes.isVisible()){await page.locator('#whatsNewDismiss').check();await page.locator('#whatsNewContinue').click();await notes.waitFor({state:'hidden'});}
 }
 const directory=async()=>await call('/api/games');
 try{

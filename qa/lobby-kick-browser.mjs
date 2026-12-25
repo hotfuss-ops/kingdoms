@@ -19,6 +19,7 @@ async function connect(mode,user,width,height){
  await page.getByLabel('Username',{exact:true}).fill(user);
  await page.getByRole('button',{name:'Connect username'}).click();
  await page.waitForFunction(t=>document.getElementById('multiplayerTitle').textContent===t,mode+' game');
+ const notes=page.locator('#whatsNewModal');if(await notes.isVisible()){await page.locator('#whatsNewDismiss').check();await page.locator('#whatsNewContinue').click();await notes.waitFor({state:'hidden'});}
  return page;
 }
 try{
