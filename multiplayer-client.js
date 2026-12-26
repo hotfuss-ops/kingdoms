@@ -51,7 +51,8 @@
     {version:70,date:'26 December 2026',changes:[
       'Cities under construction now display a small hammer on your world map. It disappears when construction ends.',
       'What’s new? announces game improvements when you sign in. Tick “Don’t show this again” to dismiss these notes on every device using your username.'
-    ]}
+    ]},
+    {version:71,date:'26 December 2026',changes:['Global Stats now includes War Status. Select any kingdom to see soldiers killed and lost against every other kingdom. Retained battle reports contribute to historical totals; future casualties are tracked permanently.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){

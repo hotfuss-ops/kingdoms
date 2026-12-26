@@ -1,0 +1,73 @@
+name: V71 War Status QA
+on:
+  push:
+    branches: [qa/v71-war-status, main]
+    paths:
+      - global-stats.js
+      - multiplayer/engine.mjs
+      - multiplayer/engine-v36.mjs
+      - multiplayer/war-stats.test.mjs
+      - game.js
+      - multiplayer-client.js
+      - multiplayer/worker.mjs
+      - styles.css
+      - index.html
+      - qa/war-stats-browser.mjs
+      - .github/workflows/war-stats-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs qa/*.test.mjs
+          node --check game.js
+          node --check multiplayer-client.js
+          node --check multiplayer/worker.mjs
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Desktop and mobile War Status
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/v71-qa >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node qa/war-stats-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v71-war-status-screens
+          path: qa-screenshots
+          if-no-files-found: warn
+  production:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only deployed version and asset verification
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          const worker='https://kingdoms.swkraths89.workers.dev',pages='https://hotfuss-ops.github.io/kingdoms';
+          for(let attempt=0;;attempt++){
+            try{
+              const response=await fetch(worker+'/api/health?qa='+Date.now());assert.ok(response.ok);
+              const h=await response.json();assert.equal(h.warStatsVersion,1);assert.equal(h.patchNotesVersion,1);assert.equal(h.accountSyncVersion,1);assert.equal(h.economyVersion,57);
+              for(const host of [worker,pages])for(const path of ['index.html','game.js','global-stats.js','multiplayer-client.js','styles.css']){
+                const r=await fetch(host+'/'+path+'?qa='+Date.now());assert.ok(r.ok,host+'/'+path);
+                assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(path),host+'/'+path);
+              }
+              console.log('V71 health and byte-identical assets verified on both hosts');break;
+            }catch(e){if(attempt>=25)throw e;console.log('Deployment pending, retry',attempt,e.message.slice(0,200));await delay(20000);}
+          }
+          JS

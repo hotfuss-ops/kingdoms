@@ -797,3 +797,12 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 #whatsNewError:empty{display:none}
 #whatsNewModal .build-confirm-actions{margin-top:20px}
 .map-construction{pointer-events:none}
+
+/* Global Stats war status: one compact, expanded opponent breakdown, even on mobile. */
+.war-stats-nav{display:flex;gap:6px;margin:0 0 8px}.war-stats-nav .action{flex:1}
+.war-summary-head,.war-summary-row,.war-opponent-row{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.war-summary-head{color:var(--gold);padding:5px 7px;border-bottom:1px solid var(--line);font-weight:600}.war-summary-head span:first-child{text-align:left}
+.war-summary-row{appearance:none;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:10px 7px;cursor:pointer;font-family:inherit;text-align:right}.war-summary-row[aria-expanded=true]{background:rgba(180,144,74,.12);color:var(--gold)}
+.war-realm{display:flex;align-items:center;gap:4px;text-align:left;min-width:0;overflow-wrap:anywhere}.war-realm .global-realm-dot{flex:none}.war-caret{margin-left:auto;color:var(--muted)}
+.war-opponents{background:rgba(180,144,74,.055);padding:3px 0 4px;border-bottom:1px solid var(--line)}.war-opponent-row{padding:5px 7px;color:var(--muted);font-size:11px}.war-opponent-row .war-realm{padding-left:9px}.war-opponent-row span[data-war-stat]{color:var(--ink)}
+.war-note{font-size:11px;line-height:1.4;margin:12px 0 0}
