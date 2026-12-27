@@ -5,6 +5,7 @@ on:
     paths:
       - multiplayer/engine.mjs
       - multiplayer/engine-v36.mjs
+      - multiplayer/sync.test.mjs
       - multiplayer/worker.mjs
       - multiplayer-client.js
       - game.js
