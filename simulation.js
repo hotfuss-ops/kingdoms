@@ -53,7 +53,7 @@
   let steps=0;
   while(steps++<1500){
    const order=w.orders.filter(o=>o.end>=cursor).sort((a,b)=>a.end-b.end)[0];
-   const attackOrders=w.orders.filter(o=>o.type==='march'||o.type==='enemy'&&!o.raid).map(o=>({...o,type:'march',owner:owner(o)}));
+   const attackOrders=w.orders.filter(o=>o.type==='march'||o.type==='enemy'&&!o.raid&&(!o.movementType||o.movementType==='march')).map(o=>({...o,type:'march',owner:owner(o)}));
    const meet=G.nextEncounter(attackOrders,cursor);
    const at=Math.min(w.nextTick,order?.end??Infinity,meet?.at??Infinity);
    if(at>until||!Number.isFinite(at))break;
