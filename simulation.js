@@ -24,17 +24,16 @@
    const a=w.site[o.to],s=site(o.to),att=owner(o);if(!a||!s)return;
    if(o.type==='build'){if(a.owner===att&&known(a)){a.b[o.building]=(a.b[o.building]||0)+1;event(at,s.id,'Construction completed at '+s.name+'.');}return;}
    if(!known(a)){stop(o,at,'Arrival at '+s.name+' · outcome unknown.');return;}
-   if(a.owner===att){setCount(a,(count(a)||0)+o.n);if(a.monsters&&o.monsters)a.monsters.push(...o.monsters);event(at,s.id,o.n+' troops arrive at '+s.name+'.');onward(o,o.n,at);return;}
-   if(o.type==='transfer'||o.type==='return'||o.type==='raidReturn'){event(at,s.id,'Route interrupted at '+s.name+'.',true);return;}
-   if(o.raid&&a.owner!==o.victim){event(at,s.id,'Raid target changed at '+s.name+'.',true);return;}
+   if(a.owner===att){setCount(a,(count(a)||0)+o.n);if(o.monsters)(a.monsters??=[]).push(...o.monsters);event(at,s.id,o.n+' troops arrive at '+s.name+'.');onward(o,o.n,at);return;}
+   const raid=o.type==='raid'||(o.type==='enemy'&&o.raid&&o.movementType!=='return');
    const A=strength(att,at,true,att===k?o.n:0),D=strength(a.owner,at,false),d=count(a)||0;
    let m;
    if(A===null||D===null){const f=o.forecast;if(f?.kind==='battle'&&f.attacker===att&&f.defender===a.owner&&f.defenders===d&&o.end===at)m=f;else{stop(o,at,'Battle at '+s.name+' · insufficient intelligence.');return;}}
    else m=G.deterministicBattle(o.n,d,A,D,s.type==='town'?(a.b?.fortification||0):0,s.type==='watchtower');
    event(at,s.id,(m.won?'Attacker wins':'Defender wins')+' at '+s.name+' · '+(m.won?m.as:m.ds)+' survivors.');
-   if(o.raid||!m.won){setCount(a,m.ds);if(a.monsters&&M.total(a.monsters)>=m.ds)a.monsters=M.survivors(a.monsters,m.ds);return;}
+   if(raid||!m.won){setCount(a,m.ds);if(a.monsters&&M.total(a.monsters)>=m.ds)a.monsters=M.survivors(a.monsters,m.ds);return;}
    if(s.type==='town'&&ctx.players.includes(a.owner))G.destroyCapturedEconomy(a.b);
-   a.owner=att;a.intelHidden=att!==k;a.uncertain=false;a.troops=att===k?m.as:0;a.def=0;delete a.monsters;
+   a.owner=att;a.intelHidden=att!==k;a.uncertain=false;a.troops=att===k?m.as:0;a.def=att===k?0:m.as;if(o.monsters)a.monsters=M.survivors(o.monsters,m.as);else delete a.monsters;
    if(ctx.repaint)ctx.repaint(w);
    onward(o,m.as,at);
   }
@@ -54,7 +53,7 @@
   let steps=0;
   while(steps++<1500){
    const order=w.orders.filter(o=>o.end>=cursor).sort((a,b)=>a.end-b.end)[0];
-   const attackOrders=w.orders.filter(o=>o.type==='march'||o.type==='enemy'&&!o.raid).map(o=>({...o,type:'march',owner:owner(o)}));
+   const attackOrders=w.orders.filter(o=>o.type==='march'||o.type==='enemy'&&!o.raid&&(!o.movementType||o.movementType==='march')).map(o=>({...o,type:'march',owner:owner(o)}));
    const meet=G.nextEncounter(attackOrders,cursor);
    const at=Math.min(w.nextTick,order?.end??Infinity,meet?.at??Infinity);
    if(at>until||!Number.isFinite(at))break;

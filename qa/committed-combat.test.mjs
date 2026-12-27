@@ -63,3 +63,19 @@ test('legacy march acceleration shares the position-preserving helper',()=>{
  // Apply the shared rescheduler to the legacy saved route without resetting its original distance.
  const o=w.orders[0],at=5*H,before=point(o,at);assert.ok(G.accelerateMarch(o,at,1,1.05));assert.deepEqual(point(o,at),before);assert.ok(Math.abs(o.end-(at+15*H/1.05))<2);assert.deepEqual(o.routeHexes,['a','b','c']);
 });
+
+for(const v of [16,17,18,19]) for(const mode of ['third-party','friendly','transfer','return','raid']) test(v+' committed '+mode+' survives capture with unchanged path and ETA',()=>{
+ const {w,m,sites,by,from,to}=fixture(v), rival=m.playerKeys.find(k=>k!=='sol'&&k!=='alder');
+ const other=m.playerKeys.find(k=>k!=='sol'&&k!==rival), old=mode==='transfer'||mode==='return'?'sol':other;
+ w.site[from.id].troops=1000;w.site[to.id].owner=old;w.site[to.id].troops=1;w.site[to.id].b.barracks=0;
+ E.apply(w,'sol',old==='sol'?'TRANSFER':'ATTACK',{from:from.id,to:to.id,n:500},0);
+ const o=w.orders.at(-1);if(mode==='return')o.type='return';if(mode==='raid'){o.type='raid';o.victim=old;}
+ const prior=structuredClone(o),captor=mode==='friendly'?'sol':rival;
+ const targetHex=by[to.hex],adj=by[targetHex.neighbors[0]];
+ w.orders.push({id:'earlier',owner:captor,type:'march',from:adj.site,to:to.id,n:100,start:0,end:H,hexes:[adj.id,targetHex.id],legs:[{hex:targetHex.id,hours:1,arrivalHours:1}],points:[[adj.x,adj.y],[targetHex.x,targetHex.y]]});
+ E.advance(w,H);assert.equal(w.site[to.id].owner,captor);assert.deepEqual(w.orders.find(x=>x.id===o.id),prior);
+ const f=E.view(w,'sol',H).orders.find(x=>x.id===o.id).forecast;
+ if(captor==='sol')assert.equal(f.kind,'reinforce');else{assert.equal(f.kind,'battle');assert.equal(f.defender,captor);}
+ E.advance(w,o.end);assert.ok(!w.orders.find(x=>x.id===o.id));
+ if(captor==='sol')assert.ok(w.site[to.id].troops>=500);else{const b=w.realms.sol.reports.find(x=>x.battle?.site===to.id).battle;assert.equal(b.oldOwner,captor);}
+});

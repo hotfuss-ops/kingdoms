@@ -41,10 +41,11 @@ assert.ok(publicView.worldEvents.some(x=>x.link.site===candidate.s.id));assert.o
 assert.ok(!publicView.reports.some(x=>x.battle?.site===candidate.s.id));assert.ok(Object.keys(bw.realms.sol.reports.find(x=>x.battle).battle.delta).length>0);
 const rw=createWorld(0,7);rw.raids={};
 const target=SITES.filter(s=>s.r==='alder'&&s.type==='town'&&s.id!=='alder0').map(s=>({s,r:route(rw,'alder','alder0',s.id)})).find(x=>x.r?.hexes.length>2);
-// A transfer already underway before the range reduction remains valid and is revalidated on capture.
+// A transfer already underway before the range reduction remains valid, with unchanged path and progress, even after capture.
 rw.site.alder0.troops-=10;rw.orders.push({id:'preserved-transfer',owner:'alder',type:'transfer',from:'alder0',to:target.s.id,n:10,start:0,end:Math.round(target.r.hours*H),hexes:target.r.hexes,legs:target.r.legs,points:target.r.points});
 const transfer=rw.orders.find(o=>o.type==='transfer'),mid=transfer.hexes.at(-1),tile=S[X[mid].site],neighbor=X[X[mid].neighbors[0]];
 rw.orders.push({id:'capture-test',owner:'sol',type:'march',from:neighbor.site,to:tile.id,n:1000000,start:0,end:1,hexes:[neighbor.id,mid],legs:[{hex:mid,hours:1/H,arrivalHours:1/H}],points:[[neighbor.x,neighbor.y],[X[mid].x,X[mid].y]]});
-advance(rw,1);assert.equal(rw.site[tile.id].owner,'sol');assert.ok(!rw.orders.some(o=>o.id===transfer.id));assert.ok(rw.realms.alder.reports.some(x=>x.msg.startsWith('Route blocked')));
+const preserved=structuredClone(transfer);advance(rw,1);assert.equal(rw.site[tile.id].owner,'sol');assert.deepEqual(rw.orders.find(o=>o.id===transfer.id),preserved);assert.equal(view(rw,'alder',1).orders.find(o=>o.id===transfer.id).forecast.defender,'sol');advance(rw,transfer.end);assert.ok(rw.realms.alder.reports.some(x=>x.battle?.site===tile.id&&x.battle.oldOwner==='sol'));assert.ok(!rw.orders.some(o=>o.id===transfer.id));
 const old=createWorld(0,4);delete old.intel;delete old.worldEvents;advance(old,H);assert.ok(Array.isArray(view(old,'sol',H).worldEvents));
 console.log('V35 synchronization and intelligence regression tests passed');
+

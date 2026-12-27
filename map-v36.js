@@ -331,12 +331,8 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
     const ticks=Math.max(0,Math.floor((o.end-tick)/H)+1);
     if(ticks){const recruited=(recruitFor?recruitFor(site,owner,level,tick,ticks):ticks*rateFor(site,owner,level))+carry,added=Math.floor(recruited+1e-9);troops+=added;carry=recruited-added;tick+=ticks*H;}
     if(o.type==='build'){if(!ownershipChanged&&owner===o.owner){if(o.building==='barracks')level++;if(o.building==='fortification')fort++;}continue;}
-    const hostile=o.type==='march'||o.type==='raid',raid=o.type==='raid';
-    if(!hostile||(!raid&&owner===o.owner)){
-     const reinforce=owner===o.owner&&(modern?site.type!=='land':site.type==='town'||o.type==='return');if(reinforce)troops+=o.n;
-     result.set(o.id,{kind:reinforce?'reinforce':'redirect',owner,...(reinforce&&(!player(owner)||owner===realm)?{troops}:{})});continue;
-    }
-    if(raid&&owner!==o.victim){result.set(o.id,{kind:'redirect',owner});continue;}
+    const raid=o.type==='raid';
+    if(owner===o.owner){troops+=o.n;result.set(o.id,{kind:'reinforce',owner,...(!player(owner)||owner===realm?{troops}:{})});continue;}
     const defender=owner,visibleDefense=!player(defender)||defender===realm,m=deterministicBattle(o.n,troops,strength(o.owner,o.end,true),strength(defender,o.end,false),site.type==='town'?fort:0,site.type==='watchtower');
     result.set(o.id,{kind:'battle',attacker:o.owner,defender,won:m.won,as:m.as,ds:m.ds,...(visibleDefense?{defenders:troops,fort:site.type==='town'?fort:0}:{}),tower:site.type==='watchtower'});
     if(m.won&&!raid){owner=o.owner;troops=modern||site.type==='town'?m.as:0;ownershipChanged=true;carry=0;}else troops=m.ds;

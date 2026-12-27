@@ -28,14 +28,14 @@ test('server reports projected city rates and applies exactly the projected dail
  for(const s of ts)assert.equal(w.site[s.id].pop-before[s.id],p.growth[s.id]);
 });
 function transfer(w){const k='sol',from='sol0',to='sol1';assert.ok(E.expeditionRoute(w,k,from,to));w.site[to].troops=35;E.apply(w,k,'TRANSFER',{from,to,n:50},0);return w.orders.at(-1);}
-test('queue is owned, persists through serialization, supports change/removal, and only sends travelling troops',()=>{
+test('queue is owned, persists through serialization, locks the committed waypoint, and only sends travelling troops',()=>{
  let w=fresh();const o=transfer(w),k='sol',rival=E.campaignMap(16).playerKeys.find(x=>x!==k);const p={orderId:o.id,to:'sol0'};
  assert.throws(()=>E.apply(w,rival,'WAYPOINT',p,0),/no longer marching/);
  assert.throws(()=>E.apply(w,k,'WAYPOINT',{...p,to:o.to},0),/outside movement/);
  assert.throws(()=>E.apply(w,k,'WAYPOINT',{...p,to:'not-a-site'},0),/outside movement/);
  E.apply(w,k,'WAYPOINT',p,0);assert.equal(E.view(w,k,0).orders.find(x=>x.id===o.id).waypoint,'sol0');
  w.intel[rival]={[o.id]:0};assert.ok(!Object.hasOwn(E.view(w,rival,0).orders.find(x=>x.id===o.id),'waypoint'));
- E.apply(w,k,'WAYPOINT',{...p,to:null},0);assert.ok(!Object.hasOwn(o,'waypoint'));
+ assert.throws(()=>E.apply(w,k,'WAYPOINT',{...p,to:null},0),/cannot be changed/);assert.equal(o.waypoint,p.to);
  E.apply(w,k,'WAYPOINT',p,0);w=JSON.parse(JSON.stringify(w));
  E.advance(w,o.end);const second=w.orders.find(x=>x.owner===k&&x.from===o.to&&x.to==='sol0');
  assert.ok(second);assert.equal(second.n,50);assert.equal(second.type,'transfer');assert.equal(second.start,o.end);assert.equal(w.site[o.to].troops,35);assert.ok(!second.waypoint);
@@ -54,8 +54,10 @@ test('defeated attack does not launch a waypoint',()=>{
  E.apply(w,k,'WAYPOINT',{orderId:first.id,to:from},0);E.advance(w,first.end);
  assert.ok(!w.orders.some(x=>x.from===to.id&&x.to===from&&x.owner===k));assert.notEqual(w.site[to.id].owner,k);
 });
-test('interrupted transfer does not execute its waypoint',()=>{
- const w=fresh(),o=transfer(w),k='sol';
- E.apply(w,k,'WAYPOINT',{orderId:o.id,to:'sol0'},0);w.site[o.to].owner=E.campaignMap(16).playerKeys.find(x=>x!==k);E.advance(w,o.end);
- assert.ok(!w.orders.some(x=>x.waypoint));assert.ok(!w.orders.some(x=>x.type==='march'&&x.owner===k&&x.from===o.to));
+test('transfer attacks captured destination and continues committed waypoint',()=>{
+ const w=fresh(),o=transfer(w),k='sol',rival=E.campaignMap(16).playerKeys.find(x=>x!==k);
+ E.apply(w,k,'WAYPOINT',{orderId:o.id,to:'sol0'},0);w.site[o.to].owner=rival;w.site[o.to].troops=0;w.site[o.to].b.barracks=0;
+ const prior=structuredClone(o);assert.equal(E.view(w,k,0).orders.find(x=>x.id===o.id).forecast.defender,rival);
+ E.advance(w,o.end-1);assert.deepEqual(w.orders.find(x=>x.id===o.id),prior);
+ E.advance(w,o.end);assert.equal(w.site[o.to].owner,k);assert.ok(w.orders.some(x=>x.from===o.to&&x.to==='sol0'&&x.owner===k));
 });
