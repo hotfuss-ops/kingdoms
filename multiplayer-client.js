@@ -52,7 +52,8 @@
       'Cities under construction now display a small hammer on your world map. It disappears when construction ends.',
       'What’s new? announces game improvements when you sign in. Tick “Don’t show this again” to dismiss these notes on every device using your username.'
     ]},
-    {version:71,date:'26 December 2026',changes:['Global Stats now includes War Status. Select any kingdom to see soldiers killed and lost against every other kingdom. Retained battle reports contribute to historical totals; future casualties are tracked permanently.']}
+    {version:71,date:'26 December 2026',changes:['Global Stats now includes War Status. Select any kingdom to see soldiers killed and lost against every other kingdom. Retained battle reports contribute to historical totals; future casualties are tracked permanently.']},
+    {version:72,date:'27 December 2026',changes:['The campaign lobby now has a Suggestion Box. Submit ideas under your player name and read suggestions from everyone in the campaign.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
@@ -325,7 +326,7 @@
       row.append(entry);
     }
   }
-  function stop(){showCampaignPlayers(null);generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
+  function stop(){closeSuggestions();showCampaignPlayers(null);generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
   function showTestSaves(){afterAccount=null;stop();mode='';panel.hidden=true;menuPage('continue-tests');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
@@ -484,6 +485,35 @@
     catch(e){if(g===generation){if(e.code==='KICKED')await handleKicked(sessions[id],g);else message(e.message);}}
     finally{if(g===generation)busy=false;}
   }
+  // Separate dialog so lobby roster refreshes cannot destroy a draft or the list.
+  let suggestionRequest=null;
+  function closeSuggestions(){const modal=by('suggestionModal');if(modal.open)modal.close();}
+  function openSuggestions(){
+    if(!active||!['lobby','review'].includes(mode))return;
+    const modal=by('suggestionModal');if(modal.open)return;
+    const form=by('suggestionForm'),input=by('suggestionText'),submit=by('suggestionSubmit'),refresh=by('suggestionRefresh'),list=by('suggestionList'),feedback=by('suggestionFeedback');
+    const session=active,g=generation,path='/api/games/'+session.id+'/suggestions';
+    const valid=()=>modal.open&&g===generation&&active===session&&suggestionRequest===load;
+    let pending=false,retry=null;
+    input.value='';list.replaceChildren();feedback.textContent='';submit.disabled=false;refresh.disabled=false;
+    function display(entries){
+      list.replaceChildren();
+      if(!entries.length){list.append(el('li','No suggestions yet.','muted'));return;}
+      for(const entry of entries){const item=el('li','','suggestion-entry');item.append(el('strong',entry.author),el('p',entry.text));list.append(item);}
+    }
+    async function load(data){
+      if(!valid()||pending)return;
+      pending=true;submit.disabled=true;refresh.disabled=true;input.disabled=!!data;feedback.textContent=data?'Saving…':'Loading suggestions…';
+      try{
+        const result=await request(path,data?{method:'POST',token:session.token,data}:{token:session.token});
+        if(!valid())return;display(result.entries);if(data){input.value='';retry=null;}feedback.textContent=data?'Suggestion submitted.':'';
+      }catch(e){if(valid())feedback.textContent=e.message;}
+      finally{if(valid()){pending=false;submit.disabled=false;refresh.disabled=false;input.disabled=false;}}
+    }
+    form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text||pending||!valid())return;if(retry?.text!==text)retry={id:crypto.randomUUID(),text};void load(retry);};
+    refresh.onclick=()=>void load();input.disabled=false;suggestionRequest=load;modal.showModal();void load();
+  }
+  function suggestionButton(){const b=action('Suggestion Box',openSuggestions);b.className='menu-button';return b;}
   function renderLobby(){
     if(!active||!view||!['lobby','review'].includes(mode))return;
     by('multiplayerTitle').textContent=campaignTitle(view);body.replaceChildren();
@@ -494,7 +524,7 @@
       const list=el('div','','menu-actions');
       for(const player of campaignPlayerSummary(view))list.append(el('p',player));
       body.append(el('h3','Campaign players'),list);
-      const enter=action('Enter campaign',()=>enterLive());enter.className='menu-button primary';body.append(enter);
+      const enter=action('Enter campaign',()=>enterLive());enter.className='menu-button primary';body.append(enter,suggestionButton());
       return;
     }
     const info=view.invitation;
@@ -526,6 +556,7 @@
     }
     body.append(el('h3','Players'),list);
     if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':(checkedHealth?'Start campaign — server not enabled':'Start campaign — checking server'),()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
+    body.append(suggestionButton());
     body.append(el('p',gameplay?'Start with 1–'+maxPlayers(view)+' players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){
@@ -566,7 +597,7 @@
   }
   async function enterLive(){
     if(!active||mode==='live'||mode==='entering')return;
-    const g=generation,s=active;mode='entering';message('Loading campaign…');
+    closeSuggestions();const g=generation,s=active;mode='entering';message('Loading campaign…');
     try{
       const packet=await refreshLive(s,true);
       if(g!==generation)return;

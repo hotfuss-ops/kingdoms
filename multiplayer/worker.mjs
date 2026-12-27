@@ -6,6 +6,7 @@ import {SITES as legacySites} from './world-v30.mjs';
 const engine=w=>w.version===2?modern:legacy;
 const createWorld=modern.createWorld,advance=(w,...args)=>engine(w).advance(w,...args),apply=(w,...args)=>engine(w).apply(w,...args),view=(w,...args)=>engine(w).view(w,...args),nextEvent=w=>engine(w).nextEvent(w);
 import {ProjectionCache} from './sync.mjs';
+import {suggestionBox} from './suggestions.mjs';
 import {TEST_TTL,RESERVATION_GRACE,temporaryExpiry,cleanupReason} from './campaign-lifecycle.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,code,message)=>json({error:{code,message}},status);
@@ -87,7 +88,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,globalStatsVersion:1,warStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,globalStatsVersion:1,warStatsVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1,suggestionBoxVersion:1});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -131,7 +132,7 @@ export default {
           response=await stub.fetch(new Request('https://campaign.internal/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:body.name,code,joinToken:body.joinToken})}));
         }
       }else{
-        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|kick|start|view|actions|delete))?$/i);
+        const match=path.match(/^\/api\/games\/([a-f0-9]{32})(?:\/(join|claim|kick|start|view|actions|delete|suggestions))?$/i);
         if(!match)response=error(404,'NOT_FOUND','Unknown endpoint.');
         else{
           const [,id,action]=match;
@@ -153,6 +154,7 @@ export class Campaign extends DurableObject {
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS lobby (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS world (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_suggestions (member TEXT NOT NULL, id TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(member,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS commands (member TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(member,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_tracking (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS deleted_campaign (singleton INTEGER PRIMARY KEY CHECK(singleton=1), host_hash TEXT NOT NULL)');
@@ -292,7 +294,7 @@ export class Campaign extends DurableObject {
       this.worldCache=null;this.lobbyCache=null;
       this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)',host.tokenHash);
       this.sql.exec('INSERT OR REPLACE INTO pending_cleanup(singleton,id) VALUES(1,?)',lobby.id);
-      this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');
+      this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM campaign_suggestions');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');
     });
     this.projections=new ProjectionCache();this.alarmAt=null;
     await this.finishCleanup();
@@ -329,7 +331,7 @@ export class Campaign extends DurableObject {
          const reset=approvedReset===true&&Number.isFinite(reservedAt)&&reservedAt<=APPROVED_RESET_CUTOFF&&(lobby?Number.isFinite(lobby.createdAt)&&lobby.createdAt<=APPROVED_RESET_CUTOFF:true);
          const reason=reset?'approvedReset':cleanupReason(lobby,hasWorld,Number.isFinite(reservedAt)?reservedAt:Date.now(),Date.now());
          if(reset&&!lobby){
-           this.storage.transactionSync(()=>{this.worldCache=null;this.lobbyCache=null;this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)','owner-approved-reset');this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');});
+           this.storage.transactionSync(()=>{this.worldCache=null;this.lobbyCache=null;this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)','owner-approved-reset');this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM campaign_suggestions');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');});
            this.projections=new ProjectionCache();this.alarmAt=null;await this.storage.deleteAlarm();
          }
         if(reason&&lobby)await this.expireCampaign(lobby);
@@ -343,6 +345,13 @@ export class Campaign extends DurableObject {
         return json({campaign:!expired&&!unused?publicLobbySummary(existing):null});
       }
       if(existing&&expiry!==null&&Date.now()>=expiry){await this.expireCampaign(existing);return error(404,'NOT_FOUND','Temporary campaign expired and was deleted.');}
+      if(action==='suggestions'&&['GET','POST'].includes(request.method)){
+        const hash=await authHash(request),lobby=this.readLobby();
+        if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');
+        const player=member(lobby,hash);
+        const body=request.method==='POST'?await payload(request):null;
+        return json(this.storage.transactionSync(()=>suggestionBox(this.sql,player,body)));
+      }
       if((action==='lobby'||action==='view')&&request.method==='GET'){
         const hash=await authHash(request);
         const lobby=this.readLobby();
@@ -396,7 +405,7 @@ export class Campaign extends DurableObject {
         this.storage.transactionSync(()=>{
           this.worldCache=null;this.lobbyCache=null;
           this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)',hash);
-          this.sql.exec('DELETE FROM commands');
+          this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM campaign_suggestions');
           this.sql.exec('DELETE FROM world');
           this.sql.exec('DELETE FROM lobby');
         });
