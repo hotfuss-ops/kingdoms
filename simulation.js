@@ -17,18 +17,20 @@
    const a=w.site[o.to],b=w.site[o.waypoint],r=ctx.route(o.to,o.waypoint);
    if(a.owner!==k||a.troops<n||!r?.hours)return;
    a.troops-=n;const type=b.owner===k?'transfer':'march';
-   w.orders.push({id:'sim-'+(++seq),owner:k,type,from:o.to,to:o.waypoint,n,start:at,end:at+Math.round(r.hours*H),hexes:r.hexes,legs:r.legs,points:r.points});
+   w.orders.push({id:'sim-'+(++seq),owner:k,type,from:o.to,to:o.waypoint,n,start:at,end:at+Math.round(r.hours*H),hexes:r.hexes,legs:r.legs,points:r.points,...(o.waypointPreview?.forecast?{forecast:o.waypointPreview.forecast}:{})});
    event(at,o.to,n+' troops continue to '+site(o.waypoint).name+'.');
   }
   function finish(o,at){
    const a=w.site[o.to],s=site(o.to),att=owner(o);if(!a||!s)return;
    if(o.type==='build'){if(a.owner===att&&known(a)){a.b[o.building]=(a.b[o.building]||0)+1;event(at,s.id,'Construction completed at '+s.name+'.');}return;}
-   if(!known(a)){stop(o,at,'Arrival at '+s.name+' · outcome unknown.');return;}
+   const f=o.forecast,serverBattle=ctx.authoritative&&f?.kind==='battle'&&f.attacker===att&&f.defender===a.owner&&o.end===at&&!a.uncertain;
+   if(!known(a)&&!serverBattle){stop(o,at,'Arrival at '+s.name+' · outcome unknown.');return;}
    if(a.owner===att){setCount(a,(count(a)||0)+o.n);if(o.monsters)(a.monsters??=[]).push(...o.monsters);event(at,s.id,o.n+' troops arrive at '+s.name+'.');onward(o,o.n,at);return;}
    const raid=o.type==='raid'||(o.type==='enemy'&&o.raid&&o.movementType!=='return');
    const A=strength(att,at,true,att===k?o.n:0),D=strength(a.owner,at,false),d=count(a)||0;
    let m;
-   if(A===null||D===null){const f=o.forecast;if(f?.kind==='battle'&&f.attacker===att&&f.defender===a.owner&&f.defenders===d&&o.end===at)m=f;else{stop(o,at,'Battle at '+s.name+' · insufficient intelligence.');return;}}
+   if(serverBattle)m=f;
+   else if(A===null||D===null){if(f?.kind==='battle'&&f.attacker===att&&f.defender===a.owner&&f.defenders===d&&o.end===at)m=f;else{stop(o,at,'Battle at '+s.name+' · insufficient intelligence.');return;}}
    else m=G.deterministicBattle(o.n,d,A,D,s.type==='town'?(a.b?.fortification||0):0,s.type==='watchtower');
    event(at,s.id,(m.won?'Attacker wins':'Defender wins')+' at '+s.name+' · '+(m.won?m.as:m.ds)+' survivors.');
    if(raid||!m.won){setCount(a,m.ds);if(a.monsters&&M.total(a.monsters)>=m.ds)a.monsters=M.survivors(a.monsters,m.ds);return;}
