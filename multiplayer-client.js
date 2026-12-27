@@ -53,7 +53,8 @@
       'What’s new? announces game improvements when you sign in. Tick “Don’t show this again” to dismiss these notes on every device using your username.'
     ]},
     {version:71,date:'26 December 2026',changes:['Global Stats now includes War Status. Select any kingdom to see soldiers killed and lost against every other kingdom. Retained battle reports contribute to historical totals; future casualties are tracked permanently.']},
-    {version:72,date:'27 December 2026',changes:['The campaign lobby now has a Suggestion Box. Submit ideas under your player name and read suggestions from everyone in the campaign.']}
+    {version:72,date:'27 December 2026',changes:['The campaign lobby now has a Suggestion Box. Submit ideas under your player name and read suggestions from everyone in the campaign.']},
+    {version:73,date:'27 December 2026',changes:['The Suggestion Box now opens as a full page, with a player filter and the ability for every campaign member to delete any suggestion.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
@@ -485,35 +486,66 @@
     catch(e){if(g===generation){if(e.code==='KICKED')await handleKicked(sessions[id],g);else message(e.message);}}
     finally{if(g===generation)busy=false;}
   }
-  // Separate dialog so lobby roster refreshes cannot destroy a draft or the list.
+  // Full-page board; independent of lobby roster rerenders and world state.
   let suggestionRequest=null;
-  function closeSuggestions(){const modal=by('suggestionModal');if(modal.open)modal.close();}
+  function closeSuggestions(){
+    const page=by('suggestionPage');if(page.hidden)return;
+    page.hidden=true;by('mainMenu').hidden=false;suggestionRequest=null;
+    window.scrollTo(0,0);
+  }
   function openSuggestions(){
     if(!active||!['lobby','review'].includes(mode))return;
-    const modal=by('suggestionModal');if(modal.open)return;
-    const form=by('suggestionForm'),input=by('suggestionText'),submit=by('suggestionSubmit'),refresh=by('suggestionRefresh'),list=by('suggestionList'),feedback=by('suggestionFeedback');
+    const page=by('suggestionPage');if(!page.hidden)return;
+    const form=by('suggestionForm'),input=by('suggestionText'),submit=by('suggestionSubmit'),refresh=by('suggestionRefresh'),list=by('suggestionList'),feedback=by('suggestionFeedback'),filter=by('suggestionFilter'),add=by('suggestionAdd');
     const session=active,g=generation,path='/api/games/'+session.id+'/suggestions';
-    const valid=()=>modal.open&&g===generation&&active===session&&suggestionRequest===load;
-    let pending=false,retry=null;
-    input.value='';list.replaceChildren();feedback.textContent='';submit.disabled=false;refresh.disabled=false;
-    function display(entries){
-      list.replaceChildren();
-      if(!entries.length){list.append(el('li','No suggestions yet.','muted'));return;}
-      for(const entry of entries){const item=el('li','','suggestion-entry');item.append(el('strong',entry.author),el('p',entry.text));list.append(item);}
+    const valid=()=>!page.hidden&&g===generation&&active===session&&suggestionRequest===load;
+    let pending=false,retry=null,entries=[];
+    by('suggestionCampaign').textContent=campaignTitle(view);
+    input.value='';form.hidden=true;add.setAttribute('aria-expanded','false');list.replaceChildren();feedback.textContent='';submit.disabled=false;refresh.disabled=false;filter.replaceChildren();input.disabled=false;
+    function updateFilter(){
+      const selected=filter.value;
+      const players=new Map((view?.players||[]).map(p=>[p.id,p.name]));
+      for(const entry of entries)if(!players.has(entry.member))players.set(entry.member,entry.author);
+      const counts=new Map();for(const e of entries)counts.set(e.member,(counts.get(e.member)||0)+1);
+      filter.replaceChildren(new Option('All players ('+entries.length+')',''));
+      for(const [member,name] of [...players].sort((a,b)=>a[1].localeCompare(b[1])))filter.add(new Option(name+' ('+(counts.get(member)||0)+')',member));
+      if(players.has(selected))filter.value=selected;
     }
+    function display(){
+      list.replaceChildren();
+      const rows=entries.filter(e=>!filter.value||e.member===filter.value);
+      if(!rows.length){list.append(el('li',filter.value?'No suggestions from this player.':'No suggestions yet.','suggestion-empty'));return;}
+      for(const entry of rows){
+        const item=el('li','','suggestion-entry'),head=el('div','','suggestion-entry-head');
+        const author=el('strong',entry.author);const remove=action('Delete',()=>{
+          if(pending||!valid())return;
+          if(window.confirm('Delete this suggestion by '+entry.author+' for everyone?'))void load({action:'delete',member:entry.member,id:entry.id});
+        },!entry.id||!entry.member||pending);
+        remove.classList.add('suggestion-delete');remove.setAttribute('aria-label','Delete suggestion by '+entry.author);
+        head.append(author,remove);item.append(head,el('p',entry.text));list.append(item);
+      }
+    }
+    function setComposer(open){form.hidden=!open;add.setAttribute('aria-expanded',String(open));if(open)input.focus();}
     async function load(data){
       if(!valid()||pending)return;
-      pending=true;submit.disabled=true;refresh.disabled=true;input.disabled=!!data;feedback.textContent=data?'Saving…':'Loading suggestions…';
+      const deleting=data?.action==='delete';pending=true;submit.disabled=true;refresh.disabled=true;input.disabled=!!data;
+      for(const button of list.querySelectorAll('button'))button.disabled=true;
+      feedback.textContent=deleting?'Deleting…':data?'Saving…':'Loading suggestions…';
       try{
         const result=await request(path,data?{method:'POST',token:session.token,data}:{token:session.token});
-        if(!valid())return;display(result.entries);if(data){input.value='';retry=null;}feedback.textContent=data?'Suggestion submitted.':'';
+        if(!valid())return;entries=result.entries;updateFilter();
+        if(data&&!deleting){input.value='';retry=null;filter.value='';setComposer(false);}
+        feedback.textContent=deleting?'Suggestion deleted.':data?'Suggestion submitted.':'';
       }catch(e){if(valid())feedback.textContent=e.message;}
-      finally{if(valid()){pending=false;submit.disabled=false;refresh.disabled=false;input.disabled=false;}}
+      finally{if(valid()){pending=false;submit.disabled=false;refresh.disabled=false;input.disabled=false;display();}}
     }
     form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text||pending||!valid())return;if(retry?.text!==text)retry={id:crypto.randomUUID(),text};void load(retry);};
-    refresh.onclick=()=>void load();input.disabled=false;suggestionRequest=load;modal.showModal();void load();
+    add.onclick=()=>setComposer(form.hidden);by('suggestionCancel').onclick=()=>setComposer(false);
+    by('suggestionBack').onclick=()=>{closeSuggestions();body.querySelector('.suggestion-open')?.focus();};
+    filter.onchange=display;refresh.onclick=()=>void load();suggestionRequest=load;
+    updateFilter();by('mainMenu').hidden=true;page.hidden=false;window.scrollTo(0,0);void load();
   }
-  function suggestionButton(){const b=action('Suggestion Box',openSuggestions);b.className='menu-button';return b;}
+  function suggestionButton(){const b=action('Suggestion Box',openSuggestions);b.className='menu-button suggestion-open';return b;}
   function renderLobby(){
     if(!active||!view||!['lobby','review'].includes(mode))return;
     by('multiplayerTitle').textContent=campaignTitle(view);body.replaceChildren();
