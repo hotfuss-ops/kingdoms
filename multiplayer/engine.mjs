@@ -53,23 +53,6 @@ function order(w,k,type,from,to,n,r,t,extra={}){w.orders.push({id:id(w),owner:k,
 function retreat(w,k,from,n){if(!n)return;const near=X[S[from].hex].neighbors.map(x=>S[X[x].site]).filter(s=>w.site[s.id].owner===k),dest=near.find(s=>s.type==='town')||near[0];if(dest)w.site[dest.id].troops+=n;else if(player(k))w.realms[k].reserve+=n;}
 function sendBack(w,o,n){if(n)order(w,o.owner,'return',o.to,o.from,n,pathData((o.routeHexes||o.hexes).slice().reverse(),travelSpeed(w,o.owner)),o.end,o.victim?{victim:o.victim}:{});}
 // Research accelerates the remaining route in place. Attacks resolve against the owner at arrival.
-function reachedIndex(o,t){let i=0;for(const leg of o.legs||[]){if(o.start+leg.arrivalHours*H>t)break;i++;}return Math.min(i,(o.hexes?.length||1)-1);}
-function permitted(w,o,i){const owner=w.site[X[o.hexes[i]].site].owner,last=i===o.hexes.length-1;
- if(o.type==='march')return true;
- if(o.type==='raid')return owner===o.owner||owner===o.victim;
- if(o.type==='return')return owner===o.owner||!!o.victim&&owner===o.victim||i===0&&!last;
- return !last||owner===o.owner;
-}
-function redirect(w,o,t){
- const index=reachedIndex(o,t),full=o.routeHexes||o.hexes,offset=full.length-o.hexes.length;let safe=null;
- for(let i=offset+index;i>=0;i--){const s=S[X[full[i]].site];if(w.site[s.id].owner===o.owner){safe=s;break;}}
- const destinations=player(o.owner)?towns(w,o.owner):own(w,o.owner).filter(s=>s.type==='barbarian'||s.type==='town');
- const choices=safe?destinations.map(s=>({s,r:route(w,o.owner,safe.id,s.id)})).filter(x=>x.r).sort((a,b)=>a.r.hours-b.r.hours||a.s.id.localeCompare(b.s.id)):[];
- const c=choices[0];
- if(c){if(c.r.hours>0)order(w,o.owner,'return',safe.id,c.s.id,o.n,c.r,t);else w.site[c.s.id].troops+=o.n;}
- else if(player(o.owner))w.realms[o.owner].reserve+=o.n;
- report(w,o.owner,'Route blocked · '+S[o.to].name+'. '+(c?'Army redirected to '+c.s.name+'.':'Survivors withdrawn to reserve.'),t,null,c?{site:c.s.id}:null);
-}
 function refreshTerritory(w){
  const owners=G.pressureOwners(X,S,w.site),changed=[];
  for(const [id,owner] of Object.entries(owners)){const v=w.site[id],old=v.owner;if(old===owner)continue;
@@ -78,14 +61,6 @@ function refreshTerritory(w){
  }w.pressureVersion=1;return changed;
 }
 export function migrateTerritory(w){if(w.pressureVersion===1)return false;refreshTerritory(w);w.revision++;return true;}
-function revalidateCapture(w,hex,t){
- for(const o of [...w.orders]){
-  if(o.type==='build'||!o.hexes?.includes(hex))continue;
-  const i=o.hexes.indexOf(hex),at=reachedIndex(o,t);
-  if(i<at||permitted(w,o,i))continue;
-  w.orders=w.orders.filter(x=>x.id!==o.id);redirect(w,o,t);
- }
-}
 function balance(w,k){if(!player(k))return null;const e=economy(w,k);return {gold:e.gold-e.upkeep,food:e.food-e.consume,innovations:e.innovations,footmen:e.footmen,population:e.pop};}
 function delta(before,after){return before&&after?Object.fromEntries(Object.keys(before).map(k=>[k,Math.round((after[k]-before[k])*100)/100])):{};}
 function worldNews(w,o,s,old){
@@ -106,24 +81,24 @@ function encounter(w,e){
 }
 
 function battle(w,o,raid){
- const t=w.site[o.to],s=S[o.to],old=t.owner;if(!raid&&old===o.owner){if(s.type==='town')t.troops+=o.n;else sendBack(w,o,o.n);return;}if(raid&&old!==o.victim){sendBack(w,o,o.n);return;}
+ const t=w.site[o.to],s=S[o.to],old=t.owner;if(old===o.owner){t.troops+=o.n;report(w,o.owner,o.n+' troops reinforced '+s.name+'.',o.end,null,{site:s.id});return;}
  const beforeA=balance(w,o.owner),beforeD=balance(w,old);
  const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end,true,o.n),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0,s.type==='watchtower'),p=won?1:0;let loot=0;
  if(raid){t.troops=ds;if(won&&player(old)){loot=Math.min(w.realms[old].gold,Math.floor(as*R.raidGold));w.realms[old].gold-=loot;}sendBack(w,o,as);}
- else if(won){retreat(w,old,o.to,ds);if(s.type==='town'&&player(old)){G.destroyCapturedEconomy(t.b);w.orders=w.orders.filter(x=>x.type!=='build'||x.to!==s.id);t.recruitCarry=0;}t.owner=o.owner;t.troops=s.type==='town'?as:0;if(s.type!=='town')sendBack(w,o,as);const changed=refreshTerritory(w);worldNews(w,o,s,old);for(const id of [s.id,...changed])revalidateCapture(w,S[id].hex,o.end);}else{t.troops=ds;sendBack(w,o,as);}
+ else if(won){retreat(w,old,o.to,ds);if(s.type==='town'&&player(old)){G.destroyCapturedEconomy(t.b);w.orders=w.orders.filter(x=>x.type!=='build'||x.to!==s.id);t.recruitCarry=0;}t.owner=o.owner;t.troops=s.type==='town'?as:0;if(s.type!=='town')sendBack(w,o,as);const changed=refreshTerritory(w);worldNews(w,o,s,old);}else{t.troops=ds;sendBack(w,o,as);}
  recordWarBattle(w,o.owner,old,al,dl);
  const result={site:s.id,attacker:REGIONS[o.owner].name,defender:REGIONS[old].name,a,d,al,dl,as,ds,p,won,victorSide:won?'attacker':'defender',oldOwner:old,newOwner:t.owner,raid,gain:raid?loot+' gold looted':won?'Territory captured':'Territory retained',delta:delta(beforeA,balance(w,o.owner)),retreat:'Defeated army destroyed; victorious survivors remain or return according to order type.',army:''};
  report(w,o.owner,(won?'Victory':'Defeat')+' · '+s.name,o.end,result,{site:s.id});report(w,old,(!won?'Victory':'Defeat')+' · '+s.name,o.end,{...result,won:!won,p:1-p,delta:delta(beforeD,balance(w,old))},{site:s.id});
 }
-function finish(w,o){const t=w.site[o.to];if(o.type==='build'){if(!B.includes(o.building))return;if(t.owner===o.owner){t.b[o.building]=(t.b[o.building]??0)+1;report(w,o.owner,o.building+' completed at '+S[o.to].name+'.',o.end);}else report(w,o.owner,'Construction lost after capture.',o.end);return;}if(o.type==='march'||o.type==='raid'){battle(w,o,o.type==='raid');return;}if(o.type==='return'){if(t.owner===o.owner)t.troops+=o.n;else retreat(w,o.owner,o.to,o.n);return;}if(o.type==='transfer'){if(t.owner===o.owner){t.troops+=o.n;report(w,o.owner,o.n+' footmen reinforced '+S[o.to].name+'.',o.end,null,{site:o.to});}else redirect(w,o,o.end);}}
+function finish(w,o){const t=w.site[o.to];if(o.type==='build'){if(!B.includes(o.building))return;if(t.owner===o.owner){t.b[o.building]=(t.b[o.building]??0)+1;report(w,o.owner,o.building+' completed at '+S[o.to].name+'.',o.end);}else report(w,o.owner,'Construction lost after capture.',o.end);return;}if(['march','raid','transfer','return'].includes(o.type))battle(w,o,o.type==='raid');}
 function launchRaid(w,id,t){let s=S[id],a=w.site[id];w.raids[id]=raidSlot(w,Math.floor(t/(R.raidInterval*H))*R.raidInterval*H+R.raidInterval*H-1);if(a.owner!==s.r)return;let n=Math.floor(a.troops*R.raidFraction);if(n<1)return;const borders=[...new Set(HEXES.filter(h=>w.site[h.site].owner===s.r).flatMap(h=>h.neighbors.map(x=>w.site[X[x].site].owner)))].filter(player);let options=borders.map(k=>{let c=towns(w,k).map(s2=>({id:s2.id,r:route(w,s.r,id,s2.id,k)})).filter(x=>x.r&&x.r.hours>0).sort((a,b)=>a.r.hours-b.r.hours)[0];return c?{k,...c}:null;}).filter(Boolean);if(!options.length)return;let x=options[Math.floor(rand(w)*options.length)];a.troops-=n;order(w,s.r,'raid',id,x.id,n,x.r,t,{victim:x.k});}
 export function detectionHours(w,k){const a=w.realms[k];return Math.max(0,R.baseDetection*(1+(a.council.seats.spymaster?R.spymaster:0))*researchMultiplier('intelligence',a.research.intelligence));}
 function detectionAt(w,k,o,d){
- if(o.owner===k||!['march','raid'].includes(o.type)||o.type==='raid'&&o.victim!==k||w.intel?.[k]?.[o.id]!==undefined)return Infinity;
+ if(o.owner===k||!['march','raid','transfer','return'].includes(o.type)||o.type!=='march'&&w.site[o.to].owner!==k||w.intel?.[k]?.[o.id]!==undefined)return Infinity;
  const leg=o.legs?.find(l=>G.intelligenceOrigin(X[l.hex],S,w.site,k));
  return leg?Math.max(o.start,Math.round(o.start+(leg.arrivalHours-d)*H)):Infinity;
 }
-function detectionEvents(w){const active=w.orders.filter(o=>['march','raid'].includes(o.type));if(!active.length)return [];return REALMS.flatMap(k=>{const d=detectionHours(w,k);return active.map(o=>({k,o,at:detectionAt(w,k,o,d)})).filter(x=>Number.isFinite(x.at)&&x.at<x.o.end);});}
+function detectionEvents(w){const active=w.orders.filter(o=>['march','raid','transfer','return'].includes(o.type));if(!active.length)return [];return REALMS.flatMap(k=>{const d=detectionHours(w,k);return active.map(o=>({k,o,at:detectionAt(w,k,o,d)})).filter(x=>Number.isFinite(x.at)&&x.at<x.o.end);});}
 function detect(w,t){
  let changed=false;w.intel??={};const live=new Set(w.orders.map(o=>o.id));
  for(const k of REALMS){const intel=w.intel[k]??={};for(const key of Object.keys(intel))if(!live.has(key))delete intel[key];}

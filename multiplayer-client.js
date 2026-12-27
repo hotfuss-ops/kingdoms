@@ -54,7 +54,8 @@
     ]},
     {version:71,date:'26 December 2026',changes:['Global Stats now includes War Status. Select any kingdom to see soldiers killed and lost against every other kingdom. Retained battle reports contribute to historical totals; future casualties are tracked permanently.']},
     {version:72,date:'27 December 2026',changes:['The campaign lobby now has a Suggestion Box. Submit ideas under your player name and read suggestions from everyone in the campaign.']},
-    {version:73,date:'27 December 2026',changes:['The Suggestion Box now opens as a full page, with a player filter and the ability for every campaign member to delete any suggestion.']}
+    {version:73,date:'27 December 2026',changes:['The Suggestion Box now opens as a full page, with a player filter and the ability for every campaign member to delete any suggestion.']},
+    {version:74,date:'27 December 2026',changes:['Committed army orders continue to their original destination even if its owner changes. Friendly arrivals reinforce; hostile arrivals fight the current owner. Queued waypoints are locked once confirmed.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
