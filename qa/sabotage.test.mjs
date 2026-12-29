@@ -92,3 +92,30 @@ for(const [engine,v] of [[L,1],[E,16],[E,17],[E,18],[E,19]])for(const type of ['
  assert.throws(()=>engine.apply(w,'alder','SABOTAGE',{orderId:o.id,expectedCost:330},t),/already/);
  assert.equal(a.gold,670);
 });
+
+// A Durable Object can be evicted between the view and the confirmed click.
+// No intervening view request is necessary to authorize a still-visible order.
+for(const [engine,v] of [[L,1],[E,16],[E,17],[E,18],[E,19]])test('Sabotage survives a cold projection cache, map '+v,()=>{
+ const {w,o}=fixture(engine,v,'transfer',220,5),t=H;
+ w.realms.alder.gold=1000;
+ const persisted=new Map(),storage={load:k=>JSON.parse(persisted.get(k)||'[]'),save:(k,ids)=>persisted.set(k,JSON.stringify(ids))};
+ let serial=0;const makeId=()=> 'opaque-'+ ++serial;
+ const first=new ProjectionCache(makeId,storage),pre=first.response(w,'alder',t,null,engine.view);
+ const target=pre.state.orders.find(x=>x.sabotageAvailable);
+ assert.ok(target);assert.notEqual(target.id,o.id);
+ const cold=new ProjectionCache(makeId,storage);
+ assert.equal(cold.resolveOrder('frost',target.id),null);
+ assert.equal(cold.resolveOrder('alder',o.id),null);
+ const resolved=cold.resolveOrder('alder',target.id);
+ engine.apply(w,'alder','SABOTAGE',{orderId:resolved,expectedCost:330},t);
+ assert.equal(w.realms.alder.gold,670);
+ const post=cold.response(w,'alder',t,pre.token,engine.view);
+ assert.equal(post.sync,'full');
+ const after=post.state.orders.find(x=>x.id===target.id);
+ assert.ok(after?.sabotaged);assert.equal(after.sabotageAvailable,false);
+ assert.throws(()=>engine.apply(w,'alder','SABOTAGE',{orderId:cold.resolveOrder('alder',target.id),expectedCost:330},t),/already/);
+ assert.equal(w.realms.alder.gold,670);
+ // An old report link is not permission if current intelligence no longer authorizes it.
+ w.orders=w.orders.filter(x=>x.id!==o.id);delete w.intel.alder[o.id];
+ assert.throws(()=>engine.apply(w,'alder','SABOTAGE',{orderId:resolved,expectedCost:330},t),/detectable/);
+});

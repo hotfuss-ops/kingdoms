@@ -89,7 +89,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,sabotageCommittedOrdersVersion:1,globalStatsVersion:1,warStatsVersion:1,warChroniclesVersion:1,kingdomSigilsVersion:1,mapGeneratorVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1,suggestionBoxVersion:1,suggestionManagementVersion:1,committedOrdersVersion:1,waypointForecastVersion:1});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,sabotageCommittedOrdersVersion:1,stableProjectionOrderIdsVersion:1,globalStatsVersion:1,warStatsVersion:1,warChroniclesVersion:1,kingdomSigilsVersion:1,mapGeneratorVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1,suggestionBoxVersion:1,suggestionManagementVersion:1,committedOrdersVersion:1,waypointForecastVersion:1});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -151,15 +151,23 @@ export default {
 export class Campaign extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
-    this.ctx=ctx;this.env=env;this.storage=ctx.storage;this.projections=new ProjectionCache();this.worldCache=null;this.lobbyCache=null;this.alarmAt=null;
+    this.ctx=ctx;this.env=env;this.storage=ctx.storage;this.worldCache=null;this.lobbyCache=null;this.alarmAt=null;
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS lobby (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS world (singleton INTEGER PRIMARY KEY CHECK(singleton=1), state TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_suggestions (member TEXT NOT NULL, id TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(member,id))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS projection_ids (realm TEXT PRIMARY KEY, ids TEXT NOT NULL)');
+    this.projections=this.newProjectionCache();
     this.sql.exec('CREATE TABLE IF NOT EXISTS commands (member TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(member,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS campaign_tracking (singleton INTEGER PRIMARY KEY CHECK(singleton=1))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS deleted_campaign (singleton INTEGER PRIMARY KEY CHECK(singleton=1), host_hash TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS pending_cleanup (singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL)');
+  }
+  newProjectionCache(){
+    return new ProjectionCache(undefined,{
+      load:realm=>JSON.parse([...this.sql.exec('SELECT ids FROM projection_ids WHERE realm=?',realm)][0]?.ids??'[]'),
+      save:(realm,ids)=>this.sql.exec('INSERT INTO projection_ids(realm,ids) VALUES(?,?) ON CONFLICT(realm) DO UPDATE SET ids=excluded.ids',realm,JSON.stringify(ids))
+    });
   }
   async handleAccount(request){
     // Account credentials select a private Durable Object. Only encrypted campaign
@@ -297,9 +305,9 @@ export class Campaign extends DurableObject {
       this.worldCache=null;this.lobbyCache=null;
       this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)',host.tokenHash);
       this.sql.exec('INSERT OR REPLACE INTO pending_cleanup(singleton,id) VALUES(1,?)',lobby.id);
-      this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM campaign_suggestions');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');
+      this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM projection_ids');this.sql.exec('DELETE FROM campaign_suggestions');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');
     });
-    this.projections=new ProjectionCache();this.alarmAt=null;
+    this.projections=this.newProjectionCache();this.alarmAt=null;
     await this.finishCleanup();
   }
   async finishCleanup(){
@@ -334,8 +342,8 @@ export class Campaign extends DurableObject {
          const reset=approvedReset===true&&Number.isFinite(reservedAt)&&reservedAt<=APPROVED_RESET_CUTOFF&&(lobby?Number.isFinite(lobby.createdAt)&&lobby.createdAt<=APPROVED_RESET_CUTOFF:true);
          const reason=reset?'approvedReset':cleanupReason(lobby,hasWorld,Number.isFinite(reservedAt)?reservedAt:Date.now(),Date.now());
          if(reset&&!lobby){
-           this.storage.transactionSync(()=>{this.worldCache=null;this.lobbyCache=null;this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)','owner-approved-reset');this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM campaign_suggestions');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');});
-           this.projections=new ProjectionCache();this.alarmAt=null;await this.storage.deleteAlarm();
+           this.storage.transactionSync(()=>{this.worldCache=null;this.lobbyCache=null;this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)','owner-approved-reset');this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM projection_ids');this.sql.exec('DELETE FROM campaign_suggestions');this.sql.exec('DELETE FROM world');this.sql.exec('DELETE FROM lobby');});
+           this.projections=this.newProjectionCache();this.alarmAt=null;await this.storage.deleteAlarm();
          }
         if(reason&&lobby)await this.expireCampaign(lobby);
         return json({reason,state:lobby?(lobby.status==='running'?(hasWorld?'running':'orphaned'):'lobby'):(hasWorld?'orphaned':'reservation')});
@@ -408,11 +416,11 @@ export class Campaign extends DurableObject {
         this.storage.transactionSync(()=>{
           this.worldCache=null;this.lobbyCache=null;
           this.sql.exec('INSERT OR IGNORE INTO deleted_campaign(singleton,host_hash) VALUES(1,?)',hash);
-          this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM campaign_suggestions');
+          this.sql.exec('DELETE FROM commands');this.sql.exec('DELETE FROM projection_ids');this.sql.exec('DELETE FROM campaign_suggestions');
           this.sql.exec('DELETE FROM world');
           this.sql.exec('DELETE FROM lobby');
         });
-        this.projections=new ProjectionCache();this.alarmAt=null;
+        this.projections=this.newProjectionCache();this.alarmAt=null;
         await this.storage.deleteAlarm().catch(()=>{});
         return json({deleted:true,code:lobby.invitation?.code??null});
       }
@@ -420,7 +428,7 @@ export class Campaign extends DurableObject {
         if(this.env.GAMEPLAY_ENABLED!=='true')throw new LobbyError(503,'ENGINE_PENDING','Gameplay is disabled.');
         if(typeof body.commandId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(body.commandId)||typeof body.kind!=='string')throw new LobbyError(400,'INVALID_COMMAND','Invalid command identifier or kind.');
         const requestKey=JSON.stringify([body.kind,body.payload]);
-        const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==57)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V57 economy and combat rules.');if(w.version===2&&body.mapVersion!==(w.mapVersion??2))throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load the correct campaign map.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{const payload=['WAYPOINT','SABOTAGE'].includes(body.kind)?{...body.payload,orderId:this.projections.resolveOrder(p.kingdom,body.payload?.orderId)}:body.payload;outcome={ok:true,...apply(draft,p.kingdom,body.kind,payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
+        const result=this.storage.transactionSync(()=>{const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');const p=member(lobby,hash);if(lobby.status!=='running'||!p.kingdom)throw new LobbyError(409,'NOT_STARTED','Campaign has not started.');let w=this.loadWorld();if(!w)throw new LobbyError(503,'WORLD_MISSING','Campaign world unavailable.');if(body.economyVersion!==57)throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website for the V57 economy and combat rules.');if(w.version===2&&body.mapVersion!==(w.mapVersion??2))throw new LobbyError(426,'CLIENT_UPDATE','Refresh the website to load the correct campaign map.');const now=Math.max(Date.now(),w.processedThrough),a=advance(w,now);if(!a.caughtUp){this.saveWorld(w);return {catchingUp:true};}const prior=[...this.sql.exec('SELECT request,outcome FROM commands WHERE member=? AND id=?',p.id,body.commandId)][0];if(prior&&prior.request!==requestKey)throw new LobbyError(409,'COMMAND_CONFLICT','Command identifier already used.');let outcome;if(prior){const stored=JSON.parse(prior.outcome);outcome={ok:stored.ok,...(stored.message?{message:stored.message}:{})};}else{const draft=JSON.parse(JSON.stringify(w));try{const payload=['WAYPOINT','SABOTAGE'].includes(body.kind)?{...body.payload,orderId:this.projections.resolveOrder(p.kingdom,body.payload?.orderId)}:body.payload;if(['WAYPOINT','SABOTAGE'].includes(body.kind)&&payload.orderId===null)throw Error('Army reference expired. Your army list has been refreshed; review it and try again.');outcome={ok:true,...apply(draft,p.kingdom,body.kind,payload,now)};w=draft;}catch(e){outcome={ok:false,message:e.message};}this.sql.exec('INSERT INTO commands(member,id,request,outcome) VALUES(?,?,?,?)',p.id,body.commandId,requestKey,JSON.stringify(outcome));}if(a.steps||!prior&&outcome.ok)this.saveWorld(w);return {outcome,world:w,k:p.kingdom,now};});await this.schedule();return result.catchingUp?error(503,'CATCHING_UP','Campaign is catching up. Retry shortly.'):json({outcome:result.outcome,state:this.projection(result.world,result.k,result.now,body.syncVersion===1,typeof body.syncToken==='string'?body.syncToken:null)});
       }
       let seedSettings;
       if(action==='start'&&this.env.GAMEPLAY_ENABLED==='true'){const lobby=this.load();if(!lobby)throw new LobbyError(404,'NOT_FOUND','Game not found.');validateStart(lobby,hash);const config=await registryRequest(this.env,'get-settings',{});if(!config.ok)throw new LobbyError(503,'SETTINGS_UNAVAILABLE','Campaign settings unavailable. Retry starting.');seedSettings=await config.json();await this.storage.setAlarm(Date.now()+1000);this.alarmAt=null;}
