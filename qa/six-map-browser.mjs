@@ -32,7 +32,7 @@ async function viewFit(page,filename){
  await page.screenshot({path:'qa-screenshots/'+filename+'.png'});
 }
 async function stats(page,filename){
- await page.getByRole('button',{name:'Global Stats',exact:true}).click();
+ await page.getByRole('button',{name:'State of the Realm',exact:true}).click();
  const panel=page.locator('.global-stats-panel');await panel.waitFor({state:'visible'});
  const visibleTable=await panel.locator('.global-stats-table').isVisible();
  const visibleCompact=await panel.locator('.global-stats-compact').isVisible();assert.notEqual(visibleTable,visibleCompact);

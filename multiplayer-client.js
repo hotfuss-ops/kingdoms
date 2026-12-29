@@ -57,7 +57,8 @@
     {version:73,date:'27 December 2026',changes:['The Suggestion Box now opens as a full page, with a player filter and the ability for every campaign member to delete any suggestion.']},
     {version:74,date:'27 December 2026',changes:['Committed army orders continue to their original destination even if its owner changes. Friendly arrivals reinforce; hostile arrivals fight the current owner. Queued waypoints are locked once confirmed.']},
     {version:75,date:'27 December 2026',changes:['Battle forecasts and Simulate now include queued waypoint arrivals in chronological order. Only surviving troops from the first leg continue, and each movement leg is limited to 8 hexes.']},
-    {version:76,date:'28 December 2026',changes:['Marching armies and their troop counts are smaller on the world map, making nearby cities and tiles easier to see and select. Stationed armies are unchanged.']}
+    {version:76,date:'28 December 2026',changes:['Marching armies and their troop counts are smaller on the world map, making nearby cities and tiles easier to see and select. Stationed armies are unchanged.']},
+    {version:77,date:'29 December 2026',changes:['Global Stats is now State of the Realm. Explore Overview, War Casualties and Chronicles of War, including the first historical entries for the original five-player invitational campaign.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
