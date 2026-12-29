@@ -23,9 +23,12 @@ function nextChronicle(now){
    button.onclick=()=>{el.hidden=!el.hidden;button.setAttribute('aria-expanded',String(!el.hidden))};
    head.replaceChildren(button);
   }
-  const events=state.reports.filter(r=>!!r.battle===battle&&r.t>now-24*H&&r.t<=now&&
+  const recent=state.reports.filter(r=>!!r.battle===battle&&r.t>now-24*H&&r.t<=now&&
    (battle||!(/footmen dispatched|footmen continued|troops reinforced|footmen reinforced/i.test(r.msg))));
-  const html=reportRows(events);
+  const signature=recent.map(r=>r.id||r.t+r.msg).join('|');
+  if(el.dataset.nextEvents===signature&&el.innerHTML)continue;
+  el.dataset.nextEvents=signature;
+  const html=reportRows(recent);
   if(el.dataset.rendered!==html)el.innerHTML=el.dataset.rendered=html;
  }
 }
@@ -36,9 +39,9 @@ function nextReport(r){
  const review=b?.review;
  let html='<p>'+esc(r.msg)+'</p>';
  if(b){
-  const rows=[[b.attacker,'',b.defender],[b.a,'Starting strength',b.d]];
+  const rows=[[b.attacker,'vs',b.defender],[b.a,'Starting strength',b.d]];
   if(review){
-   const {att,def,armySizeA,armySizeD,attDamage,defDamage,armor,tower,fort}=review;
+   const {att,def,armySizeA,armySizeD,attDamage,defDamage,armor,tower}=review;
    rows.push([armySizeA,'Army Size',armySizeD],[att.warfare,'Warfare',def.warfare],
     [att.provisions,'Provisions',def.provisions],[att.warmaster,'Warmaster',def.warmaster],
     [armySizeA+att.total,'Attack before defense',armySizeD+def.total],
@@ -104,5 +107,5 @@ function militaryChart(){
 }
 function draftTerrain(){
  const fill={grassland:'#d7ca86',mountain:'#474849',forest:'#428358',hill:'#ad7650',river:'#4299bc'};
- return '<rect width="2400" height="1800" fill="#204b62"/>'+hexes.map(h=>'<polygon points="'+hexVertices(h).map(p=>p.join(',')).join(' ')+'" fill="'+fill[h.terrain]+'" stroke="#433e32" stroke-width=".8" pointer-events="none"/>').join('');
+ return '<rect width="2400" height="1800" fill="#204b62"/>'+hexes.map(h=>'<polygon points="'+hexVertices(h).map(p=>p.join(',')).join(' ')+'" fill="'+(h.terrain==='grassland'&&h.tint?h.tint:fill[h.terrain])+'" stroke="#433e32" stroke-width=".8" pointer-events="none"/>').join('');
 }

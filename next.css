@@ -16,3 +16,8 @@
 .trend-values i{width:12px;height:12px;border:1px solid #ffffff66;margin:auto 0}
 .trend-values b{margin-left:auto}
 @media(max-width:600px){.next .field-line,.next .march-head{grid-template-columns:1fr .65fr .85fr 1fr 27px;font-size:10px;gap:3px}.next .field-line button{font-size:10px}.next .field-line .compact-metric{display:block}}
+.next #battleModal #reportTitle{font-weight:800;color:#f6d991}
+.next #battleModal .battle-columns small{color:#d7d9d3;font-size:12px}
+.next #battleModal .battle-columns b{color:#fff3d3}
+.next .trend svg text{font-size:15px}
+.next .hud-tooltip .income-lines{display:block;min-width:145px}

@@ -16,19 +16,40 @@ try{
   await ev('startTest(21)');
   console.log(await ev('[mapVersion,state.ruleset,state.research.warfare,document.querySelector("#menuStatus")?.innerText]'));
   assert.equal(await ev('state.ruleset'),'next-1');
-  await ev('update()');await screen('grid');
+  await ev('update();mapFit()');await screen('grid');
+  assert.equal(await ev('document.querySelectorAll("#persistentMap .ancient-city").length'),1);
+  assert.equal(await ev('vpRate(myRealm)'),1);
+  await ev("report('A royal alert',world()-100,null,{site:'sol1'});report('An expired alert',world()-25*H,null,{site:'sol1'});update()");
+  assert.equal(await ev("document.querySelector('#reports').textContent.includes('expired alert')"),false);
+  await ev("document.querySelector('[aria-controls=reports]').click()");
+  assert.equal(await ev("document.querySelector('#reports').hidden"),true);
+  await ev("document.querySelector('[aria-controls=reports]').click();document.querySelector('#reports [data-chronicle-report]').click()");
+  assert.equal(await ev("document.querySelector('#battleModal').open"),true);
+  await ev("document.querySelector('#reportBody button').click()");
   await ev("tab('Army');transferFrom='sol0';transferTo='sol1';transferAmount=17;sendTransfer()");
   await screen('army');
   assert.equal(await ev("!!document.querySelector('#transferForm')"),false);
   await p.locator('[data-undo]').first().click({timeout:4000});
   assert.equal(await ev('state.site.sol0.troops'),250);
+  await ev("state.offset+=28*H;state.raids={};process();update()");
+  assert.ok(await ev("state.militaryHistory.length>=8"));
   await ev("tab('State of the Realm');setGlobalStatsMode('war')");
   console.log(await ev('document.querySelector(".trend").innerText'));
+  await ev("document.querySelector('.trend').scrollIntoView();selectMilitaryTime(460)");
   await screen('chart');
+  await ev("document.querySelector('.trend button:nth-of-type(2)').click()");
+  assert.equal(await ev('historyMetric'),1);
   await ev("tab('Game Overview');incomeDialog('food')");
   console.log(await ev('document.querySelector("#reportBody").innerText'));
   await ev("closeReport();tab('World Map');nextReport({t:world(),msg:'Test',battle:{site:'sol0',attacker:'Solgard',defender:'Mirefen',a:100,d:30,al:12,dl:30,as:88,ds:0,victorSide:'attacker',review:localReview(100,30,'sol','mire',world(),byId('sol0'))}})");
   await screen('report');assert.deepEqual(errors,[]);await p.close();
+ }
+ for(const v of [20,21,22,23]){
+  const p=await browser.newPage({viewport:{width:1800,height:1350}});
+  await p.goto(base);
+  await p.evaluate(async version=>{await startTest(version);update();mapFit()},v);
+  await p.locator('#persistentMap svg[aria-label="Hex territory map"]').first().screenshot({path:'qa-screenshots/grid-'+v+'.png',timeout:8000});
+  await p.close();
  }
 }finally{await browser.close()}
 const created=await request('/api/games',{name:'Next QA',campaignName:'Next QA',mapVersion:21,temporary:true,listed:false});

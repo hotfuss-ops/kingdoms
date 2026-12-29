@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as E from '../../multiplayer/engine-v36.mjs';
-import fs from 'node:fs';
+import '../../map-editor-core.js';
 const G=globalThis.KingdomsV36,N=globalThis.KingdomsNext;
 function distances(by,start,travel){
  const d={[start]:0},pending=new Set([start]);
@@ -34,6 +34,15 @@ for(let v=16;v<=23;v++){
  }
  console.log(v,JSON.stringify(rows),'unreachable',sites.filter(s=>s.type!=='land'&&!D[0][s.hex]&&s.hex!==caps[0]).length);
  if(v<20)continue;
+ const C=globalThis.KingdomsMapEditorCore,draft=C.fromAtlas(m,v);
+ assert.deepEqual(C.validate(draft).issues,[]);
+ assert.equal(new Set(D.map(d=>d[m.centerHex])).size,1);
+ for(const h of m.hexes){
+  if(h.terrain!=='mountain')assert(Number.isFinite(D[0][h.id]));
+  else assert(!Number.isFinite(D[0][h.id]));
+ }
+ for(const s of sites.filter(s=>s.type!=='land'))assert(Number.isFinite(D[0][s.hex]));
+
  assert.equal(new Set(P.map(k=>m.colors[k])).size,P.length);
  for(const k in m.regions){
   const cells=m.hexes.filter(h=>h.region===k),ids=new Set(cells.map(h=>h.id)),seen=new Set([cells[0].id]);

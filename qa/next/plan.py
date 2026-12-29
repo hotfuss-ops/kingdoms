@@ -1,5 +1,7 @@
 """Generate frozen axial grids. Run after exporting classic map JSON to /tmp/m16..19."""
-import numpy as np,json,math,heapq,itertools,collections
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
+import numpy as np,json,math,itertools,collections
 from scipy.spatial.distance import cdist
 dirs=[(1,0),(0,1),(-1,1),(-1,0),(0,-1),(1,-1)]
 def norm(x):return np.linalg.norm(x,axis=-1)
@@ -11,15 +13,6 @@ def connected(ids):
   for x in A[j]:
    if x in ids:q.append(x);ids.remove(x)
  return not ids
-def distances(j,w):
- d=np.full(len(K),np.inf);d[j]=0;q=[(0,j)]
- while q:
-  a,i=heapq.heappop(q)
-  if a>d[i]:continue
-  for x in A[i]:
-   b=a+w[x]
-   if b<d[x]:d[x]=b;heapq.heappush(q,(b,x))
- return d
 def make(v):
  global A,K
  base=json.load(open('/tmp/m'+str(v)));P=base['clockwise'];N=len(P);L=[k for k in base['regions'] if k not in P];M=len(L);total=len(base['hexes'])
@@ -41,8 +34,9 @@ def make(v):
  for i,u in enumerate(U):
   home=np.argsort(norm(K-u*(rad-3.6)))[:100];assert (R[home]<0).all();R[home]=M+i
   assert sum(len(A[j])<6 for j in home)>=5
+ origin=idx[0,0]
  for i in range(N):
-  left=set(np.where(R<0)[0]);q=[0];left.remove(0)
+  left=set(np.where(R<0)[0]);q=[origin];left.remove(origin)
   for j in q:
    for x in A[j]:
     if x in left:q.append(x);left.remove(x)
@@ -89,55 +83,60 @@ def make(v):
   assert {R[x] for j in np.where(R==M+i)[0] for x in A[j] if R[x]<M}=={i,(i+1)%N,N+i},i
  print(v,'sizes',min(sizes),max(sizes),'steps',steps(ax[B]-np.roll(ax[B],1,axis=0)), 'cap',B)
  rng=np.random.default_rng(v)
- # Freeze home sites before obstacles. Four coastal slots allow all-harbor draws.
+ # Freeze home sites before obstacles. One harbor requires a coastal hex.
  types={};homeSites=[]
  for i,b in enumerate(B):
   home=np.where(R==M+i)[0];coast=[j for j in home if len(A[j])<6]
   chosen=[b]
-  for l in range(8):
-   choices=coast if l<4 else [j for j in home if all(R[x]==M+i for x in A[j])]
+  for l in range(6):
+   choices=coast if l==0 else [j for j in home if all(R[x]==M+i for x in A[j])]
    chosen.append(max(choices,key=lambda j:min(norm(K[chosen]-K[j]))-.28*abs(norm(K[j]-K[b])-4)))
   chosen+=list(j for j in home if j not in chosen)[:3]
   homeSites.append(chosen)
  # Seek terrain layouts with routes through open saddles between mountain ranges.
- for trial in range(400):
+ src,dst=map(np.array,zip(*[(j,x) for j,a in enumerate(A) for x in a]))
+ for trial in range(2200):
   T=np.zeros(total,int)
   for i in range(N):
    eligible=np.where((R<M)&(norm(K)>4)&(T==0))[0]
    for terrain in [1,2,2,3]:
     for j in rng.permutation(eligible):
      group=[j]+A[j]
-     if len(group)>=5 and not T[group].any() and max(R[group])<M and min(norm(K[group]))>1:
+     if len(group)>=5 and not T[group].any() and max(R[group])<M and min(norm(K[group]))>1 and all(T[x]!=terrain for j0 in group for x in A[j0]):
       T[group]=terrain;break
    # Narrow river entering the sea
    for j in rng.permutation(np.where(R==i)[0]):
     if len(A[j])==6:continue
     for dq,dr in dirs:
      line=[idx.get(tuple(ax[j]+l*np.array([dq,dr]))) for l in range(6)]
-     if None not in line and not T[line].any() and max(R[line])<M and norm(K[line[-1]])<norm(K[j])-3:
+     if None not in line and not T[line].any() and max(R[line])<M and norm(K[line[-1]])<norm(K[j])-3 and all(T[x]!=4 for j0 in line for x in A[j0]):
       T[line]=4;break
     if T[j]==4:break
   w=np.array([2,np.inf,2.5,3,3])[T]
-  D=np.array([distances(j,w) for j in B])
-  if not np.isfinite(D[:,T!=1]).all() or np.ptp(D[:,0])>4:continue
+  D=dijkstra(csr_matrix((w[dst],(src,dst)),shape=(total,total)),indices=B)
+  if not np.isfinite(D[:,T!=1]).all() or np.ptp(D[:,origin])>0:continue
   if np.ptp([D[i,B[i-1]] for i in range(N)])>5:continue
   plans=[]
+  stepsGraph=csr_matrix((np.where(T[dst]==1,np.inf,1),(src,dst)),shape=(total,total))
   for i in range(M):
-   region=np.where((R==i)&(T!=1))[0];center=K[region].mean(axis=0);land=region[(T[region]!=4)&(T[region]!=2)]
+   region=np.where((R==i)&(T!=1)&(norm(K)>1))[0];center=K[region].mean(axis=0);land=region[(T[region]!=4)&(T[region]!=2)]
    if i<N:
-    delta=D[i]-D[i-1];ties=land[delta[land]==0];land=land[abs(delta[land])<=4]
+    delta=np.subtract(D[i],D[i-1],out=np.zeros(total),where=T!=1);ties=land[delta[land]==0];land=land[abs(delta[land])<=4]
    else:ties=land
    if not len(ties) or len(land)<3:break
-   c=min(ties,key=lambda j:norm(K[j]-center))
+   # A mountain detour may briefly leave the region. Use the actual land
+   # graph to minimize total steps to every passable member of this region.
+   scores=dijkstra(stepsGraph,indices=ties)[:,(R==i)&(T!=1)].sum(axis=1)
+   c=ties[scores.argmin()]
    if norm(K[c]-center)>4:break
-   pairs=[(a,b) for a,b in itertools.combinations(land,2) if c not in (a,b) and (K[a]-K[c])@(K[b]-K[c])<0]
+   pairs=[(a,b) for a,b in itertools.combinations(land,2) if min(norm(K[a]-K[c]),norm(K[b]-K[c]))>=1.7 and (K[a]-K[c])@(K[b]-K[c])<0]
    if not pairs:break
    a,b=min(pairs,key=lambda ab:norm(K[list(ab)].sum(axis=0)-2*K[c])+sum(abs(norm(K[j]-K[c])-3) for j in ab))
    chosen=[c,a,b]
    for l in range(3):
-    choices=[j for j in region if j not in chosen and T[j]!=4 and (i>=N or (delta[j]<0 if l<2 else delta[j]>0))]
+    choices=[j for j in region if j not in chosen and T[j]!=4 and norm(K[j]-K[c])<=5.2 and (i>=N or (delta[j]<0 if l<2 else delta[j]>0))]
     if not choices:break
-    chosen.append(max(choices,key=lambda j:min(norm(K[chosen]-K[j]))-.5*abs(norm(K[j]-K[c])-3)))
+    chosen.append(max(choices,key=lambda j:min(norm(K[chosen]-K[j]))-1.1*abs(norm(K[j]-K[c])-3)))
    if len(chosen)<6:break
    plans.append([c,a,chosen[3],b,chosen[4],chosen[5]])
   if len(plans)==M:break
@@ -147,6 +146,5 @@ def make(v):
 if __name__=='__main__':
  result={}
  for v in range(16,20):
-  try:
-   result[v+4]=make(v);json.dump(result,open('/tmp/plans','w'),default=int,separators=(',',':'))
-  except Exception as e:print(v,repr(e))
+  result[v+4]=make(v)
+ json.dump(result,open('/tmp/plans','w'),default=int,separators=(',',':'))
