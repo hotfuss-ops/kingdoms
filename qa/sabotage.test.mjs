@@ -5,12 +5,12 @@ import * as L from '../multiplayer/engine.mjs';
 import {HEXES as legacyHexes,SITES as legacySites} from '../multiplayer/world-v30.mjs';
 import {ProjectionCache,mergeProjection} from '../multiplayer/sync.mjs';
 const G=globalThis.KingdomsV36,H=E.H;
-function fixture(engine,v){
+function fixture(engine,v,type='march',n=101,hours=4){
  const w=engine===E?E.createWorld(0,1234,{},v):L.createWorld(0,1234);w.raids={};
  const map=engine===E?E.campaignMap(v):{hexes:legacyHexes,sites:legacySites};
  const by=Object.fromEntries(map.hexes.map(h=>[h.id,h]));
  const named=map.sites.map(s=>({...s,...w.layout?.[s.id]})).find(s=>s.type!=='land'&&w.site[s.id].owner==='alder'&&by[s.hex].neighbors.length),next=by[named.hex],h=by[next.neighbors[0]];
- const o={id:'sabotage-fixture',type:'march',owner:'sol',from:h.site,to:next.site,n:101,start:0,end:4*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
+ const o={id:'sabotage-fixture',type,owner:'sol',from:h.site,to:next.site,n,start:0,end:hours*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours,arrivalHours:hours}]};
  w.orders.push(o);engine.advance(w,H);return {w,o,h,next};
 }
 for(const [engine,v] of [[L,1],[E,16],[E,17],[E,18],[E,19]])test('Sabotage: exact timing, charge, both private views, once per trip, map '+v,()=>{
@@ -68,4 +68,27 @@ test('Reschedule from middle of second leg without changing distance already cov
  const o={type:'enemy',n:20,start:0,end:7*H,hexes:['a','b','c','d'],points:[[0,0],[1,0],[2,0],[3,0]],legs:[{hex:'b',hours:2,arrivalHours:2},{hex:'c',hours:3,arrivalHours:5},{hex:'d',hours:2,arrivalHours:7}]};
  const a={gold:30,council:{seats:{}}};G.sabotageMarch(o,3*H,'sol',a,30);
  assert.equal(a.gold,0);assert.deepEqual(o.routeHexes,['a','b','c','d']);assert.deepEqual(o.hexes,['b','c','d']);assert.equal(o.points[0][0],1+1/3);assert.equal(o.end,8*H);assert.equal(o.legs[0].hours,2.5);
+});
+
+for(const [engine,v] of [[L,1],[E,16],[E,17],[E,18],[E,19]])for(const type of ['transfer','return'])test('Sabotage: detected committed '+type+' against current owner, map '+v,()=>{
+ const {w,o,h,next}=fixture(engine,v,type,220,5),t=H,a=w.realms.alder;
+ a.gold=1000;
+ const pre=engine.view(w,'alder',t).orders.find(x=>x.id===o.id);
+ assert.ok(pre,'Detected hostile transfer/return must be visible');
+ assert.equal(pre.sabotageAvailable,true,'Visible committed army must be eligible regardless of original order type');
+ assert.equal(G.sabotageCost(pre.n,a.council),330);
+ assert.throws(()=>engine.apply(w,'sol','SABOTAGE',{orderId:o.id,expectedCost:330},t),/detectable/);
+ const thirdGold=w.realms.frost.gold;
+ assert.throws(()=>engine.apply(w,'frost','SABOTAGE',{orderId:o.id,expectedCost:330},t),/detectable/);
+ assert.equal(w.realms.frost.gold,thirdGold);
+ const origin=o.from,destination=o.to,identity=o.id;
+ engine.apply(w,'alder','SABOTAGE',{orderId:o.id,expectedCost:330},t);
+ assert.equal(a.gold,670);assert.equal(o.end,t+5*H);assert.equal(o.n,220);
+ assert.equal(o.type,type);assert.equal(o.from,origin);assert.equal(o.to,destination);assert.equal(o.id,identity);
+ assert.deepEqual(o.routeHexes,[h.id,next.id]);
+ assert.deepEqual(o.points[0],[h.x+(next.x-h.x)*.2,h.y+(next.y-h.y)*.2]);
+ assert.equal(engine.view(w,'sol',t).orders.find(x=>x.id===o.id).sabotage.cost,330);
+ assert.equal(engine.view(w,'alder',t).orders.find(x=>x.id===o.id).sabotageAvailable,false);
+ assert.throws(()=>engine.apply(w,'alder','SABOTAGE',{orderId:o.id,expectedCost:330},t),/already/);
+ assert.equal(a.gold,670);
 });

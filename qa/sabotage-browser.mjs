@@ -22,7 +22,7 @@ try{
   // as the Worker command endpoint. No production campaign or live clock manipulation.
   const now=Date.now(),w=E.createWorld(now-H,1234,{},16);w.raids={};const map=E.campaignMap(16),by=Object.fromEntries(map.hexes.map(h=>[h.id,h]));
   const h=map.hexes.find(h=>w.site[h.site].owner!=='alder'&&h.neighbors.some(n=>w.site[by[n].site].owner==='alder')),next=by[h.neighbors.find(n=>w.site[by[n].site].owner==='alder')];
-  const order={id:'fixture',type:'march',owner:'sol',from:h.site,to:next.site,n:101,start:now-H,end:now+3*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
+  const order={id:'fixture',type:name==='desktop'?'transfer':'return',owner:'sol',from:h.site,to:next.site,n:101,start:now-H,end:now+3*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
   w.orders.push(order);E.advance(w,now);const cache=new ProjectionCache();
   const snap=k=>({...cache.current(w,k,now,E.view).state,revision:w.revision,serverNow:now});
   const pages={};const errors=[];
