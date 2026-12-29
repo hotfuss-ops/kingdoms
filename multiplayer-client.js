@@ -60,7 +60,8 @@
     {version:76,date:'28 December 2026',changes:['Marching armies and their troop counts are smaller on the world map, making nearby cities and tiles easier to see and select. Stationed armies are unchanged.']},
     {version:77,date:'29 December 2026',changes:['Global Stats is now State of the Realm. Explore Overview, War Casualties and Chronicles of War, including the first historical entries for the original five-player invitational campaign.']},
     {version:78,date:'29 December 2026',changes:['Fixed sabotage for detected incoming enemy armies that were originally transfers or return marches. The existing price, speed penalty and one-use-per-journey limit are unchanged.']},
-    {version:79,date:'29 December 2026',changes:['All eight kingdoms now have distinctive heraldic sigils in the header, State of the Realm Overview and War Casualties.','Player names now appear beside their kingdoms in Overview instead of the separate header strip, freeing up map space.']}
+    {version:79,date:'29 December 2026',changes:['All eight kingdoms now have distinctive heraldic sigils in the header, State of the Realm Overview and War Casualties.','Player names now appear beside their kingdoms in Overview instead of the separate header strip, freeing up map space.']},
+    {version:80,date:'29 December 2026',changes:['The main menu now has a Map Generator for designing and editing terrain-only hex maps, locations and regions. Measure routes, inspect balance and save or export a draft without changing existing campaigns.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
