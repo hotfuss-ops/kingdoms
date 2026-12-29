@@ -28,7 +28,7 @@ async function fit(p,n,suffix){
  await p.screenshot({path:'qa-screenshots/atlas-'+n+'-map-'+suffix+'.png'});
 }
 async function stats(p,n,suffix){
- await p.getByRole('button',{name:'Global Stats',exact:true}).click();
+ await p.getByRole('button',{name:'State of the Realm',exact:true}).click();
  const panel=p.locator('.global-stats-panel');await panel.waitFor({state:'visible'});
  const visibleTable=await panel.locator('.global-stats-table').isVisible(),visibleCompact=await panel.locator('.global-stats-compact').isVisible();
  assert.notEqual(visibleTable,visibleCompact);

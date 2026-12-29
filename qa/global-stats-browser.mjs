@@ -40,7 +40,7 @@ try{
   await page.getByRole('button',{name:/Test Mode/}).click();
   await page.getByRole('button',{name:/3-player map/}).click();
   await page.waitForFunction(()=>!document.getElementById('gameShell').hidden);
-  await page.getByRole('button',{name:'Global Stats',exact:true}).click();
+  await page.getByRole('button',{name:'State of the Realm',exact:true}).click();
   let expected=await page.evaluate(()=>localGlobalStats());
   assert.equal(expected.length,3);assert.equal(expected.find(r=>r.realm==='sol').population,5000);
   assert.equal(expected.find(r=>r.realm==='sol').troops,400);
@@ -51,7 +51,7 @@ try{
  const w=createWorld(Date.now(),1234);
  const original=view(w,'sol',w.processedThrough);
  const page=await open(1440,900);
- await page.evaluate(snapshot=>{window.KingdomsLive.enter(snapshot,async()=>({outcome:{ok:false}}));tab('Global Stats')},original);
+ await page.evaluate(snapshot=>{window.KingdomsLive.enter(snapshot,async()=>({outcome:{ok:false}}));tab('State of the Realm')},original);
  assert.equal(await page.evaluate(()=>state.site.alder0.troops),0);
  assert.ok(original.globalStats.find(r=>r.realm==='alder').troops>0);
  await inspect(page,original.globalStats,'multiplayer');
@@ -62,5 +62,5 @@ try{
  await inspect(page,next.globalStats,'multiplayer-update');
  await page.close();
  assert.deepEqual(errors,[]);
- console.log('Global Stats desktop, mobile, classic, authoritative multiplayer and live snapshot updates passed');
+ console.log('State of the Realm desktop, mobile, classic, authoritative multiplayer and live snapshot updates passed');
 }finally{await browser.close();}
