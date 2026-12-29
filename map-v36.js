@@ -361,7 +361,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   const cfg=validateCampaignSettings(input),layout={},pops=playerPopulationSeeds(sites,cfg.startPopulation,realms),byHex=Object.fromEntries(hexes.map(h=>[h.id,h]));
   // V51: four independently drawn resource types, with no minimum of any one type.
   // Prefer existing resource positions; harbors use open-water edges.
-  for(const k of realms){
+  if(!hexes[0].nextGrid)for(const k of realms){
    const region=sites.filter(s=>s.r===k),slots=region.filter(s=>['mine','forest','harbor'].includes(s.type));
    const fixed=region.filter(s=>['town','farm','watchtower'].includes(s.type));
    const reachable=new Set(fixed.flatMap(s=>[...paths(byHex,s.hex,10).dist.keys()]));

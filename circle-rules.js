@@ -71,7 +71,14 @@
  function describe(group){const counts={};for(const m of group||[])counts[m.kind]=(counts[m.kind]||0)+1;return kinds.filter(k=>counts[k]).map(k=>counts[k]+' × '+MONSTERS[k].name).join(', ');}
  function adjacent(region,hexes,players){const player=new Set(players),by=Object.fromEntries(hexes.map(h=>[h.id,h]));return hexes.some(h=>h.region===region&&h.neighbors.some(n=>player.has(by[n]?.region)));}
  function seedGroup(site,hexes,players,random){return spawn(adjacent(site.r,hexes,players)?50:100,random);}
- function addVictory(w,sites,players,t){if(!w.victoryTarget||w.victory)return;w.vp??=Object.fromEntries([...players].map(k=>[k,0]));for(const s of sites){const k=w.site[s.id]?.owner;if(s.type==='barbarian'&&Object.hasOwn(w.vp,k))w.vp[k]++;}
+ function vpYield(w,s,players){
+  if(w.ruleset==='next-1'){
+   if(s.ancient)return 2;
+   if(s.type==='town'&&s.id===s.r+'0'&&players.has(s.r))return 1;
+  }
+  return s.type==='barbarian'?1:0;
+ }
+ function addVictory(w,sites,players,t){if(!w.victoryTarget||w.victory)return;w.vp??=Object.fromEntries([...players].map(k=>[k,0]));const realms=new Set(players);for(const s of sites){const k=w.site[s.id]?.owner;if(Object.hasOwn(w.vp,k))w.vp[k]+=vpYield(w,s,realms);}
   const biggest=Math.max(...Object.values(w.vp));if(biggest>=w.victoryTarget)w.victory={winners:Object.keys(w.vp).filter(k=>w.vp[k]===biggest),at:t,points:biggest};}
  // New-layout builder: keep immutable region geometry, terrain and all player anchors.
  // Center is the graph medoid (minimum average distance to region tiles).
@@ -101,7 +108,7 @@
    if(!best)throw Error('Unable to allocate central Circle in '+k);
    chosen=best.current;plans.set(k,chosen.map(s=>s.id));}
    const center=chosen[0];
-   for(const s of region){if(s.type!=='land')layout[s.id]={type:'land',name:'Open land',r:k,neutralResource:false,border:null};}
+   for(const s of region){if(!s.ancient&&s.type!=='land')layout[s.id]={type:'land',name:'Open land',r:k,neutralResource:false,border:null};}
    layout[center.id]={type:'barbarian',name:regions[k].name+' Circle of Power',r:k,neutralResource:false,border:null};
    const names={mine:'Mine',harbor:'Harbor',forest:'Logging Camp',farm:'Pasture'},counts={};
    for(let i=1;i<chosen.length;i++){const s=chosen[i];if(i===1||i===3){const village=i===1;pops[s.id]=village?900:400;layout[s.id]={type:'town',name:regions[k].name+(village?' Village':' Settlement'),r:k,neutralResource:false,border:null};}
@@ -110,5 +117,5 @@
  }
  // The new maps use the same validated geography/art and different persisted named sites.
  if(root.KingdomsRealmAtlas)for(let v=16;v<=19;v++){const base=root.KingdomsRealmAtlas[v-4];root.KingdomsRealmAtlas[v]={...base,circleRules:true,sites:base.sites.map(s=>({...s})),hexes:base.hexes.map(h=>({...h,neighbors:[...h.neighbors]}))};}
- root.KingdomsCircles=Object.freeze({MONSTERS,enabled,target,total,spawn,reinforce,survivors,split,reinforcement,describe,dominant,adjacent,seedGroup,addVictory,neutralLayout});
+ root.KingdomsCircles=Object.freeze({MONSTERS,enabled,target,total,spawn,reinforce,survivors,split,reinforcement,describe,dominant,adjacent,seedGroup,vpYield,addVictory,neutralLayout});
 })(globalThis);

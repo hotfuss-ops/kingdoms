@@ -59,5 +59,6 @@ for(let v=16;v<=23;v++){
   });
   maxSpread=Math.max(maxSpread,Math.max(...counts)-Math.min(...counts));
  }
+ assert.equal(split,0);assert(maxSpread<=5);
  console.log('pressure',maxSpread,split)
 }

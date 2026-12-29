@@ -44,3 +44,23 @@ test('battle captures both modifier sets at resolution',()=>{
  assert.equal(b.review.att.warmaster,1);
  assert.deepEqual(b.review,w.realms.mire.reports.find(r=>r.battle).battle.review);
 });
+test('fixed starting economy, one extra central objective and VP ownership across all seats',()=>{
+ for(let v=20;v<=23;v++){
+  const m=E.campaignMap(v),w=E.createWorld(0,1234,{},v,1500,'next-1'),sites=m.sites.map(s=>({...s,...w.layout[s.id]}));
+  const city=sites.find(s=>s.ancient);
+  assert.equal(city.hex,m.centerHex);assert.equal(city.type,'barbarian');
+  assert.equal(sites.filter(s=>s.type==='barbarian').length,Object.keys(m.regions).length-m.playerKeys.length+1);
+  assert.equal(w.site[city.id].troops,100);
+  for(const k of m.playerKeys){
+   const named=sites.filter(s=>s.r===k&&s.type!=='land');
+   assert.equal(named.length,10);
+   for(const t of ['mine','forest','harbor','farm'])assert.equal(named.filter(s=>s.type===t).length,1);
+   assert(m.hexes.find(h=>h.id===named.find(s=>s.type==='harbor').hex).neighbors.length<6);
+  }
+  E.advance(w,E.H);for(const k of m.playerKeys)assert.equal(w.vp[k],1);
+  w.site[city.id].owner='sol';w.site.alder0.owner='sol';
+  E.advance(w,2*E.H);assert.equal(w.vp.sol,5);assert.equal(w.vp.alder,1);
+  w.site[city.id].owner='frost';E.advance(w,3*E.H);assert.equal(w.vp.sol,7);assert.equal(w.vp.frost,5);
+ }
+ const old=world(false);E.advance(old,E.H);assert.equal(old.vp.sol,0);
+});

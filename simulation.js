@@ -49,11 +49,13 @@
      if(n){a.def+=n;if(a.monsters)a.monsters.push(...M.reinforce(a.monsters,n));}
     }
    }
-   if(w.victoryTarget&&w.vp){for(const s of Object.values(ctx.sites))if(s.type==='barbarian'&&ctx.players.includes(w.site[s.id].owner))w.vp[w.site[s.id].owner]=(w.vp[w.site[s.id].owner]||0)+1;}
+   if(w.ruleset==='next-1')M.addVictory(w,Object.values(ctx.sites),ctx.players,at);
+   else if(w.victoryTarget&&w.vp){for(const s of Object.values(ctx.sites))if(s.type==='barbarian'&&ctx.players.includes(w.site[s.id].owner))w.vp[w.site[s.id].owner]=(w.vp[w.site[s.id].owner]||0)+1;}
   }
   // Existing orders may start before the frozen snapshot; their timed paths stay intact.
   let steps=0;
   while(steps++<1500){
+   if(w.ruleset==='next-1'&&w.victory)break;
    const order=w.orders.filter(o=>o.end>=cursor).sort((a,b)=>a.end-b.end)[0];
    const attackOrders=w.orders.filter(o=>o.type==='march'||o.type==='enemy'&&!o.raid&&(!o.movementType||o.movementType==='march')).map(o=>({...o,type:'march',owner:owner(o)}));
    const meet=G.nextEncounter(attackOrders,cursor);

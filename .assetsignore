@@ -24,3 +24,7 @@
 !/assets/*.webp
 !/assets/*.png
 
+!/next-ui.js
+!/next-rules.js
+!/next-maps.js
+!/next.css
