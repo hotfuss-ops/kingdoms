@@ -1,0 +1,49 @@
+/* Development rules shared by Test Mode and the authoritative server. */
+(() => {
+ const G=globalThis.KingdomsV36;
+ const palette={sol:'#ffda35',alder:'#ed424f',frost:'#76dcff',azure:'#3156d3',gild:'#ff8226',mire:'#28ac50',raven:'#a653cf',iron:'#673e32'};
+ const active=w=>w?.ruleset==='next-1';
+ function travel(h){
+  if(['mountain','water','lake','sea'].includes(h.terrain))return Infinity;
+  return G.isRiver(h)||['hill','hills'].includes(h.terrain)?3:h.terrain==='forest'?2.5:2;
+ }
+ // Minimize travel hours under a hard step budget. A cheaper prefix may use
+ // more steps, so keep a separate frontier for every remaining step count.
+ function fastest(by,a,b,limit){
+  const reverse=a>b;if(reverse)[a,b]=[b,a];
+  let front=new Map([[a,{cost:0,path:[a]}]]),best;
+  for(let i=0;i<limit&&front.size;i++){
+   const next=new Map();
+   for(const [id,p] of front)for(const n of by[id].neighbors.slice().sort()){
+    const cost=p.cost+travel(by[n]);
+    if(cost>=(best?.cost??Infinity)||cost>=(next.get(n)?.cost??Infinity))continue;
+    const candidate={cost,path:p.path.concat(n)};
+    if(n===b)best=candidate;else next.set(n,candidate);
+   }
+   front=next;
+  }
+  return !best?null:reverse?best.path.reverse():best.path;
+ }
+ function modifiers(warfare,council,food,demand){
+  const provisions=food==null?0:G.provisioning(food,demand).attack,warmaster=G.warmasterAttack(council||{seats:{}});
+  return {warfare,warmaster,provisions,total:warfare+warmaster+provisions};
+ }
+ function review(a,d,att,def,fort=0,tower=false){
+  return {att,def,fort,tower,...G.battleDamage(a,d,att.total,def.total,fort,tower)};
+ }
+ function sample(w,at,realms,stats,troops){
+  const keys=[...realms],kills=stats.kills,rows=w.militaryHistory??=[];
+  const data=Object.fromEntries(keys.map(k=>[k,[troops(k),keys.reduce((s,j)=>s+kills[k][j],0),keys.reduce((s,j)=>s+kills[j][k],0)]]));
+  if(rows.at(-1)?.at===at)rows.pop();
+  rows.push({at,data});if(rows.length>19)rows.shift();
+ }
+ function undo(w,order,k,now){
+  if(!active(w)||!order||!['march','transfer'].includes(order.type)||order.owner!==k||
+     !Number.isSafeInteger(order.undoUntil)||now>=order.undoUntil||now>=order.end||w.victory)throw Error('This order can no longer be cancelled.');
+  const source=w.site[order.from];
+  if(source.owner!==k)throw Error('The original garrison has fallen.');
+  source.troops+=order.n;
+  w.orders.splice(w.orders.indexOf(order),1);
+ }
+ globalThis.KingdomsNext={active,travel,fastest,modifiers,review,sample,undo,palette};
+})();

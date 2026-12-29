@@ -1,0 +1,108 @@
+/* The host game provides state, map helpers and the existing report dialog. */
+function nextGame(){return KingdomsNext.active(state)}
+function localSample(t){
+ KingdomsNext.sample(state,t,playerRealms,KingdomsGlobalStats.ensureWarStats(state,playerRealms,regions,[state.reports]),localArmyCount);
+ state.nextSample=t+4*H;
+}
+function localReview(a,d,att,def,t,s,extra=0){
+ if(!nextGame())return;
+ function side(k,attack){
+  const warfare=playerRealms.has(k)?k===myRealm?researchLevel('warfare'):0:neutralLevel(t);
+  const warmaster=k===myRealm?KingdomsV36.warmasterAttack(state.council):0;
+  const total=combatStrength(k,t,attack,attack?extra:0);
+  return {warfare,warmaster,total,provisions:total-warfare-warmaster};
+ }
+ return KingdomsNext.review(a,d,side(att,true),side(def,false),s?fortificationLevel(s):0,s?.type==='watchtower');
+}
+function nextChronicle(now){
+ for(const [id,battle] of [['battleReports',true],['reports',false]]){
+  const el=$(id),head=el.previousElementSibling;
+  if(!head.querySelector('button')){
+   const button=document.createElement('button');button.textContent=head.textContent;
+   button.setAttribute('aria-expanded','true');button.setAttribute('aria-controls',id);
+   button.onclick=()=>{el.hidden=!el.hidden;button.setAttribute('aria-expanded',String(!el.hidden))};
+   head.replaceChildren(button);
+  }
+  const events=state.reports.filter(r=>!!r.battle===battle&&r.t>now-24*H&&r.t<=now&&
+   (battle||!(/footmen dispatched|footmen continued|troops reinforced|footmen reinforced/i.test(r.msg))));
+  const html=reportRows(events);
+  if(el.dataset.rendered!==html)el.innerHTML=el.dataset.rendered=html;
+ }
+}
+function nextReport(r){
+ const b=r.battle,v=reportVictor(r),ref=chronicleReference(r);
+ const hex=b?.site||ref.site||state.orders.find(o=>o.id===ref.order)?.to||myRealm+'0';
+ $('reportTitle').textContent=v&&!v.aborted?v.name+' Victory':b?'No battle fought':'Royal news & alerts';
+ const review=b?.review;
+ let html='<p>'+esc(r.msg)+'</p>';
+ if(b){
+  const rows=[[b.attacker,'',b.defender],[b.a,'Starting strength',b.d]];
+  if(review){
+   const {att,def,armySizeA,armySizeD,attDamage,defDamage,armor,tower,fort}=review;
+   rows.push([armySizeA,'Army Size',armySizeD],[att.warfare,'Warfare',def.warfare],
+    [att.provisions,'Provisions',def.provisions],[att.warmaster,'Warmaster',def.warmaster],
+    [armySizeA+att.total,'Attack before defense',armySizeD+def.total],
+    [0,tower?'Watchtower':'Fortifications',armor],[attDamage,'Damage per strike',defDamage]);
+  }
+  rows.push([b.al,'Lost',b.dl],[b.as,'Survivors',b.ds]);
+  html='<section class="battle-preview">'+rows.map(([a,title,d])=>'<div class="battle-columns"><b>'+esc(String(a))+'</b><small>'+title+'</small><b>'+esc(String(d))+'</b></div>').join('')+'</section>'+
+   '<p>'+esc(b.gain||'')+' · '+esc(b.army||b.retreat||'')+'</p>'+
+   (Object.keys(b.delta||{}).length?table(['Hourly change','Net'],Object.entries(b.delta).map(([k,n])=>[esc(k),sign(n)])):'');
+ }
+ const site=byId(hex);
+ $('reportBody').innerHTML=html+'<p class="muted">'+esc(site.name)+' · '+new Date(r.t).toISOString().slice(0,16).replace('T',' ')+' UTC</p><button class="action">Show hex on map</button>';
+ $('reportBody').querySelector('button.action').onclick=()=>{closeReport();visitSite(hex)};
+ $('battleModal').showModal();
+}
+function undoMarch(id){
+ if(multiplayerRunning)return multiAction('CANCEL_MARCH',{orderId:id});
+ process();const o=state.orders.find(o=>o.id===id);
+ try{KingdomsNext.undo(state,o,myRealm,world());save();render();update();notify('Troops returned to their garrison.')}
+ catch(e){notify(e.message)}
+}
+function marchColumn(o){
+ const {forecasts}=armyArrivalForecast(o),f=forecasts.get(o.id),second=o.waypointPreview?.forecast||forecasts.get(forecasts.waypoints?.get(o.id)?.id);
+ const battle=[f,second].some(x=>['battle','encounter'].includes(x?.kind));
+ const report=battle?'<button class="field-waypoint" onclick="armyInfo(\''+esc(o.id)+'\')">View report</button>':'–';
+ return '<span>'+report+(o.undoUntil>world()&&!state.victory?'<button class="action secondary" data-undo="'+o.undoUntil+'" onclick="undoMarch(\''+esc(o.id)+'\')">Cancel march</button>':'')+'</span>';
+}
+function incomeLines(key){
+ const e=economy(),palaces=own().filter(hasPalace).length;
+ const trade=towns().reduce((n,s)=>n+buildingOutput('tradepost',state.site[s.id].b.tradepost),0);
+ const entries={
+ gold:[['Palaces',5*palaces],['Trading posts',trade],['Mines',e.mines*R('mine')],['Logging camps',e.forests*R('forestGold')],['Ports',e.harbors*R('harbor')],['Innovations',e.goldResearch],['Treasurer',e.goldCouncil],['Upkeep',-e.upkeep],['Net gold',e.gold-e.upkeep]],
+ food:[['Base food',e.royalFood],['Palaces',200*palaces],['Granaries',buildingOutput('granary',e.granary)],['Pastures',e.farms*R('farm')],['Provisioning',e.foodResearch],['Royal Steward',e.foodCouncil],['Produced',e.food],['Civilians',-e.civilianFood],['Army',-e.armyFood],['Balance',e.food-e.consume]],
+ innovations:[['Academies',e.innovations-e.councilInnovation],['Lore Master',e.councilInnovation],['Knowledge',e.innovations]]
+ };
+ return entries[key].map(([label,n])=>'<span>'+label+' <b>'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+'</b></span>').join('');
+}
+function incomeDialog(key){
+ $('reportTitle').textContent='Hourly '+(key==='innovations'?'knowledge':key);
+ $('reportBody').innerHTML='<div class="income-lines">'+incomeLines(key)+'</div>';
+ $('battleModal').showModal();
+}
+let historyMetric=0;
+function militaryChart(){
+ const keys=[...playerRealms],stats=multiplayerRunning?multiGlobalStats:localGlobalStats();
+ const latest={};const kills=state.warStats.kills;
+ for(const k of keys)latest[k]=[stats.find(x=>x.realm===k)?.troops??0,keys.reduce((s,j)=>s+kills[k][j],0),keys.reduce((s,j)=>s+kills[j][k],0)];
+ const now=world(),rows=state.militaryHistory.filter(x=>x.at>=now-72*H&&x.at<now).concat({at:now,data:latest});
+ const peak=Math.max(1,...rows.flatMap(r=>keys.map(k=>r.data[k][historyMetric])));
+ const x=t=>40+540*(t-now+72*H)/(72*H),y=n=>158-145*n/peak;
+ const points=k=>rows.map(r=>x(r.at)+','+y(r.data[k][historyMetric])).join(' ');
+ const label=r=>new Date(r.at).toISOString().slice(5,16).replace('T',' ')+' UTC';
+ const read=r=>'<strong>'+label(r)+'</strong><div class="trend-values">'+keys.map(k=>'<span><i style="background:'+colors[k]+'"></i>'+esc(regions[k].name)+' <b>'+fmt(r.data[k][historyMetric])+'</b></span>').join('')+'</div>';
+ window.selectMilitaryTime=value=>{
+  const r=rows.reduce((a,b)=>Math.abs(x(a.at)-value)<Math.abs(x(b.at)-value)?a:b);
+  $('trendRead').innerHTML=read(r);$('trendCursor').setAttribute('transform','translate('+x(r.at)+' 0)');
+ };
+ return '<section class="trend"><h3>Military history · 72 hours</h3>'+['Army size','Kills','Losses'].map((m,i)=>'<button class="action secondary" aria-pressed="'+(i===historyMetric)+'" onclick="historyMetric='+i+';render()">'+m+'</button>').join('')+
+ '<svg viewBox="0 0 600 184" onpointerdown="this.setPointerCapture(event.pointerId);selectMilitaryTime((event.clientX-this.getBoundingClientRect().left)*600/this.clientWidth)" onpointermove="if(event.buttons)selectMilitaryTime((event.clientX-this.getBoundingClientRect().left)*600/this.clientWidth)">'+
+ '<path d="M40 13H580M40 85H580M40 158H580" stroke="#57605b" fill="none"/><g fill="#e0cd9d" font-size="12"><text x="0" y="16">'+peak+'</text><text x="40" y="178">−72h</text><text x="310" y="178">−36h</text><text x="550" y="178">Now</text></g>'+
+ keys.map(k=>'<polyline fill="none" stroke="'+colors[k]+'" stroke-width="3" points="'+points(k)+'"/><circle fill="'+colors[k]+'" cx="580" cy="'+y(latest[k][historyMetric])+'" r="4"/>').join('')+
+ '<path id="trendCursor" transform="translate(580 0)" d="M0 5V161" stroke="#fff" stroke-dasharray="4 3"/></svg><div id="trendRead">'+read(rows.at(-1))+'</div><small>Drag to inspect four-hour samples. Kills and losses are cumulative against player kingdoms.</small></section>';
+}
+function draftTerrain(){
+ const fill={grassland:'#d7ca86',mountain:'#474849',forest:'#428358',hill:'#ad7650',river:'#4299bc'};
+ return '<rect width="2400" height="1800" fill="#204b62"/>'+hexes.map(h=>'<polygon points="'+hexVertices(h).map(p=>p.join(',')).join(' ')+'" fill="'+fill[h.terrain]+'" stroke="#433e32" stroke-width=".8" pointer-events="none"/>').join('');
+}

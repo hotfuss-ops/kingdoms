@@ -1,0 +1,37 @@
+name: Next isolated preview
+on:
+  push:
+    branches: [kingdoms-next]
+    paths-ignore: ['docs/**', 'AGENTS.md']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm install --no-save --no-package-lock wrangler playwright
+          npx playwright install chromium
+      - name: Local campaigns and desktop and mobile
+        run: |
+          mkdir -p qa-screenshots
+          npx wrangler dev --config multiplayer/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/next-preview >/tmp/worker.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi; sleep 1; done
+          node qa/next/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: next-screens
+          path: qa-screenshots
+      - if: always()
+        run: node --test multiplayer/*.test.mjs qa/*.test.mjs qa/next/*.test.mjs
+      - if: always()
+        run: node qa/next/grid.mjs

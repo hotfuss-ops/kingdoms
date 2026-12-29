@@ -1,13 +1,13 @@
 /* Multiplayer lobby client. No local gameplay simulation is started here. */
 (() => {
   'use strict';
-  const WORKER = 'https://kingdoms.swkraths89.workers.dev';
+  const WORKER = location.origin;
   const API = location.origin===WORKER?'':WORKER;
   const KEY = 'kingdoms-multiplayer-sessions-v1';
   const JOIN_KEY='kingdoms-pending-join-v1';
   const pendingJoins=new Map();
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere',azure:'Azure Collegium',gild:'Gilded League',mire:'Mirefen',raven:'Ravenhold',iron:'Ironcrest'};
-  const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player'};
+  const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player',20:'3-player',21:'5-player',22:'6-player',23:'8-player'};
   function campaignPreview(version){
     const preview=el('img','','campaign-preview');
     preview.alt='';
@@ -18,10 +18,10 @@
     return preview;
   }
   function updatePreview(preview,version){
-    const players=parseInt(mapLabel[version],10);
+    preview.hidden=Number(version)>=20;if(preview.hidden)return;const players=parseInt(mapLabel[version],10);
     preview.src=[5,6,8].includes(players)?'assets/map-realm-'+players+'-ink.webp':'assets/map.jpg';
   }
-  const newMaps=[16,17,18,19];
+  const newMaps=[20,21,22,23];
   const availableKingdoms=lobby=>Array.isArray(lobby?.kingdoms)?lobby.kingdoms:['sol','alder','frost'];
   const maxPlayers=lobby=>lobby?.maxPlayers??3;
   const campaignTitle=lobby=>lobby?.campaignName||(lobby?.invitation?.code?'Campaign '+lobby.invitation.code:'Campaign '+(lobby?.id||'').slice(0,8));
@@ -61,7 +61,9 @@
     {version:77,date:'29 December 2026',changes:['Global Stats is now State of the Realm. Explore Overview, War Casualties and Chronicles of War, including the first historical entries for the original five-player invitational campaign.']},
     {version:78,date:'29 December 2026',changes:['Fixed sabotage for detected incoming enemy armies that were originally transfers or return marches. The existing price, speed penalty and one-use-per-journey limit are unchanged.']},
     {version:79,date:'29 December 2026',changes:['All eight kingdoms now have distinctive heraldic sigils in the header, State of the Realm Overview and War Casualties.','Player names now appear beside their kingdoms in Overview instead of the separate header strip, freeing up map space.']},
-    {version:80,date:'29 December 2026',changes:['The main menu now has a Map Generator for designing and editing terrain-only hex maps, locations and regions. Measure routes, inspect balance and save or export a draft without changing existing campaigns.']}
+    {version:80,date:'29 December 2026',changes:['The main menu now has a Map Generator for designing and editing terrain-only hex maps, locations and regions. Measure routes, inspect balance and save or export a draft without changing existing campaigns.']},
+    {version:81,date:'29 December 2026',changes:['Fixed an intermittent problem where detected armies could not be sabotaged after server restarts. Army references now survive restarts; outdated references refresh safely without charging gold. Existing sabotage costs, effects and detection rules are unchanged.']},
+    {version:82,date:'29 December 2026',changes:['Next preview only. Start at Warfare 0. Cancel a new army dispatch from Army within one minute.','Check hourly income, battle modifiers, upcoming fights and three military history charts.','Explore four draft maps with impassable mountains, three-hour hills and balanced shared frontiers.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){

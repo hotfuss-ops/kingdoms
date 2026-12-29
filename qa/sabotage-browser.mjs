@@ -14,7 +14,7 @@ try {
  await request(path+'/claim',{kingdom:'sol'},token);await request(path+'/start',{},token);
  const command=(kind,payload)=>request(path+'/actions',{commandId:crypto.randomUUID(),kind,payload,economyVersion:57,mapVersion:16},token);
  const appointed=await command('COUNCIL',{role:'shadows',id:'aldric'});assert.equal(appointed.outcome.ok,true);assert.equal(appointed.state.council.seats.shadows,'aldric');
- const denied=await command('SABOTAGE',{orderId:'forged-foreign-order',expectedCost:1});assert.equal(denied.outcome.ok,false);assert.match(denied.outcome.message,/detectable/);
+ const denied=await command('SABOTAGE',{orderId:'forged-foreign-order',expectedCost:1});assert.equal(denied.outcome.ok,false);assert.match(denied.outcome.message,/reference expired/);
 } finally {await request(path+'/delete',{confirm:gid},token);}
 try{
  for(const [name,viewport] of [['desktop',{width:1440,height:1000}],['mobile',{width:390,height:844}]]){
@@ -23,7 +23,7 @@ try{
   const now=Date.now(),w=E.createWorld(now-H,1234,{},16);w.raids={};const map=E.campaignMap(16),by=Object.fromEntries(map.hexes.map(h=>[h.id,h]));
   const named=map.sites.map(s=>({...s,...w.layout?.[s.id]})).find(s=>s.type!=='land'&&w.site[s.id].owner==='alder'&&by[s.hex].neighbors.length),next=by[named.hex],h=by[next.neighbors[0]];
   const order={id:'fixture',type:name==='desktop'?'transfer':'return',owner:'sol',from:h.site,to:next.site,n:101,start:now-H,end:now+3*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
-  w.orders.push(order);E.advance(w,now);assert.ok(E.view(w,'alder',now).orders.some(o=>o.id===order.id&&o.sabotageAvailable),'Test army must be detected and eligible before mounting browser');const cache=new ProjectionCache();
+  w.orders.push(order);E.advance(w,now);assert.ok(E.view(w,'alder',now).orders.some(o=>o.id===order.id&&o.sabotageAvailable),'Test army must be detected and eligible before mounting browser');const persisted=new Map(),storage={load:k=>JSON.parse(persisted.get(k)||'[]'),save:(k,ids)=>persisted.set(k,JSON.stringify(ids))};let cache=new ProjectionCache(undefined,storage);
   const snap=k=>({...cache.current(w,k,now,E.view).state,revision:w.revision,serverNow:now});
   const pages={};const errors=[];
   for(const k of ['alder','sol']){
@@ -39,6 +39,8 @@ try{
   await defender.locator('#advisor-shadows:visible,#advisor-mobile-shadows:visible').first().click();await defender.locator('#councilConfirmModal button').last().click();await defender.waitForFunction(()=>state.council.seats.shadows==='aldric');
   await defender.evaluate(()=>tab('Intrigue'));assert.match(await defender.locator('.intel-cost').innerText(),/75.75/);
   const gold=w.realms.alder.gold;await defender.screenshot({path:'qa-screenshots/sabotage-before-'+name+'.png'});
+  // Simulate eviction after the browser has drawn the detected order.
+  cache=new ProjectionCache(undefined,storage);
   defender.once('dialog',d=>d.accept());await defender.getByRole('button',{name:'Sabotage',exact:true}).click();
   await defender.waitForFunction(()=>state.orders.some(o=>o.sabotage));
   assert.equal(w.realms.alder.gold,gold-75.75);assert.equal(order.end,now+3.75*H);

@@ -1,5 +1,5 @@
 {
-  "name": "kingdoms",
+  "name": "kingdoms-next-preview",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-12",
   "durable_objects": {
@@ -19,10 +19,11 @@
     }
   ],
   "vars": {
-    "FRONTEND_ORIGIN": "https://hotfuss-ops.github.io",
+    "FRONTEND_ORIGIN": "http://localhost:8787",
+    "NEXT_PREVIEW": "true",
     "GAMEPLAY_ENABLED": "true"
   },
-  "workers_dev": true,
+  "workers_dev": false,
   "assets": {
     "directory": "..",
     "binding": "ASSETS",
