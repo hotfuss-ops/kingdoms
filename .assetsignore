@@ -4,6 +4,9 @@
 !/styles.css
 !/atlas.css
 !/game.js
+!/map-editor-core.js
+!/map-editor.js
+!/map-editor.css
 !/simulation.js
 !/map-v36.js
 !/map-six.js

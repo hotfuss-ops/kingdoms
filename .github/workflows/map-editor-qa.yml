@@ -1,0 +1,76 @@
+name: V80 Map Generator QA
+on:
+  push:
+    branches: [qa/v80-map-generator, main]
+    paths:
+      - index.html
+      - map-editor-core.js
+      - map-editor.js
+      - map-editor.css
+      - map-v36.js
+      - map-realm.js
+      - map-symmetric.js
+      - circle-rules.js
+      - multiplayer-client.js
+      - multiplayer/worker.mjs
+      - qa/map-editor.test.mjs
+      - qa/map-editor-browser.mjs
+      - .assetsignore
+      - .github/workflows/map-editor-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --test multiplayer/*.test.mjs qa/*.test.mjs
+          node --check map-editor-core.js
+          node --check map-editor.js
+          node --check multiplayer-client.js
+          node --check multiplayer/worker.mjs
+          sha256sum -c assets/SHA256SUMS
+      - run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium
+      - name: Desktop and mobile map editor
+        run: |
+          python -m http.server 8787 --bind 127.0.0.1 >/tmp/map-editor-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..20}; do if curl -fsS http://127.0.0.1:8787 >/dev/null 2>&1; then break; fi; sleep 1; done
+          node qa/map-editor-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v80-map-editor-screens
+          path: qa-screenshots
+          if-no-files-found: warn
+  production:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify published map editor, read-only
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          const worker='https://kingdoms.swkraths89.workers.dev',pages='https://hotfuss-ops.github.io/kingdoms';
+          for(let attempt=0;;attempt++){
+            try{
+              const response=await fetch(worker+'/api/health?qa='+Date.now());assert.ok(response.ok);
+              const h=await response.json();assert.equal(h.mapGeneratorVersion,1);assert.equal(h.kingdomSigilsVersion,1);assert.equal(h.patchNotesVersion,1);
+              for(const host of [worker,pages])for(const path of ['index.html','map-editor-core.js','map-editor.js','map-editor.css','multiplayer-client.js']){
+                const r=await fetch(host+'/'+path+'?qa='+Date.now());assert.ok(r.ok,host+'/'+path);
+                assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(path),host+'/'+path);
+              }
+              console.log('V80 health and exact editor assets verified on both hosts');break;
+            }catch(e){if(attempt>=25)throw e;console.log('Deployment pending, retry',attempt,e.message.slice(0,200));await delay(20000);}
+          }
+          JS
