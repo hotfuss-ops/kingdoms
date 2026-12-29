@@ -402,12 +402,19 @@ function renderGameOverview(){
  </section>`;
 }
 let globalStatsMode='overview',warExpanded=null;
+const kingdomSigilKeys=new Set(['sol','alder','frost','mire','gild','azure','raven','iron']);
+let campaignPlayerNames=new Map();
+function kingdomSigilPath(k){return kingdomSigilKeys.has(k)?'assets/sigil-'+k+'.webp':'';}
+function kingdomLabel(k,includePlayer=false){
+ const path=kingdomSigilPath(k),name=includePlayer?campaignPlayerNames.get(k):null;
+ return '<span class="kingdom-label">'+(path?'<img class="kingdom-sigil" src="'+path+'" width="20" height="25" alt="" aria-hidden="true">':'')+'<span class="kingdom-label-text">'+esc(regions[k].name)+(name?' <span class="kingdom-player-name">('+esc(name)+')</span>':'')+'</span></span>';
+}
 function setGlobalStatsMode(mode){globalStatsMode=['war','chronicles'].includes(mode)?mode:'overview';render();}
 function toggleWarRealm(realm){warExpanded=warExpanded===realm?null:realm;render();}
 function renderWarStatus(){
  const stats=multiplayerRunning?state.warStats:KingdomsGlobalStats.warStatsFor(state,playerRealms,regions,[state.reports]);
  if(!KingdomsGlobalStats.validWarStats(stats,playerRealms))return '<section class="panel pad global-stats-panel"><p class="muted">War statistics will appear once the campaign server updates.</p></section>';
- const keys=[...playerRealms],kills=stats.kills,realmLabel=k=>'<span class="global-realm-dot realm-shield" style="--realm-color:'+colors[k]+'"></span><span>'+esc(regions[k].name)+'</span>';
+ const keys=[...playerRealms],kills=stats.kills,realmLabel=k=>kingdomLabel(k);
  return '<section class="panel pad global-stats-panel war-stats-panel"><div class="war-summary-head"><span>Kingdom</span><span>Killed</span><span>Lost</span></div>'+keys.map(k=>{
   const opened=warExpanded===k,totalKills=keys.reduce((n,d)=>n+kills[k][d],0),totalLost=keys.reduce((n,a)=>n+kills[a][k],0);
   return '<button type="button" class="war-summary-row" data-war-realm="'+k+'" aria-expanded="'+opened+'" onclick="toggleWarRealm(\''+k+'\')"><span class="war-realm">'+realmLabel(k)+' <span class="war-caret" aria-hidden="true">'+(opened?'▾':'▸')+'</span></span><b data-war-stat="kills">'+fmt(totalKills)+'</b><b data-war-stat="losses">'+fmt(totalLost)+'</b></button>'+(opened?'<div class="war-opponents" aria-label="Opponent breakdown for '+esc(regions[k].name)+'">'+keys.filter(d=>d!==k).map(d=>'<div class="war-opponent-row" data-war-opponent="'+d+'"><span class="war-realm">'+realmLabel(d)+'</span><span data-war-stat="kills">'+fmt(kills[k][d])+'</span><span data-war-stat="losses">'+fmt(kills[d][k])+'</span></div>').join('')+'</div>':'');
@@ -426,7 +433,7 @@ function renderGlobalStats(){
  const source=multiplayerRunning?multiGlobalStats:localGlobalStats();
  if(!Array.isArray(source))return nav+'<section class="panel pad global-stats-panel"><p class="muted">Global statistics will appear once the campaign server updates. No hidden values are estimated.</p></section>';
  const rows=[...playerRealms].map(realm=>source.find(row=>row.realm===realm)).filter(Boolean).map(row=>({...row,vp:state.vp?.[row.realm]??0,circles:sites.filter(s=>s.type==='barbarian'&&state.site[s.id].owner===row.realm).length}));const fields=circleMode()?[['vp','crown','Victory points','Accumulated victory points'],['circles','crown','Circles of Power','Each awards one VP per hourly tick'],...globalStatFields]:globalStatFields;
- const realmLabel=row=>'<span class="global-realm-dot realm-shield" style="--realm-color:'+colors[row.realm]+'"></span><span>'+esc(regions[row.realm].name)+'</span>';
+ const realmLabel=row=>kingdomLabel(row.realm,true);
  return nav+'<section class="panel pad global-stats-panel'+(expandedMap()?' six-stats':'')+'"><table class="global-stats-table" aria-label="Global kingdom statistics"><thead><tr><th scope="col">Metric</th>'+rows.map(row=>'<th scope="col" data-realm="'+row.realm+'">'+realmLabel(row)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([key,icon,label,detail])=>'<tr><th scope="row" title="'+detail+'"><span class="global-stat-name">'+metricIcon(icon)+'<span>'+label+'</span></span></th>'+rows.map(row=>'<td data-realm="'+row.realm+'" data-stat="'+key+'">'+globalStatValue(row[key],key)+'</td>').join('')+'</tr>').join('')+'</tbody></table><div class="global-stats-compact">'+rows.map(row=>'<div class="global-realm-row" data-realm="'+row.realm+'"><h3>'+realmLabel(row)+'</h3>'+fields.map(([key,icon,label,detail])=>'<div class="global-stat-line" title="'+detail+'"><span class="global-stat-name">'+metricIcon(icon)+'<span>'+label+'</span></span><b data-stat="'+key+'">'+globalStatValue(row[key],key)+'</b></div>').join('')+'</div>').join('')+'</div></section>';
 }
 function localArmyCount(k){return KingdomsV36.armyCount({owner:k,sites,siteState:state.site,orders:state.orders,reserve:state.retreats?.[k]||0,troopsAt:v=>v.owner===myRealm?v.troops:v.def,orderOwner:o=>o.owner||myRealm});}
@@ -836,7 +843,7 @@ function resetTestView(){
 function enterTest(v){
  switchMap(v.state.mapVersion);const restored=TestSaves.restore(v);
  state=KingdomsV36.foodLocal(KingdomsV36.goldLocal(restored.state,restored.rules.startTimber??740,restored.rules.startGold??2480));state.mapVersion=mapVersion;applyCampaignLayout(state.layout||{});KingdomsV36.migrateSettlements(state,sites);KingdomsV36.migrateInnovations(state);if(state.pressureVersion!==1)repaintLocalTerritory();for(const a of Object.values(state.site))a.b.fortification??=0;rules={...DEFAULT_RULES,...KingdomsV36.populationRules(restored.rules)};rules.logisticsBase=Math.min(8,rules.logisticsBase??8);formulas={...DEFAULT_FORMULAS,...Object.fromEntries(Object.entries(restored.formulas).filter(([k])=>Object.hasOwn(DEFAULT_FORMULAS,k)))};if(formulas.research==='factor * (level + 1)')formulas.research=DEFAULT_FORMULAS.research;refreshRules();
- myRealm='sol';multiplayerRunning=false;multiDispatch=null;multiIncome=null;multiGlobalStats=null;gameModeUI(false);activeTestSave=v;testRunning=true;resetTestView();
+ myRealm='sol';multiplayerRunning=false;multiDispatch=null;multiIncome=null;multiGlobalStats=null;campaignPlayerNames.clear();gameModeUI(false);activeTestSave=v;testRunning=true;resetTestView();
  $('mainMenu').hidden=true;$('gameShell').hidden=false;
  document.title='Kingdoms · Test Mode';seedIncomingRaid();tab(strategyLayout?'World Map':'Kingdom');save();
 }
@@ -858,7 +865,7 @@ async function startTest(version=2){
 function openMainMenu(){
  if(simulation)closeSimulation();if($('armyInfoModal')?.open)$('armyInfoModal').close();armyInfoSelection=null;
  cancelCouncilConfirmation();
- if(multiplayerRunning){multiplayerRunning=false;multiDispatch=null;multiIncome=null;multiGlobalStats=null;myRealm='sol';window.Multiplayer?.leaveGame();gameModeUI(false);}
+ if(multiplayerRunning){multiplayerRunning=false;multiDispatch=null;multiIncome=null;multiGlobalStats=null;campaignPlayerNames.clear();myRealm='sol';window.Multiplayer?.leaveGame();gameModeUI(false);}
  if(testRunning){process();if(!save()&&!confirm('Browser autosave failed. Return to the menu anyway? Download a save first to keep your progress.'))return;}
  testRunning=false;activeTestSave=null;
  if($('battleModal').open)$('battleModal').close();
@@ -929,6 +936,7 @@ function troopLabel(s){return troopHidden(s)?'Unknown':fmt(stationedTroops(s));}
 function gameModeUI(multi){
  applyStrategyLayout();syncNav(multi);
  const title=document.querySelector('.brand h1');if(title)title.textContent='Kingdom of '+regions[myRealm].name;
+ const crest=$('kingdomCrest');if(crest){const path=kingdomSigilPath(myRealm);crest.hidden=!path;if(path)crest.src=path;}
  for(const el of document.querySelectorAll('.testbar,.test-save-actions'))el.hidden=multi;
  const footer=document.querySelector('.foot > span');if(footer)footer.textContent=(circleMode()?'V58 · ':'V56 · ')+(expandedMap()?testMapCounts[mapVersion]+'-player map · V36 rules':modernMap()?'V36 rules':'V35 legacy rules')+(multi?' · Multiplayer · Server autosave':' · Test Mode · Local autosave');
 }
@@ -950,14 +958,14 @@ function receiveMultiplayer(snapshot,force=false,deferRender=false){
  if(changed){if(!locations().some(s=>s.id===origin))origin=armySources()[0]?.id||locations()[0]?.id||myRealm+'0';if(rangeOrigin&&(!state.site[rangeOrigin]?.troops||state.site[rangeOrigin].owner!==myRealm))closeMapPopup();amount=Math.min(amount,state.site[origin]?.troops||0);if(!deferRender)render();}
  if(!deferRender)update();
 }
-function enterMultiplayer(snapshot,dispatch){
+function enterMultiplayer(snapshot,dispatch,roster=[]){
  if(testRunning)throw Error('Return to the main menu first.');
  const v=snapshot.mapVersion??(snapshot.version===2?2:1);if(!(mapForVersion(v)?.playerKeys??standardPlayerKeys).includes(snapshot.realm))throw Error('Invalid player realm.');
- switchMap(v);applyCampaignLayout(snapshot.layout||{});myRealm=snapshot.realm;multiplayerRunning=true;multiDispatch=dispatch;multiIncome=snapshot.income;multiRevision=-1;multiOrderSignature='';multiSiteSnapshot=null;multiPrivateReports=null;multiWorldReports=null;multiCombinedReports=null;multiClockAt=0;multiConnected=true;
+ switchMap(v);applyCampaignLayout(snapshot.layout||{});campaignPlayerNames=new Map((Array.isArray(roster)?roster:[]).filter(p=>p&&playerRealms.has(p.kingdom)&&typeof p.name==='string'&&p.name.trim()).map(p=>[p.kingdom,p.name]));myRealm=snapshot.realm;multiplayerRunning=true;multiDispatch=dispatch;multiIncome=snapshot.income;multiRevision=-1;multiOrderSignature='';multiSiteSnapshot=null;multiPrivateReports=null;multiWorldReports=null;multiCombinedReports=null;multiClockAt=0;multiConnected=true;
  rules={...DEFAULT_RULES,...(snapshot.seedSettings||{})};formulas={...DEFAULT_FORMULAS};refreshRules();resetTestView();if(strategyLayout)current='World Map';gameModeUI(true);
  $('mainMenu').hidden=true;$('gameShell').hidden=false;document.title='Kingdoms · '+regions[myRealm].name;
  // Initialize the server state before invoking render or tab.
- try{receiveMultiplayer(snapshot,true);tab(strategyLayout?'World Map':'Kingdom');}catch(e){multiplayerRunning=false;multiDispatch=null;multiIncome=null;multiGlobalStats=null;myRealm='sol';gameModeUI(false);$('mainMenu').hidden=false;$('gameShell').hidden=true;throw e;}
+ try{receiveMultiplayer(snapshot,true);tab(strategyLayout?'World Map':'Kingdom');}catch(e){multiplayerRunning=false;multiDispatch=null;multiIncome=null;multiGlobalStats=null;campaignPlayerNames.clear();myRealm='sol';gameModeUI(false);$('mainMenu').hidden=false;$('gameShell').hidden=true;throw e;}
 }
 async function multiAction(kind,payload){
  if(simulation)return false;if(!multiplayerRunning||!multiDispatch)return false;if(state.victory){notify('This campaign has ended.');return false;}

@@ -59,7 +59,8 @@
     {version:75,date:'27 December 2026',changes:['Battle forecasts and Simulate now include queued waypoint arrivals in chronological order. Only surviving troops from the first leg continue, and each movement leg is limited to 8 hexes.']},
     {version:76,date:'28 December 2026',changes:['Marching armies and their troop counts are smaller on the world map, making nearby cities and tiles easier to see and select. Stationed armies are unchanged.']},
     {version:77,date:'29 December 2026',changes:['Global Stats is now State of the Realm. Explore Overview, War Casualties and Chronicles of War, including the first historical entries for the original five-player invitational campaign.']},
-    {version:78,date:'29 December 2026',changes:['Fixed sabotage for detected incoming enemy armies that were originally transfers or return marches. The existing price, speed penalty and one-use-per-journey limit are unchanged.']}
+    {version:78,date:'29 December 2026',changes:['Fixed sabotage for detected incoming enemy armies that were originally transfers or return marches. The existing price, speed penalty and one-use-per-journey limit are unchanged.']},
+    {version:79,date:'29 December 2026',changes:['All eight kingdoms now have distinctive heraldic sigils in the header, State of the Realm Overview and War Casualties.','Player names now appear beside their kingdoms in Overview instead of the separate header strip, freeing up map space.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
@@ -318,21 +319,10 @@
   }
   // The authenticated lobby already supplies the immutable running campaign roster.
   // Keep this display separate from simulation state, sync packets and saved sessions.
-  function showCampaignPlayers(lobby){
-    const row=by('campaignPlayers');if(!row)return;
-    const players=(Array.isArray(lobby?.players)?lobby.players:[]).filter(p=>p&&Object.hasOwn(kingdoms,p.kingdom)&&typeof p.name==='string');
-    row.replaceChildren();
-    row.hidden=!players.length;
-    if(!players.length)return;
-    row.append(el('span','Players','campaign-player-label'));
-    for(const p of players){
-      const entry=el('span','','campaign-player');
-      entry.dataset.kingdom=p.kingdom;
-      entry.append(el('span',kingdoms[p.kingdom]+':','campaign-player-kingdom'),el('strong',p.name+(p.id===lobby.me?' (you)':'')));
-      row.append(entry);
-    }
+  function campaignRoster(lobby){
+    return (Array.isArray(lobby?.players)?lobby.players:[]).filter(p=>p&&Object.hasOwn(kingdoms,p.kingdom)&&typeof p.name==='string').map(p=>({kingdom:p.kingdom,name:p.name}));
   }
-  function stop(){closeSuggestions();showCampaignPlayers(null);generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
+  function stop(){closeSuggestions();generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
   function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
   function showTestSaves(){afterAccount=null;stop();mode='';panel.hidden=true;menuPage('continue-tests');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
@@ -639,7 +629,7 @@
       const packet=await refreshLive(s,true);
       if(g!==generation)return;
       if(!window.KingdomsLive)throw Error('Refresh the game to load the latest version.');
-      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch);showCampaignPlayers(view);mode='live';connection(true);message('');poll();
+      const snapshot=acceptSync(packet);if(!snapshot)throw Error('Campaign state missing.');window.KingdomsLive.enter(snapshot,dispatch,campaignRoster(view));mode='live';connection(true);message('');poll();
     }catch(e){if(g===generation){mode=view?.status==='running'?'review':'lobby';renderLobby();message(e.message);}}
   }
   async function dispatch(kind,payload){
