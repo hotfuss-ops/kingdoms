@@ -303,7 +303,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  }
  const sabotageSpeed=.8,sabotageRate=1.5,shadowDiscount=.5;
  function sabotageCost(n,council){return n*sabotageRate*(council?.seats?.shadows?1-shadowDiscount:1);}
- function sabotageEligible(o,at){return !!o&&['march','raid','enemy'].includes(o.type)&&Number.isSafeInteger(o.n)&&o.n>0&&o.start<=at&&o.end>at&&!!o.legs?.length;}
+ function sabotageEligible(o,at){return !!o&&['march','raid','transfer','return','enemy'].includes(o.type)&&Number.isSafeInteger(o.n)&&o.n>0&&o.start<=at&&o.end>at&&!!o.legs?.length;}
  function sabotageMarch(o,at,by,account,expectedCost){
   if(!sabotageEligible(o,at))throw Error('Army is no longer marching.');
   if(o.sabotage||o.sabotaged)throw Error('This march has already been sabotaged.');

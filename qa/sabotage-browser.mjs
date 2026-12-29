@@ -21,9 +21,9 @@ try{
   // Deterministic two-player projection harness using the same real server engine and opaque IDs
   // as the Worker command endpoint. No production campaign or live clock manipulation.
   const now=Date.now(),w=E.createWorld(now-H,1234,{},16);w.raids={};const map=E.campaignMap(16),by=Object.fromEntries(map.hexes.map(h=>[h.id,h]));
-  const h=map.hexes.find(h=>w.site[h.site].owner!=='alder'&&h.neighbors.some(n=>w.site[by[n].site].owner==='alder')),next=by[h.neighbors.find(n=>w.site[by[n].site].owner==='alder')];
-  const order={id:'fixture',type:'march',owner:'sol',from:h.site,to:next.site,n:101,start:now-H,end:now+3*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
-  w.orders.push(order);E.advance(w,now);const cache=new ProjectionCache();
+  const named=map.sites.map(s=>({...s,...w.layout?.[s.id]})).find(s=>s.type!=='land'&&w.site[s.id].owner==='alder'&&by[s.hex].neighbors.length),next=by[named.hex],h=by[next.neighbors[0]];
+  const order={id:'fixture',type:name==='desktop'?'transfer':'return',owner:'sol',from:h.site,to:next.site,n:101,start:now-H,end:now+3*H,hexes:[h.id,next.id],points:[[h.x,h.y],[next.x,next.y]],legs:[{hex:next.id,hours:4,arrivalHours:4}]};
+  w.orders.push(order);E.advance(w,now);assert.ok(E.view(w,'alder',now).orders.some(o=>o.id===order.id&&o.sabotageAvailable),'Test army must be detected and eligible before mounting browser');const cache=new ProjectionCache();
   const snap=k=>({...cache.current(w,k,now,E.view).state,revision:w.revision,serverNow:now});
   const pages={};const errors=[];
   for(const k of ['alder','sol']){
