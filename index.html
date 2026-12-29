@@ -27,10 +27,10 @@
     <details open><summary>Grid tools</summary><div class="me-grid-buttons"><button class="action secondary" data-tool="select">Inspect</button><button class="action secondary" data-tool="erase">Erase hex</button><button class="action secondary" data-tool="measure">Measure</button><button class="action secondary" data-tool="center">Set center</button><button class="action secondary" data-tool="region">Paint region</button></div><label class="me-label" for="meRegion">Region for new land / region brush</label><select id="meRegion"></select></details>
    </aside>
    <section class="me-map panel" aria-label="Hex map workspace">
-    <div class="me-map-toolbar"><strong id="meToolLabel">Paint Plains</strong><div><button class="action secondary" data-action="fit">Fit</button><label for="meZoom">Zoom</label><input id="meZoom" type="range" min="5" max="26" value="12"></div></div>
+    <div class="me-map-toolbar"><strong id="meToolLabel">Paint Plains</strong><div><button class="action secondary" data-action="fit">Fit</button><label for="meZoom">Zoom</label><input id="meZoom" type="range" min="3" max="26" value="12"></div></div>
     <div class="me-map-options"><label><input type="checkbox" id="meRegionLines" checked> Region borders &amp; names</label><label><input type="checkbox" id="meShowSites" checked> Locations</label><label>Routes <select id="meRouteOverlay" aria-label="Capital route overlay"><option value="none">Off</option><option value="center">Center</option><option value="neighbors">Neighbors</option></select></label><span>Shift-drag / middle-drag to pan</span></div>
     <div id="meViewport" class="me-viewport"><canvas id="meCanvas" tabindex="0" aria-label="Editable hex grid. Click a hex to apply the selected tool. Arrow keys move selection, Enter applies tool."></canvas></div>
-    <div class="me-map-footer"><span>Empty hex <i style="background:#273431"></i> · Water <i style="background:#315e82"></i></span><span>Gold cross: fixed geographic center · Pale line: measured route</span></div>
+    <div class="me-map-footer"><strong id="meMeasure" aria-live="polite"></strong><span>Empty hex <i style="background:#273431"></i> · Water <i style="background:#315e82"></i></span><span>Gold cross: fixed geographic center · Pale line: measured route</span></div>
    </section>
    <aside class="me-details panel pad" aria-label="Map planning and validation">
     <details open><summary>Selected hex</summary><div id="meInspector"></div></details>

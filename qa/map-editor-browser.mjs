@@ -23,7 +23,7 @@ try{
   await page.locator('[data-terrain="plains"]').click();await tile(0,0);
   await page.locator('[data-terrain="hills"]').click();await tile(1,0);assert.match(await page.locator('#meInspector').innerText(),/3h entry/);
   await page.locator('[data-terrain="river"]').click();await tile(2,0);
-  await page.locator('[data-tool="measure"]').click();await tile(0,0);await tile(2,0);assert.match(await page.locator('#meStatus').innerText(),/6h.*2 hexes/);
+  await page.locator('[data-tool="measure"]').click();await tile(0,0);await tile(2,0);assert.match(await page.locator('#meStatus').innerText(),/6h.*2 hexes/);assert.match(await page.locator('#meMeasure').innerText(),/6h.*2 hexes/);
   await page.locator('[data-site="capital"]').click();await tile(0,0);assert.match(await page.locator('#meInspector').innerText(),/Capital/);
   await page.locator('#meLocationName').fill('Capital <&>');await page.locator('[data-action="rename-site"]').click();assert.equal(await page.locator('#meLocationName').inputValue(),'Capital <&>');
   await page.locator('[data-tool="center"]').click();await tile(0,0);assert.match(await page.locator('#meCenter').innerText(),/0,0/);
@@ -32,6 +32,7 @@ try{
   assert.equal(await page.locator('#meName').inputValue(),'QA map <&>');assert.match(await page.locator('#meLand').innerText(),/^3 \/ 912/);
   await page.locator('[data-action="library"]').click();
   await page.locator('[data-template="17"]').click();assert.match(await page.locator('#meLand').innerText(),/^1,520 \/ 1,520/);
+  await page.screenshot({path:'qa-screenshots/map-template-'+file+'.png'});
   const original=await page.evaluate(()=>JSON.stringify(KingdomsRealmAtlas[17]));
   await page.locator('[data-action="validate"]').click();assert.match(await page.locator('#meAnalysis').innerText(),/Capital to fixed center/);
   assert.match(await page.locator('#meAnalysis').innerText(),/Neighboring capitals/);
@@ -39,7 +40,7 @@ try{
   assert.equal(await page.evaluate(()=>JSON.stringify(KingdomsRealmAtlas[17])),original);
   assert.match(await page.locator('#meLand').innerText(),/^1,520 \/ 1,520/);
   await page.locator('#meRouteOverlay').selectOption('center');
-  await page.locator('#meWorkspace').evaluate(e=>e.scrollIntoView({block:'start'}));
+  await page.evaluate(()=>{window.scrollTo(0,0);document.querySelector('.me-tools').scrollTop=0;});
   await page.screenshot({path:'qa-screenshots/map-workspace-'+file+'.png'});
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export"]').click()]);
   const data=JSON.parse(readFileSync(await download.path(),'utf8'));assert.equal(data.validation.land,1520);assert.equal(data.sourceVersion,17);assert.equal(data.profile,'new');assert.ok(data.validation.radial.length===5);
