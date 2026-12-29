@@ -142,6 +142,10 @@ function advanceInner(w,now,limit=500){
  }
  const caughtUp=nextEvent(w)>now;if(caughtUp)w.processedThrough=now;return {caughtUp,steps,nextEvent:nextEvent(w)};
 }
+// The same visibility predicate governs the private projection and actions.
+function hostileOrderVisible(w,k,o,t,reach){
+ return !!o&&o.owner!==k&&w.intel?.[k]?.[o.id]!==undefined&&o.end>t&&o.type!=='build'&&(player(o.owner)||G.neutralMarchInSight(o,t,reach??G.intelligenceReach(X,w.site,k,detectionHours(w,k),travel,S)));
+}
 function applyInner(w,k,kind,p,t){
  if(w.victory)fail('This campaign has ended.');
  if(!player(k)||!p||typeof p!=='object'||Array.isArray(p)||t!==w.processedThrough||nextEvent(w)<=t)fail('Campaign is not ready.');const a=w.realms[k];
@@ -149,7 +153,7 @@ function applyInner(w,k,kind,p,t){
  else if(kind==='RESEARCH'){if(!Q.includes(p.key))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;if(p.key==='logistics')for(const o of w.orders)if(o.owner===k)G.accelerateMarch(o,t,researchMultiplier('logistics',level),researchMultiplier('logistics',level+1));}
  else if(kind==='SABOTAGE'){
   const o=w.orders.find(x=>x.id===p.orderId&&x.owner!==k);
-  if(!o||w.intel?.[k]?.[o.id]===undefined||!G.sabotageEligible(o,t)||!player(o.owner)&&!G.neutralMarchInSight(o,t,G.intelligenceReach(X,w.site,k,detectionHours(w,k),travel,S)))fail('Army is not currently detectable.');
+  if(!hostileOrderVisible(w,k,o,t))fail('Army is not currently detectable.');
   const s=G.sabotageMarch(o,t,k,a,p.expectedCost),msg='Sabotage · '+REGIONS[k].name+' slowed '+REGIONS[o.owner].name+' army approaching '+S[o.to].name+'. '+G.sabotageCalculation(s);
   for(const realm of [k,o.owner])if(player(realm)){report(w,realm,msg,t,null,{order:o.id,site:o.to,tab:realm===k?'Intrigue':'Army'});w.realms[realm].reports[0].category='sabotage';}
  }
@@ -170,11 +174,11 @@ function spottedOrder(o,t){
 function viewInner(w,k,now){
  if(!player(k))fail('Invalid kingdom.');const a=w.realms[k],d=detectionHours(w,k);const reach=G.intelligenceReach(X,w.site,k,d,travel,S),inSight=s=>reach.has(s.hex);
  const site=Object.fromEntries(SITES.map(s=>{const v=w.site[s.id];return [s.id,v.owner===k?{owner:v.owner,pop:v.pop,troops:v.troops,b:copy(v.b)}:{owner:v.owner,pop:v.pop,...(s.type!=='land'?(inSight(s)?{publicTroops:v.troops,...(v.monsters?{monsters:copy(v.monsters)}:{})}:{intelHidden:true}):{})}];}));
- const visible=w.orders.filter(o=>o.owner===k||w.intel?.[k]?.[o.id]!==undefined&&o.end>now&&o.type!=='build'&&(player(o.owner)||G.neutralMarchInSight(o,now,reach)));
+ const visible=w.orders.filter(o=>o.owner===k||hostileOrderVisible(w,k,o,now,reach));
  const strengthCache=new Map(),forecastStrength=(realm,at,attack)=>{const key=realm+'|'+attack;if(!player(realm))return strength(w,realm,at,attack);if(!strengthCache.has(key))strengthCache.set(key,strength(w,realm,at,attack));return strengthCache.get(key);};
  const forecasts=G.committedForecasts({realm:k,orderList:w.orders,routeFor:o=>waypointRoute(w,o.owner,o.to,o.waypoint),now,siteFor:id=>S[id],stateFor:id=>w.site[id],player,strength:forecastStrength,nextTick:w.nextTick,...(w.victoryTarget?{recruitFor:(s,owner,level,tick,ticks)=>s.type==='barbarian'&&owner===s.r?M.reinforcement(w.start,tick,ticks):s.type==='town'&&player(owner)?ticks*output('barracks',level):0}:{}),rateFor:(s,owner,level)=>s.type==='town'&&player(owner)?output('barracks',level):s.type==='barbarian'&&owner===s.r?(w.seedSettings?.barbRecruitHourly??R.barracksOutput*R.barbRecruit):0,modern:true});
  const encounters=G.encounterForecasts(visible,now,forecastStrength);
- const orders=visible.flatMap(o=>{const second=forecasts.waypoints.get(o.id),waypointPreview=o.owner===k&&second&&!(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner))?{from:second.from,to:second.to,n:second.n,start:second.start,end:second.end,...(!(site[second.to]?.intelHidden&&!player(w.site[second.to]?.owner))&&forecasts.has(second.id)?{forecast:forecasts.get(second.id)}:{})}:null;const forecast=encounters.get(o.id)||(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner)?undefined:forecasts.get(o.id)),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(o.sabotage?{sabotaged:true,...(o.owner===k||o.sabotage.by===k?{sabotage:copy(o.sabotage)}:{})}:{}),...(o.owner!==k?{sabotageAvailable:!o.sabotage&&!o.sabotaged&&G.sabotageEligible(o,now)}:{}),...(forecast?{forecast}:{}),...(waypointPreview?{waypointPreview}:{})}]:[];});
+ const orders=visible.flatMap(o=>{const second=forecasts.waypoints.get(o.id),waypointPreview=o.owner===k&&second&&!(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner))?{from:second.from,to:second.to,n:second.n,start:second.start,end:second.end,...(!(site[second.to]?.intelHidden&&!player(w.site[second.to]?.owner))&&forecasts.has(second.id)?{forecast:forecasts.get(second.id)}:{})}:null;const forecast=encounters.get(o.id)||(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner)?undefined:forecasts.get(o.id)),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(o.sabotage?{sabotaged:true,...(o.owner===k||o.sabotage.by===k?{sabotage:copy(o.sabotage)}:{})}:{}),...(o.owner!==k?{sabotageAvailable:!w.victory&&!o.sabotage&&!o.sabotaged&&G.sabotageEligible(o,now)}:{}),...(forecast?{forecast}:{}),...(waypointPreview?{waypointPreview}:{})}]:[];});
  return {version:w.version,mapVersion:w.mapVersion??2,...(w.victoryTarget?{victoryTarget:w.victoryTarget,vp:copy(w.vp),victory:copy(w.victory)}:{}),warStats:copy(warStats(w)),globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
 }
 

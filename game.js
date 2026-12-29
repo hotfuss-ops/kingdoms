@@ -691,7 +691,7 @@ async function sabotageEnemy(id){
  if(simulation||sabotageBusy||state.victory)return;
  if(!multiplayerRunning)process();
  const o=state.orders.find(x=>x.id===id&&x.type==='enemy'&&enemyVisible(x));
- if(!o||!KingdomsV36.sabotageEligible(o,world())||o.sabotaged||o.sabotage||multiplayerRunning&&o.sabotageAvailable!==true)return notify('Army is no longer eligible for sabotage.');
+ if(!o||o.sabotaged||o.sabotage||(multiplayerRunning?o.sabotageAvailable!==true||o.end<=world():!KingdomsV36.sabotageEligible(o,world())))return notify('Army is no longer eligible for sabotage.');
  const cost=KingdomsV36.sabotageCost(o.n,state.council);
  if(state.gold<cost)return notify('Not enough gold for sabotage.');
  if(!confirm('Sabotage for '+goldExact(cost)+' gold? Remaining marching speed −20% (travel time +25%).'))return;
