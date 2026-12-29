@@ -17,12 +17,26 @@ try{
   globalThis.KingdomsGlobalStats.addWarBattle(w.warStats,'sol',keys[1],35,1240);
   globalThis.KingdomsGlobalStats.addWarBattle(w.warStats,'sol',keys[2],445,80);
   const snapshot=view(w,'sol',w.processedThrough);
-  await page.evaluate(s=>{window.KingdomsLive.enter(s,async()=>({outcome:{ok:false}}));tab('State of the Realm')},snapshot);
+  const roster=keys.slice(0,-1).map((kingdom,i)=>({kingdom,name:i===0?'socrates':i===1?'long-player<&>name':'player'+i}));
+  await page.evaluate(({snapshot,roster})=>{window.KingdomsLive.enter(snapshot,async()=>({outcome:{ok:false}}),roster);tab('State of the Realm')},{snapshot,roster});
+  assert.equal(await page.locator('#campaignPlayers').count(),0);
+  assert.equal(await page.locator('#kingdomCrest').getAttribute('src'),'assets/sigil-sol.webp');
+  const overview=page.locator('.global-stats-panel');
+  const activeLabels=overview.locator('.kingdom-label:visible');
+  assert.equal(await activeLabels.count(),8);
+  assert.equal(await activeLabels.locator('.kingdom-player-name').count(),7);
+  assert.match(await overview.innerText(),/\(socrates\)/);
+  assert.match(await overview.innerText(),/long-player<&>name/);
+  const loaded=async locator=>{await locator.evaluateAll(async imgs=>{await Promise.all(imgs.map(img=>img.decode()));if(imgs.some(img=>!img.naturalWidth))throw Error('Missing sigil');});};
+  await loaded(page.locator('#kingdomCrest'));await loaded(activeLabels.locator('img'));
+  const dimensions=await overview.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(dimensions.scroll<=dimensions.width+2,JSON.stringify(dimensions));
+  await page.screenshot({path:'qa-screenshots/realm-overview-'+file+'.png'});
   await page.getByRole('button',{name:'War Casualties',exact:true}).click();
   const panel=page.locator('.war-stats-panel'),sol=panel.locator('[data-war-realm="sol"]');
+  assert.equal(await panel.locator('.war-summary-row .kingdom-sigil').count(),8);await loaded(panel.locator('.war-summary-row img'));assert.equal(await panel.locator('.kingdom-player-name').count(),0);
   assert.equal(await panel.locator('.war-summary-row').count(),8);assert.equal(await sol.locator('[data-war-stat="kills"]').innerText(),'1,320');
   assert.equal(await sol.locator('[data-war-stat="losses"]').innerText(),'480');
-  await sol.click();assert.equal(await panel.locator('.war-opponent-row').count(),7);
+  await sol.click();assert.equal(await panel.locator('.war-opponent-row').count(),7);assert.equal(await panel.locator('.war-opponent-row .kingdom-sigil').count(),7);await loaded(panel.locator('.war-opponent-row img'));
   assert.equal(await panel.locator('[data-war-opponent="'+keys[1]+'"] [data-war-stat="kills"]').innerText(),'1,240');
   assert.equal(await panel.locator('[data-war-opponent="'+keys[1]+'"] [data-war-stat="losses"]').innerText(),'35');
   assert.match(await panel.locator('.war-note').innerText(),/incomplete/);
@@ -48,6 +62,9 @@ try{
    const size=await page.locator(selector).evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(size.scroll<=size.width+2,JSON.stringify(size));
   }
   await page.screenshot({path:'qa-screenshots/war-chronicles-'+file+'.png'});
+  await page.evaluate(s=>{window.KingdomsLive.enter(s,async()=>({outcome:{ok:false}}));tab('State of the Realm')},view(w,'mire',w.processedThrough));
+  assert.equal(await page.locator('#kingdomCrest').getAttribute('src'),'assets/sigil-mire.webp');
+  assert.equal(await page.locator('.kingdom-player-name').count(),0);
   await page.close();
  }
  assert.deepEqual(errors,[]);

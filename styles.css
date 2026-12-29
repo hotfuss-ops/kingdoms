@@ -585,17 +585,6 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 }
 #gameShell:not(.strategy-layout) #content .map-workspace > .site-sidebar{display:none}
 
-/* Campaign roster uses only existing lobby metadata; visible in both layouts. */
-#campaignPlayers{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0;font-size:11px;line-height:1.35;color:var(--ink);padding:3px 0}
-#campaignPlayers[hidden]{display:none!important}
-.campaign-player-label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
-.campaign-player{display:inline-flex;align-items:baseline;gap:4px;min-width:0;max-width:100%;overflow-wrap:anywhere}
-.campaign-player strong{font-weight:600;min-width:0}
-.campaign-player-kingdom{color:var(--gold);flex:none}
-.campaign-player[data-kingdom="alder"] .campaign-player-kingdom{color:#e29587}
-.campaign-player[data-kingdom="frost"] .campaign-player-kingdom{color:#a1c4e6}
-@media(max-width:650px){#campaignPlayers{font-size:10px;gap:2px 7px;padding:1px 0}.campaign-player-label{font-size:9px}}
-
 /* Global Stats: existing HUD icons, aligned comparison; stack the same data in narrow drawers. */
 .global-stats-panel{container-type:inline-size;min-width:0}
 .global-stats-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;line-height:1.3}
@@ -834,3 +823,14 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .suggestion-delete.action{color:#e5a099;border-color:#80534d;min-height:34px;padding:6px 12px;flex:none}.suggestion-delete.action:hover{background:#513b35}
 .suggestion-empty{padding:28px 0;color:#a9b0a5;font-size:16px}
 @media(max-width:600px){.suggestion-top{padding:18px 16px}.suggestion-content{padding:16px}.suggestion-toolbar{display:grid;gap:12px;align-items:stretch}.suggestion-filter{width:100%}.suggestion-toolbar .suggestion-actions{justify-content:space-between;flex-wrap:nowrap}.suggestion-toolbar .suggestion-actions .action:last-child{flex:1}.suggestion-entry{padding:16px 0}.suggestion-entry p{font-size:16px}#suggestionForm{padding:12px}}
+
+/* V79: kingdom heraldry and inline campaign names. */
+.kingdom-sigil{display:block;width:20px;height:25px;object-fit:contain;flex:none}
+.header-main .kingdom-crest{width:29px;height:36px}
+.kingdom-label{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;text-align:left}
+.kingdom-label-text{min-width:0;overflow-wrap:anywhere}
+.kingdom-player-name{font:400 .72em system-ui,sans-serif;color:var(--muted)}
+.global-stats-table .kingdom-label{flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
+.global-stats-table .kingdom-player-name{display:block}
+.war-opponent-row .kingdom-sigil{width:16px;height:20px}
+@media(max-width:650px){.header-main .kingdom-crest{width:20px;height:25px}}

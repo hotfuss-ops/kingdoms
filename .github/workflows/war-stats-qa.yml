@@ -1,7 +1,7 @@
-name: V77 State of the Realm QA
+name: V79 State of the Realm QA
 on:
   push:
-    branches: [qa/v71-war-status, qa/v77-state-of-realm, main]
+    branches: [qa/v71-war-status, qa/v77-state-of-realm, qa/v79-kingdom-sigils, main]
     paths:
       - global-stats.js
       - multiplayer/engine.mjs
@@ -14,6 +14,8 @@ on:
       - multiplayer/worker.mjs
       - styles.css
       - index.html
+      - 'assets/sigil-*.webp'
+      - assets/SHA256SUMS
       - qa/war-stats-browser.mjs
       - .github/workflows/war-stats-qa.yml
   workflow_dispatch:
@@ -64,12 +66,12 @@ jobs:
           for(let attempt=0;;attempt++){
             try{
               const response=await fetch(worker+'/api/health?qa='+Date.now());assert.ok(response.ok);
-              const h=await response.json();assert.equal(h.warStatsVersion,1);assert.equal(h.warChroniclesVersion,1);assert.equal(h.patchNotesVersion,1);assert.equal(h.accountSyncVersion,1);assert.equal(h.economyVersion,57);
-              for(const host of [worker,pages])for(const path of ['index.html','game.js','global-stats.js','multiplayer-client.js','styles.css']){
+              const h=await response.json();assert.equal(h.warStatsVersion,1);assert.equal(h.warChroniclesVersion,1);assert.equal(h.kingdomSigilsVersion,1);assert.equal(h.patchNotesVersion,1);assert.equal(h.accountSyncVersion,1);assert.equal(h.economyVersion,57);
+              for(const host of [worker,pages])for(const path of ['index.html','game.js','global-stats.js','multiplayer-client.js','styles.css',...['sol','alder','frost','mire','gild','azure','raven','iron'].map(k=>'assets/sigil-'+k+'.webp')]){
                 const r=await fetch(host+'/'+path+'?qa='+Date.now());assert.ok(r.ok,host+'/'+path);
                 assert.deepEqual(Buffer.from(await r.arrayBuffer()),readFileSync(path),host+'/'+path);
               }
-              console.log('V77 health and byte-identical assets verified on both hosts');break;
+              console.log('V79 health and byte-identical assets verified on both hosts');break;
             }catch(e){if(attempt>=25)throw e;console.log('Deployment pending, retry',attempt,e.message.slice(0,200));await delay(20000);}
           }
           JS
