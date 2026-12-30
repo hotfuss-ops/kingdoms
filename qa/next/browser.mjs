@@ -19,13 +19,32 @@ try{
   await ev('update();mapFit()');await screen('grid');
   assert.equal(await ev('document.querySelectorAll("#persistentMap .ancient-city").length'),1);
   assert.equal(await ev('vpRate(myRealm)'),1);
-  await ev("report('A royal alert',world()-100,null,{site:'sol1'});report('An expired alert',world()-25*H,null,{site:'sol1'});update()");
+  await ev("report('A royal alert',world()-100,null,{site:'sol1'});report('An expired alert',world()-25*H,null,{site:'sol1'});report('500 footmen dispatched to Solgard.',world()-100,null,{site:'sol1'});update()");
   assert.equal(await ev("document.querySelector('#reports').textContent.includes('expired alert')"),false);
+  assert.equal(await ev("document.querySelector('#reports').textContent.includes('footmen dispatched')"),false);
+  assert.equal(await p.locator('#mapOrdersPanel').isVisible(),false);
   await ev("document.querySelector('[aria-controls=reports]').click()");
   assert.equal(await ev("document.querySelector('#reports').hidden"),true);
   await ev("document.querySelector('[aria-controls=reports]').click();document.querySelector('#reports [data-chronicle-report]').click()");
   assert.equal(await ev("document.querySelector('#battleModal').open"),true);
   await ev("document.querySelector('#reportBody button').click()");
+  assert.equal(await ev('target'),'sol1');
+  // Local detected army on a one-leg route: actual confirmation click, decline then accept.
+  await p.evaluate(()=>{
+   const h=hexBy[byId('sol0').hex],from=hexBy[h.neighbors[0]],now=world();
+   state.orders.push({id:'p2-sabotage',type:'enemy',owner:'alder',from:from.site,to:'sol0',n:20,detected:true,start:now-H,end:now+3*H,hexes:[from.id,h.id],points:[[from.x,from.y],[h.x,h.y]],legs:[{hex:h.id,hours:4,arrivalHours:4}]});
+   tab('Intrigue');
+  });
+  const gold=await ev('state.gold');
+  const sabotage=p.getByRole('button',{name:'Sabotage March',exact:true});
+  let preview='';
+  p.once('dialog',d=>{preview=d.message();return d.dismiss()});await sabotage.click();
+  assert.match(preview,/Current ETA:/);assert.match(preview,/Estimated new ETA:/);assert.equal(await ev('state.gold'),gold);
+  p.once('dialog',d=>d.accept());await sabotage.click();
+  await p.waitForFunction(()=>state.orders.find(o=>o.id==='p2-sabotage')?.sabotage);
+  assert.equal(await ev('state.gold'),gold-30);
+  assert.equal(await ev("state.orders.find(o=>o.id==='p2-sabotage').sabotage.cost"),30);
+  await ev("state.orders=state.orders.filter(o=>o.id!=='p2-sabotage');state.gold="+gold+";tab('Army')");
   await ev("tab('Army');transferFrom='sol0';transferTo='sol1';transferAmount=17;sendTransfer()");
   await screen('army');
   assert.equal(await ev("!!document.querySelector('#transferForm')"),false);

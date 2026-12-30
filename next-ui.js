@@ -14,6 +14,12 @@ function localReview(a,d,att,def,t,s,extra=0){
  }
  return KingdomsNext.review(a,d,side(att,true),side(def,false),s?fortificationLevel(s):0,s?.type==='watchtower');
 }
+function nextRoyalEvents(reports,now,battle){
+ const military=/^\s*(?:\d[\d,.]*\s+(?:footmen|troops|soldiers)\s+(?:dispatched|continued|reinforced|arrived|returned)\b|(?:military order|march order|garrison transfer)\b)/i;
+ return reports.filter(r=>!!r.battle===battle&&r.t>now-24*H&&r.t<=now&&
+  (battle||(!['military-order','order'].includes(r.category)&&!military.test(r.msg||''))))
+  .sort((a,b)=>b.t-a.t);
+}
 function nextChronicle(now){
  for(const [id,battle] of [['battleReports',true],['reports',false]]){
   const el=$(id),head=el.previousElementSibling;
@@ -23,9 +29,8 @@ function nextChronicle(now){
    button.onclick=()=>{el.hidden=!el.hidden;button.setAttribute('aria-expanded',String(!el.hidden))};
    head.replaceChildren(button);
   }
-  const recent=state.reports.filter(r=>!!r.battle===battle&&r.t>now-24*H&&r.t<=now&&
-   (battle||!(/footmen dispatched|footmen continued|troops reinforced|footmen reinforced/i.test(r.msg))));
-  const signature=recent.map(r=>r.id||r.t+r.msg).join('|');
+  const recent=nextRoyalEvents(state.reports,now,battle);
+  const signature=JSON.stringify(recent);
   if(el.dataset.nextEvents===signature&&el.innerHTML)continue;
   el.dataset.nextEvents=signature;
   const html=reportRows(recent);
@@ -34,7 +39,10 @@ function nextChronicle(now){
 }
 function nextReport(r){
  const b=r.battle,v=reportVictor(r),ref=chronicleReference(r);
- const hex=b?.site||ref.site||state.orders.find(o=>o.id===ref.order)?.to||myRealm+'0';
+ const eventSite=r.link?.battleSite||b?.site||ref.site||state.orders.find(o=>o.id===ref.order)?.to;
+ const located=eventSite&&byId(eventSite)&&state.site[eventSite];
+ const hex=located?eventSite:myRealm+'0';
+ const locationLabel=!located?'Royal capital (realm-wide event)':b?.encounter&&!r.link?.battleSite?'March destination (older report; exact battle hex unavailable)':byId(hex).type==='land'?'Battlefield hex':byId(hex).name;
  $('reportTitle').textContent=v&&!v.aborted?v.name+' Victory':b?'No battle fought':'Royal news & alerts';
  const review=b?.review;
  let html='<p>'+esc(r.msg)+'</p>';
@@ -52,8 +60,7 @@ function nextReport(r){
    '<p>'+esc(b.gain||'')+' · '+esc(b.army||b.retreat||'')+'</p>'+
    (Object.keys(b.delta||{}).length?table(['Hourly change','Net'],Object.entries(b.delta).map(([k,n])=>[esc(k),sign(n)])):'');
  }
- const site=byId(hex);
- $('reportBody').innerHTML=html+'<p class="muted">'+esc(site.name)+' · '+new Date(r.t).toISOString().slice(0,16).replace('T',' ')+' UTC</p><button class="action">Show hex on map</button>';
+ $('reportBody').innerHTML=html+'<p class="muted">'+esc(locationLabel)+' · '+new Date(r.t).toISOString().slice(0,16).replace('T',' ')+' UTC</p><button class="action">'+(located?'Show hex on map':'Go to capital on map')+'</button>';
  $('reportBody').querySelector('button.action').onclick=()=>{closeReport();visitSite(hex)};
  $('battleModal').showModal();
 }
@@ -63,10 +70,15 @@ function undoMarch(id){
  try{KingdomsNext.undo(state,o,myRealm,world());save();render();update();notify('Troops returned to their garrison.')}
  catch(e){notify(e.message)}
 }
+function nextWaypointForecast(o,forecasts){
+ if(multiplayerRunning)return o.waypointPreview?.forecast?{order:o.waypointPreview,forecast:o.waypointPreview.forecast}:null;
+ const q=forecasts.waypoints?.get(o.id);
+ return q&&!troopHidden(byId(q.to))?{order:q,forecast:forecasts.get(q.id)}:null;
+}
 function marchColumn(o){
- const {forecasts}=armyArrivalForecast(o),f=forecasts.get(o.id),second=o.waypointPreview?.forecast||forecasts.get(forecasts.waypoints?.get(o.id)?.id);
+ const {forecasts}=armyArrivalForecast(o),f=forecasts.get(o.id),second=nextWaypointForecast(o,forecasts)?.forecast;
  const battle=[f,second].some(x=>['battle','encounter'].includes(x?.kind));
- const report=battle?'<button class="field-waypoint" onclick="armyInfo(\''+esc(o.id)+'\')">View report</button>':'–';
+ const report=battle?'<button class="field-waypoint" onclick="armyInfo(\''+esc(o.id)+'\')">View report</button>':'-';
  return '<span>'+report+(o.undoUntil>world()&&!state.victory?'<button class="action secondary" data-undo="'+o.undoUntil+'" onclick="undoMarch(\''+esc(o.id)+'\')">Cancel march</button>':'')+'</span>';
 }
 function incomeLines(key){

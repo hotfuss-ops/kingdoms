@@ -24,6 +24,17 @@
   }
   return !best?null:reverse?best.path.reverse():best.path;
  }
+ function encounterSite(hexes,point){
+  if(!Array.isArray(point)||!point.every(Number.isFinite))return null;
+  let best=null,d=Infinity;
+  for(const h of hexes){const dist=(h.x-point[0])**2+(h.y-point[1])**2;if(dist<d){best=h;d=dist;}}
+  return best?.site??null;
+ }
+ function sabotagePreview(end,at){
+  if(!Number.isFinite(end)||!Number.isFinite(at)||end<=at)return null;
+  const remaining=end-at, revised=Math.round(remaining/G.sabotageSpeed);
+  return {remaining,revised,previousEnd:end,newEnd:at+revised,delay:revised-remaining};
+ }
  function modifiers(warfare,council,food,demand){
   const provisions=food==null?0:G.provisioning(food,demand).attack,warmaster=G.warmasterAttack(council||{seats:{}});
   return {warfare,warmaster,provisions,total:warfare+warmaster+provisions};
@@ -45,5 +56,5 @@
   source.troops+=order.n;
   w.orders.splice(w.orders.indexOf(order),1);
  }
- globalThis.KingdomsNext={active,travel,fastest,modifiers,review,sample,undo,palette};
+ globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,modifiers,review,sample,undo,palette};
 })();
