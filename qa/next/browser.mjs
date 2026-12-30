@@ -80,6 +80,13 @@ try{
   await screen('chart');
   await ev("document.querySelector('.trend button:nth-of-type(2)').click()");
   assert.equal(await ev('historyMetric'),1);
+  assert.ok(await ev("document.querySelector('#trendSlider').value < Number(document.querySelector('#trendSlider').max)"));
+  await ev("selectMilitarySample(document.querySelector('#trendSlider').max)");
+  assert.equal(await ev('historySelected'),null);
+  await ev("setGlobalStatsMode('chronicles')");
+  assert.ok(await ev("document.querySelectorAll('.war-chronicle-entry').length>=1"));
+  await screen('daily-chronicle');
+
   await ev("tab('Game Overview');incomeDialog('food')");
   console.log(await ev('document.querySelector("#reportBody").innerText'));
   await ev("closeReport();tab('World Map');nextReport({t:world(),msg:'Test',battle:{site:'sol0',attacker:'Solgard',defender:'Mirefen',a:100,d:30,al:12,dl:30,as:88,ds:0,victorSide:'attacker',review:localReview(100,30,'sol','mire',world(),byId('sol0'))}})");

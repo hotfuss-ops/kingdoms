@@ -145,26 +145,35 @@ function incomeDialog(key){
  $('reportBody').innerHTML='<div class="income-lines">'+incomeLines(key)+'</div>';
  $('battleModal').showModal();
 }
-let historyMetric=0;
+let historyMetric=0,historySelected=null;
 function militaryChart(){
  const keys=[...playerRealms],stats=multiplayerRunning?multiGlobalStats:localGlobalStats();
- const latest={};const kills=state.warStats.kills;
- for(const k of keys)latest[k]=[stats.find(x=>x.realm===k)?.troops??0,keys.reduce((s,j)=>s+kills[k][j],0),keys.reduce((s,j)=>s+kills[j][k],0)];
- const now=world(),rows=state.militaryHistory.filter(x=>x.at>=now-72*H&&x.at<now).concat({at:now,data:latest});
- const peak=Math.max(1,...rows.flatMap(r=>keys.map(k=>r.data[k][historyMetric])));
+ const latest=KingdomsNext.militaryData(keys,state.warStats,k=>stats?.find(x=>x.realm===k)?.troops);
+ const now=state.victory?.at??(multiplayerRunning&&multiClockAt?multiClockAt:world()),rows=KingdomsNext.historyRows(state,now,latest),value=(r,k)=>r.data?.[k]?.[historyMetric],known=n=>Number.isFinite(n)&&n>=0;
+ const peak=Math.max(1,...rows.flatMap(r=>keys.map(k=>value(r,k)).filter(known)));
  const x=t=>40+540*(t-now+72*H)/(72*H),y=n=>158-145*n/peak;
- const points=k=>rows.map(r=>x(r.at)+','+y(r.data[k][historyMetric])).join(' ');
  const label=r=>new Date(r.at).toISOString().slice(5,16).replace('T',' ')+' UTC';
- const read=r=>'<strong>'+label(r)+'</strong><div class="trend-values">'+keys.map(k=>'<span><i style="background:'+colors[k]+'"></i>'+esc(regions[k].name)+' <b>'+fmt(r.data[k][historyMetric])+'</b></span>').join('')+'</div>';
- window.selectMilitaryTime=value=>{
-  const r=rows.reduce((a,b)=>Math.abs(x(a.at)-value)<Math.abs(x(b.at)-value)?a:b);
+ const read=r=>'<strong>'+label(r)+'</strong><div class="trend-values">'+keys.map(k=>'<span><i style="background:'+colors[k]+'"></i>'+esc(regions[k].name)+' <b>'+(known(value(r,k))?fmt(value(r,k)):'—')+'</b></span>').join('')+'</div>';
+ const nearest=t=>rows.reduce((best,r,i)=>Math.abs(r.at-t)<=Math.abs(rows[best].at-t)?i:best,0);
+ const selected=historySelected===null?rows.length-1:nearest(historySelected);
+ const set=i=>{
+  const r=rows[i];if(!r)return;
+  historySelected=i===rows.length-1?null:r.at;
   $('trendRead').innerHTML=read(r);$('trendCursor').setAttribute('transform','translate('+x(r.at)+' 0)');
+  $('trendSlider').value=i;$('trendSlider').setAttribute('aria-valuetext',label(r));
+ };
+ window.selectMilitaryTime=value=>set(nearest(now-72*H+(value-40)*72*H/540));
+ window.selectMilitarySample=i=>set(Number(i));
+ const lines=k=>{
+  let segments=[],points=[];const flush=()=>{if(points.length)segments.push(points);points=[];};
+  for(let i=0;i<rows.length;i++){const r=rows[i],n=value(r,k);if(i&&r.at-rows[i-1].at>4*H)flush();if(known(n))points.push([x(r.at),y(n)]);else flush();}
+  flush();return segments.map(p=>'<polyline fill="none" stroke="'+colors[k]+'" stroke-width="3" points="'+p.map(v=>v.join(',')).join(' ')+'"/>'+p.map(([cx,cy])=>'<circle fill="'+colors[k]+'" cx="'+cx+'" cy="'+cy+'" r="3"/>').join('')).join('');
  };
  return '<section class="trend"><h3>Military history · 72 hours</h3>'+['Army size','Kills','Losses'].map((m,i)=>'<button class="action secondary" aria-pressed="'+(i===historyMetric)+'" onclick="historyMetric='+i+';render()">'+m+'</button>').join('')+
- '<svg viewBox="0 0 600 184" onpointerdown="this.setPointerCapture(event.pointerId);selectMilitaryTime((event.clientX-this.getBoundingClientRect().left)*600/this.clientWidth)" onpointermove="if(event.buttons)selectMilitaryTime((event.clientX-this.getBoundingClientRect().left)*600/this.clientWidth)">'+
+ '<svg viewBox="0 0 600 184" aria-label="Military history chart" onpointerdown="this.setPointerCapture(event.pointerId);selectMilitaryTime((event.clientX-this.getBoundingClientRect().left)*600/this.clientWidth)" onpointermove="if(this.hasPointerCapture(event.pointerId))selectMilitaryTime((event.clientX-this.getBoundingClientRect().left)*600/this.clientWidth)">'+
  '<path d="M40 13H580M40 85H580M40 158H580" stroke="#57605b" fill="none"/><g fill="#e0cd9d" font-size="12"><text x="0" y="16">'+peak+'</text><text x="40" y="178">−72h</text><text x="310" y="178">−36h</text><text x="550" y="178">Now</text></g>'+
- keys.map(k=>'<polyline fill="none" stroke="'+colors[k]+'" stroke-width="3" points="'+points(k)+'"/><circle fill="'+colors[k]+'" cx="580" cy="'+y(latest[k][historyMetric])+'" r="4"/>').join('')+
- '<path id="trendCursor" transform="translate(580 0)" d="M0 5V161" stroke="#fff" stroke-dasharray="4 3"/></svg><div id="trendRead">'+read(rows.at(-1))+'</div><small>Drag to inspect four-hour samples. Kills and losses are cumulative against player kingdoms.</small></section>';
+ keys.map(lines).join('')+
+ '<path id="trendCursor" transform="translate('+x(rows[selected].at)+' 0)" d="M0 5V161" stroke="#fff" stroke-dasharray="4 3"/></svg><input id="trendSlider" type="range" min="0" max="'+(rows.length-1)+'" step="1" value="'+selected+'" aria-label="Military history timestamp" aria-valuetext="'+label(rows[selected])+'" oninput="selectMilitarySample(this.value)"><div id="trendRead">'+read(rows[selected])+'</div><small>Drag to inspect four-hour samples. Kills and losses are cumulative against player kingdoms.'+(state.warStats?.partial?' Older casualty totals may be incomplete.':'')+' A dash means no recorded value.</small></section>';
 }
 function draftTerrain(){
  const fill={grassland:'#d7ca86',mountain:'#474849',forest:'#428358',hill:'#ad7650',river:'#4299bc'};

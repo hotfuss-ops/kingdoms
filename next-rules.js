@@ -94,11 +94,61 @@
  function review(a,d,att,def,fort=0,tower=false){
   return {att,def,fort,tower,...G.battleDamage(a,d,att.total,def.total,fort,tower,true)};
  }
+ const hour=3600000,day=24*hour,historySpan=72*hour;
+ const known=n=>Number.isFinite(n)&&n>=0;
+ function militaryData(realms,stats,troops){
+  const keys=[...realms],sum=values=>values.every(known)?values.reduce((a,b)=>a+b,0):null;
+  return Object.fromEntries(keys.map(k=>[k,[troops(k)??null,sum(keys.map(j=>stats?.kills?.[k]?.[j])),sum(keys.map(j=>stats?.kills?.[j]?.[k]))]]));
+ }
+ function historyRows(w,at,latest){
+  const rows=new Map((w.militaryHistory||[]).filter(r=>r.at>=at-historySpan&&r.at<=at).map(r=>[r.at,r]));
+  if(latest)rows.set(at,{at,data:latest});
+  return [...rows.values()].sort((a,b)=>a.at-b.at);
+ }
  function sample(w,at,realms,stats,troops){
-  const keys=[...realms],kills=stats.kills,rows=w.militaryHistory??=[];
-  const data=Object.fromEntries(keys.map(k=>[k,[troops(k),keys.reduce((s,j)=>s+kills[k][j],0),keys.reduce((s,j)=>s+kills[j][k],0)]]));
-  if(rows.at(-1)?.at===at)rows.pop();
-  rows.push({at,data});if(rows.length>19)rows.shift();
+  w.militaryHistory=historyRows(w,at,militaryData(realms,stats,troops)).slice(-19);
+ }
+ // Collect resolved events once, independently of capped private report lists.
+ function chronicleInit(w,at){
+  if(!active(w)||w.chronicleDay||w.chronicleClosed)return;
+  w.warChronicles??=[];
+  w.chronicleDay={day:Math.floor(at/day)*day,from:at,battles:[],count:0,captures:{}};
+ }
+ const date=at=>new Date(at).toISOString().slice(0,10);
+ const utc=at=>new Date(at).toISOString().slice(11,16)+' UTC';
+ function chronicleAdvance(w,at,final=false){
+  if(!active(w)||w.chronicleClosed)return;
+  chronicleInit(w,at);
+  let d=w.chronicleDay;
+  while(d.day+day<=at||final){
+   const end=Math.min(at,d.day+day),paragraphs=[];
+   if(final&&end===d.from&&!d.count&&!Object.keys(d.captures).length){delete w.chronicleDay;w.chronicleClosed=true;return;}
+   if(d.from>d.day||end<d.day+day)paragraphs.push('Record covers '+utc(d.from)+' to '+(end===d.day+day?'midnight UTC':utc(end))+'.');
+   for(const b of d.battles){
+    const place=b.encounter?'on the road':'at '+b.site;
+    paragraphs.push(b.attacker+' met '+b.defender+' '+place+'. '+b.victor+' prevailed; recorded losses were '+b.al+' for '+b.attacker+' and '+b.dl+' for '+b.defender+'.');
+   }
+   if(d.count>d.battles.length)paragraphs.push((d.count-d.battles.length)+' further battles were recorded across the realm.');
+   const changes=Object.values(d.captures);
+   if(changes.length)paragraphs.push('The banners changed: '+changes.map(c=>c.count===1?c.site+' passed from '+c.first+' to '+c.last:c.site+' changed hands '+c.count+' times, ending under '+c.last+' (formerly '+c.first+')').join('; ')+'.');
+   if(!d.count&&!changes.length)paragraphs.push('No battles or changes of control were recorded in this period.');
+   w.warChronicles.unshift({date:date(d.day),title:changes.length?'The Changing Banners':d.count?'The Clash of Hosts':'A Quiet Watch',paragraphs});
+   if(final&&end===at){delete w.chronicleDay;w.chronicleClosed=true;return;}
+   d=w.chronicleDay={day:d.day+day,from:d.day+day,battles:[],count:0,captures:{}};
+  }
+ }
+ function chronicleRecord(w,at,b,site,realmName){
+  if(!active(w)||!b||b.aborted||w.chronicleClosed)return;
+  chronicleAdvance(w,at);
+  const d=w.chronicleDay;if(at<d.from)return;
+  if(b.a>0&&b.d>0&&[b.al,b.dl].every(known)&&['attacker','defender'].includes(b.victorSide)){
+   d.count++;d.battles.push({at,site,encounter:!!b.encounter,attacker:b.attacker,defender:b.defender,victor:b[b.victorSide],al:b.al,dl:b.dl,size:b.a+b.d});
+   d.battles.sort((a,b)=>(b.al+b.dl)-(a.al+a.dl)||b.size-a.size||a.at-b.at);
+   d.battles.length=Math.min(3,d.battles.length);
+  }
+  if(!b.raid&&!b.encounter&&b.oldOwner&&b.newOwner&&b.oldOwner!==b.newOwner){
+   const c=d.captures[b.site]??={site,first:realmName(b.oldOwner),count:0};c.last=realmName(b.newOwner);c.count++;
+  }
  }
  const undoWindow=60000;
  function undoAvailable(w,order,k,now){
@@ -133,5 +183,5 @@
   if(!active(w))return;
   for(const order of w.orders)if(order.owner===k&&order.from===siteId)delete order.undoUntil;
  }
- globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,harborMode,siteOutput,economyFor,modifiers,review,sample,undoWindow,undoAvailable,undo,waypointUndoAvailable,undoWaypoint,closeUndoAt,palette};
+ globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,harborMode,siteOutput,economyFor,modifiers,review,sample,militaryData,historyRows,chronicleInit,chronicleAdvance,chronicleRecord,undoWindow,undoAvailable,undo,waypointUndoAvailable,undoWaypoint,closeUndoAt,palette};
 })();

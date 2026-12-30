@@ -37,7 +37,7 @@ export function createWorld(now,seed,seedSettings={},mapVersion=2,victoryTarget=
    w.ruleset=ruleset;
    for(const a of Object.values(w.realms)){a.research.warfare=0;a.research.fieldMedics=0;a.research.farming=0;a.provisioningTarget=1;}
    for(const v of Object.values(w.site))v.b.granary=0;
-   withLayout(w,()=>recordHistory(w,now));
+   N.chronicleInit(w,now);withLayout(w,()=>recordHistory(w,now));
   }
   migrateTerritory(w);return w;
  });
@@ -136,6 +136,7 @@ function encounter(w,e){
  recordWarBattle(w,a.owner,d.owner,m.al,m.dl);
  const counts={a:a.n,d:d.n};winner.n=m.won?m.as:m.ds;w.orders=w.orders.filter(o=>o.id!==loser.id);
  const recovery=recoverBattle(w,a.owner,d.owner,m.al,m.dl),location=S[winner.to],result={...(review?{review,recovery}:{}),site:location.id,attacker:REGIONS[a.owner].name,defender:REGIONS[d.owner].name,...counts,al:m.al,dl:m.dl,as:m.as,ds:m.ds,won:m.won,p:m.won?1:0,victorSide:m.won?'attacker':'defender',oldOwner:null,newOwner:null,encounter:true,gain:'Mid-path battle · no territory captured',delta:{},retreat:'Defeated army destroyed.',army:winner.n+' surviving footmen continue toward '+location.name+'.'};
+ N.chronicleRecord(w,e.at,result,location.name,k=>REGIONS[k].name);
  for(const o of [a,d])report(w,o.owner,(o===winner?'Victory':'Defeat')+' · Mid-path battle',e.at,{...result,won:o===winner,p:o===winner?1:0},{site:location.id,...(N.active(w)?{battleSite:N.encounterSite(HEXES,e.point)}:{}),...(o===winner?{order:winner.id}:{})});
 }
 
@@ -149,6 +150,7 @@ function battle(w,o,raid){
  recordWarBattle(w,o.owner,old,al,dl);
  const recovery=recoverBattle(w,o.owner,old,al,dl);
  const result={...(review?{review,recovery}:{}),site:s.id,attacker:REGIONS[o.owner].name,defender:REGIONS[old].name,a,d,al,dl,as,ds,p,won,victorSide:won?'attacker':'defender',oldOwner:old,newOwner:t.owner,raid,gain:raid?loot+' gold looted':won?'Territory captured':'Territory retained',delta:delta(beforeA,balance(w,o.owner)),retreat:'Defeated army destroyed; victorious survivors remain or return according to order type.',army:''};
+ N.chronicleRecord(w,o.end,result,s.name,k=>REGIONS[k].name);
  report(w,o.owner,(won?'Victory':'Defeat')+' · '+s.name,o.end,result,{site:s.id});report(w,old,(!won?'Victory':'Defeat')+' · '+s.name,o.end,{...result,won:!won,p:1-p,delta:delta(beforeD,balance(w,old))},{site:s.id});if(!raid&&won)continueWaypoint(w,o,as);
 }
 function finish(w,o){const t=w.site[o.to];if(o.type==='build'){if(!B.includes(o.building))return;if(t.owner===o.owner){t.b[o.building]=(t.b[o.building]??0)+1;report(w,o.owner,o.building+' completed at '+S[o.to].name+'.',o.end);}else report(w,o.owner,'Construction lost after capture.',o.end,null,{site:o.to});return;}if(['march','raid','transfer','return'].includes(o.type))battle(w,o,o.type==='raid');}
@@ -173,17 +175,18 @@ function nextEventInner(w){if(w.victory)return Infinity;return Math.min(w.nextTi
 function advanceInner(w,now,limit=500){
  if(!Number.isSafeInteger(now)||now<w.processedThrough)fail('Invalid server clock');
  let steps=0;if(w.victory){w.processedThrough=now;return {caughtUp:true,steps:0,nextEvent:Infinity};}
+ N.chronicleInit(w,w.processedThrough);
  // Older campaigns acquire detection state lazily, without resetting their worlds.
  if(detect(w,w.processedThrough)){w.revision++;steps++;}
  while(nextEvent(w)<=now&&steps<limit){
-  const t=nextEvent(w);
+  const t=nextEvent(w);N.chronicleAdvance(w,t);
   if(t===w.nextTick){tick(w,t);w.nextTick+=H;}
   else{const meet=G.nextEncounter(w.orders,w.processedThrough),raid=Object.entries(w.raids).find(([,due])=>due===t);
    if(meet?.at===t)encounter(w,meet);else if(raid)launchRaid(w,raid[0],t);
    else if(t===w.nextSample&&!w.orders.some(o=>o.end===t))recordHistory(w,t);
    else{const i=w.orders.findIndex(o=>o.end===t);if(i>=0){const [o]=w.orders.splice(i,1);finish(w,o);}}
   }
-  normalizeProvisioning(w);if(!w.victory)detect(w,t);w.revision++;w.processedThrough=t;steps++;
+  normalizeProvisioning(w);if(w.victory)N.chronicleAdvance(w,t,true);if(!w.victory)detect(w,t);w.revision++;w.processedThrough=t;steps++;
  }
  const caughtUp=nextEvent(w)>now;if(caughtUp)w.processedThrough=now;return {caughtUp,steps,nextEvent:nextEvent(w)};
 }
@@ -242,7 +245,7 @@ function viewInner(w,k,now){
  const forecasts=G.committedForecasts({realm:k,relative:N.active(w),...(N.active(w)?{recoverFor:(r,n)=>player(r)?N.recoveryCount(n,w.realms[r].research,w.realms[r].council):0}:{}),orderList:w.orders,routeFor:o=>waypointRoute(w,o.owner,o.to,o.waypoint),now,siteFor:id=>S[id],stateFor:id=>w.site[id],player,strength:forecastStrength,nextTick:w.nextTick,...(w.victoryTarget?{recruitFor:(s,owner,level,tick,ticks)=>s.type==='barbarian'&&owner===s.r?M.reinforcement(w.start,tick,ticks):s.type==='town'&&player(owner)?ticks*output('barracks',level):0}:{}),rateFor:(s,owner,level)=>s.type==='town'&&player(owner)?output('barracks',level):s.type==='barbarian'&&owner===s.r?(w.seedSettings?.barbRecruitHourly??R.barracksOutput*R.barbRecruit):0,modern:true});
  const encounters=G.encounterForecasts(visible,now,forecastStrength,N.active(w));
  const orders=visible.flatMap(o=>{const second=forecasts.waypoints.get(o.id),provisional=N.undoAvailable(w,o,k,now),hiddenTarget=id=>site[id]?.intelHidden&&(!player(w.site[id]?.owner)||provisional),waypointPreview=o.owner===k&&second&&!hiddenTarget(o.to)?{from:second.from,to:second.to,n:second.n,start:second.start,end:second.end,...(!hiddenTarget(second.to)&&!(N.waypointUndoAvailable(w,o,k,now)&&site[second.to]?.intelHidden)&&forecasts.has(second.id)?{forecast:forecasts.get(second.id)}:{})}:null;const forecast=encounters.get(o.id)||(hiddenTarget(o.to)?undefined:forecasts.get(o.id)),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(o.sabotage?{sabotaged:true,...(o.owner===k||o.sabotage.by===k?{sabotage:copy(o.sabotage)}:{})}:{}),...(o.owner!==k?{sabotageAvailable:!w.victory&&!o.sabotage&&!o.sabotaged&&G.sabotageEligible(o,now)}:{}),...(forecast?{forecast}:{}),...(waypointPreview?{waypointPreview}:{})}]:[];});
- return {...(N.active(w)?{ruleset:w.ruleset,provisioningTarget:economy(w,k).provisioning.target,militaryHistory:copy(w.militaryHistory)}:{}),version:w.version,mapVersion:w.mapVersion??2,...(w.victoryTarget?{victoryTarget:w.victoryTarget,vp:copy(w.vp),victory:copy(w.victory)}:{}),warStats:copy(warStats(w)),globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:N.active(w)?[...Q,'fieldMedics','farming']:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries((N.active(w)?[...Q,'fieldMedics','farming']:Q).map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
+ return {...(N.active(w)?{ruleset:w.ruleset,provisioningTarget:economy(w,k).provisioning.target,militaryHistory:copy(N.historyRows(w,w.victory?.at??now)),warChronicles:copy(w.warChronicles??[])}:{}),version:w.version,mapVersion:w.mapVersion??2,...(w.victoryTarget?{victoryTarget:w.victoryTarget,vp:copy(w.vp),victory:copy(w.victory)}:{}),warStats:copy(warStats(w)),globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:N.active(w)?[...Q,'fieldMedics','farming']:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries((N.active(w)?[...Q,'fieldMedics','farming']:Q).map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
 }
 
 // The legacy engine uses static site references. Install the persisted layout only

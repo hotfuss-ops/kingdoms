@@ -288,7 +288,7 @@ export class Campaign extends DurableObject {
   }
   projection(w,k,now,modern,since){
     const chronicles=warChroniclesFor(this.readLobby());
-    const project=(world,realm,at)=>({...view(world,realm,at),warChronicles:chronicles});
+    const project=(world,realm,at)=>world.ruleset==='next-1'?view(world,realm,at):({...view(world,realm,at),warChronicles:chronicles});
     if(modern)return this.projections.response(w,k,now,since,project);
     // Older clients can still play; never send global revision or sequential private IDs.
     const entry=this.projections.current(w,k,now,project);
