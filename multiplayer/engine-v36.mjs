@@ -35,7 +35,8 @@ export function createWorld(now,seed,seedSettings={},mapVersion=2,victoryTarget=
   const w=createWorldInner(now,seed,seedSettings,mapVersion,victoryTarget);
   if(ruleset==='next-1'){
    w.ruleset=ruleset;
-   for(const a of Object.values(w.realms)){a.research.warfare=0;a.research.fieldMedics=0;}
+   for(const a of Object.values(w.realms)){a.research.warfare=0;a.research.fieldMedics=0;a.provisioningTarget=1;}
+   for(const v of Object.values(w.site))v.b.granary=0;
    withLayout(w,()=>recordHistory(w,now));
   }
   migrateTerritory(w);return w;
@@ -48,7 +49,7 @@ function recordHistory(w,t){
 function factors(w,k,t,extra=0){
  if(!player(k))return N.modifiers(G.neutralWarfareLevel(w.start,t));
  const a=w.realms[k],e=economy(w,k);
- return N.modifiers(a.research.warfare,a.council,e.food,e.consume+extra*R.soldierFood);
+ return N.modifiers(a.research.warfare,a.council,e.food,e.armyBaseFood+extra*N.foodRules.soldierFood,a.provisioningTarget);
 }
 function createWorldInner(now,seed,seedSettings,mapVersion,victoryTarget){
  if(!Number.isSafeInteger(now)||now<0)fail('Invalid server clock');
@@ -62,14 +63,17 @@ function createWorldInner(now,seed,seedSettings,mapVersion,victoryTarget){
  return w;
 }
 function economyInner(w,k){
- const a=w.realms[k],q=a.research,c=a.council.seats,list=own(w,k),ts=list.filter(s=>s.type==='town'),population=pop(w,k),growth={};const trade=0;
- const civilianFood=population*R.civilFood,armyFood=G.armyCount({owner:k,sites:list,siteState:w.site,orders:w.orders,reserve:a.reserve})*R.soldierFood,royalFood=R.baseFood,councilInnovation=0;
+ const a=w.realms[k],q=a.research,c=a.council.seats,next=N.active(w),list=own(w,k),ts=list.filter(s=>s.type==='town'),population=pop(w,k),growth={};const trade=0;
+ const civilianFood=next?0:population*R.civilFood,armyFood=G.armyCount({owner:k,sites:list,siteState:w.site,orders:w.orders,reserve:a.reserve})*(next?N.foodRules.soldierFood:R.soldierFood),royalFood=next?0:R.baseFood,councilInnovation=0;
  const e={gold:trade,food:royalFood,royalFood,trade,innovations:councilInnovation,councilInnovation,upkeep:0,consume:civilianFood+armyFood,civilianFood,armyFood,footmen:0,pop:0,growth,farms:0,granary:0,mines:0,harbors:0,forests:0};
- for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost)+((player(s.r)&&s.id===s.r+'0')?5:0);e.food+=output('granary',b.granary)+((player(s.r)&&s.id===s.r+'0')?200:0);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
+ for(const s of list){let b=w.site[s.id].b;if(s.type==='forest'){e.gold+=R.forestGold;e.forests++;}if(s.type==='mine'){e.gold+=R.mine;e.mines++;}if(s.type==='harbor'){e.gold+=R.harbor;e.harbors++;}if(s.type==='farm'){e.food+=next?N.foodRules.farm:R.farm;e.farms++;}if(s.type==='town'){e.gold+=output('tradepost',b.tradepost)+((player(s.r)&&s.id===s.r+'0')?5:0);e.food+=next?N.foodRules.granaryOutput*b.granary:output('granary',b.granary)+((player(s.r)&&s.id===s.r+'0')?200:0);e.granary+=b.granary;e.innovations+=output('academy',b.academy);e.footmen+=output('barracks',b.barracks);}}
  const goldBase=e.gold,foodBase=e.food;
  e.gold+=globalThis.KingdomsV36.innovationGold(list,q);e.food+=globalThis.KingdomsV36.innovationFood(q);e.goldResearch=e.gold-goldBase;e.foodResearch=e.food-foodBase;e.goldCouncil=e.gold*(c.treasurer?R.treasurer:0);e.foodCouncil=e.food*(c.steward?R.steward:0);e.councilInnovation=e.innovations*(c.loremaster?R.loremaster:0);e.gold+=e.goldCouncil;e.food+=e.foodCouncil;e.innovations+=e.councilInnovation;
- const plan=G.cityGrowthPlan(ts.map(s=>[s.id,w.site[s.id].pop,w.site[s.id].b.granary]),e.food,e.consume,R.populationGrowth);e.growth=plan.growth;e.growthRates=plan.rates;e.pop=plan.total;return e;
+ if(next){e.armyBaseFood=armyFood;e.provisioning=N.foodPlan(e.food,armyFood,a.provisioningTarget);e.armyFood=e.consume=e.provisioning.demand;}
+ const entries=ts.map(s=>[s.id,w.site[s.id].pop,w.site[s.id].b.granary]);
+ const plan=next?N.growthPlan(entries,e.food,e.consume):G.cityGrowthPlan(entries,e.food,e.consume,R.populationGrowth);e.growthRate=plan.realmRate;e.growth=plan.growth;e.growthRates=plan.rates;e.pop=plan.total;return e;
 }
+function normalizeProvisioning(w){if(N.active(w))for(const k of REALMS){const a=w.realms[k];a.provisioningTarget=economy(w,k).provisioning.target;}}
 function tick(w,t){
  const grow=t>=w.start+24*H&&Math.floor((t-w.start)/(24*H))>Math.floor((t-H-w.start)/(24*H));
  for(const [k,e] of REALMS.map(k=>[k,economy(w,k)])){const a=w.realms[k];a.gold=Math.max(0,a.gold+e.gold-e.upkeep);a.food=0;a.innovations+=e.innovations;for(const s of towns(w,k)){let v=w.site[s.id];if(grow)v.pop+=e.growth[s.id];v.recruitCarry+=output('barracks',v.b.barracks);let n=Math.floor(v.recruitCarry+1e-9);v.troops+=n;v.recruitCarry-=n;}}
@@ -110,7 +114,7 @@ function worldNews(w,o,s,old,count=1){
 const strength=(w,k,at,attacking=false,extraTroops=0)=>{
  if(!player(k))return G.neutralWarfareLevel(w.start,at);
  const e=economy(w,k),q=w.realms[k].research;
- if(N.active(w))return N.modifiers(q.warfare,w.realms[k].council,e.food,e.consume+extraTroops*R.soldierFood).total;
+ if(N.active(w))return N.modifiers(q.warfare,w.realms[k].council,e.food,e.armyBaseFood+extraTroops*N.foodRules.soldierFood,w.realms[k].provisioningTarget).total;
  return G.combatAttack(q.warfare,w.realms[k].council,e.food,e.consume+extraTroops*R.soldierFood);
 };
 function recoverBattle(w,att,def,al,dl){
@@ -177,7 +181,7 @@ function advanceInner(w,now,limit=500){
    else if(t===w.nextSample&&!w.orders.some(o=>o.end===t))recordHistory(w,t);
    else{const i=w.orders.findIndex(o=>o.end===t);if(i>=0){const [o]=w.orders.splice(i,1);finish(w,o);}}
   }
-  if(!w.victory)detect(w,t);w.revision++;w.processedThrough=t;steps++;
+  normalizeProvisioning(w);if(!w.victory)detect(w,t);w.revision++;w.processedThrough=t;steps++;
  }
  const caughtUp=nextEvent(w)>now;if(caughtUp)w.processedThrough=now;return {caughtUp,steps,nextEvent:nextEvent(w)};
 }
@@ -190,6 +194,10 @@ function applyInner(w,k,kind,p,t){
  if(!player(k)||!p||typeof p!=='object'||Array.isArray(p)||t!==w.processedThrough||nextEvent(w)<=t)fail('Campaign is not ready.');const a=w.realms[k];
  if(kind==='BUILD'){if(!Object.hasOwn(S,p.siteId))fail('Unknown site.');let s=S[p.siteId],v=w.site[s.id],b=p.building;if(s.type!=='town'||v.owner!==k||!B.includes(b))fail('Invalid construction.');const level=v.b[b]??0;if(level>=tier(v.pop)||w.orders.some(o=>o.type==='build'&&o.to===s.id))fail('Town busy or maximum level.');const cost=buildCost(level+1,v.b);if(a.gold<cost)fail('Insufficient resources.');a.gold-=cost;let minutes=G.constructionMinutes(R.buildMinutes+R.buildQuadratic*level**2,a.council);w.orders.push({id:id(w),owner:k,type:'build',to:s.id,building:b,start:t,end:t+minutes*60000});}
  else if(kind==='RESEARCH'){if(!Q.includes(p.key)&&!(N.active(w)&&p.key==='fieldMedics'))fail('Invalid innovation.');let level=a.research[p.key]||0,cost=Math.floor(R.researchCost*(level+1)*1.17**level);if(a.innovations<cost)fail('Insufficient innovations.');a.innovations-=cost;a.research[p.key]=level+1;if(p.key==='logistics')for(const o of w.orders)if(o.owner===k)G.accelerateMarch(o,t,researchMultiplier('logistics',level),researchMultiplier('logistics',level+1));}
+ else if(kind==='PROVISION_ARMY'){
+  if(!N.active(w)||!Number.isInteger(p.level)||p.level<1||p.level>3||p.level>economy(w,k).provisioning.max)fail('Insufficient food production for this provisioning level.');
+  a.provisioningTarget=p.level;
+ }
  else if(kind==='SABOTAGE'){
   const o=w.orders.find(x=>x.id===p.orderId&&x.owner!==k);
   if(!hostileOrderVisible(w,k,o,t))fail('Army is not currently detectable.');
@@ -204,7 +212,7 @@ function applyInner(w,k,kind,p,t){
   if(o.sabotage){const s=o.sabotage;w.realms[s.by].gold+=s.cost;report(w,s.by,'March cancelled. Sabotage cost refunded.',t,null,{site:o.to});}
  }
  else if(kind==='WAYPOINT'){const o=w.orders.find(x=>x.id===p.orderId&&x.owner===k&&['march','transfer'].includes(x.type));if(!o||o.end<=t)fail('Army is no longer marching.');if(o.waypoint&&p.to!==o.waypoint)fail('Committed waypoint cannot be changed or removed.');if(typeof p.to!=='string'||!waypointRoute(w,k,o.to,p.to)?.hours)fail('Waypoint is outside movement range.');o.waypoint=p.to;}
- else fail('Unsupported command.');detect(w,t);w.revision++;return {ok:true};
+ else fail('Unsupported command.');normalizeProvisioning(w);detect(w,t);w.revision++;return {ok:true};
 }
 // Private hostile projection starts at detection, not the original departure point.
 function spottedOrder(o,t){
@@ -223,7 +231,7 @@ function viewInner(w,k,now){
  const forecasts=G.committedForecasts({realm:k,relative:N.active(w),...(N.active(w)?{recoverFor:(r,n)=>player(r)?N.recoveryCount(n,w.realms[r].research,w.realms[r].council):0}:{}),orderList:w.orders,routeFor:o=>waypointRoute(w,o.owner,o.to,o.waypoint),now,siteFor:id=>S[id],stateFor:id=>w.site[id],player,strength:forecastStrength,nextTick:w.nextTick,...(w.victoryTarget?{recruitFor:(s,owner,level,tick,ticks)=>s.type==='barbarian'&&owner===s.r?M.reinforcement(w.start,tick,ticks):s.type==='town'&&player(owner)?ticks*output('barracks',level):0}:{}),rateFor:(s,owner,level)=>s.type==='town'&&player(owner)?output('barracks',level):s.type==='barbarian'&&owner===s.r?(w.seedSettings?.barbRecruitHourly??R.barracksOutput*R.barbRecruit):0,modern:true});
  const encounters=G.encounterForecasts(visible,now,forecastStrength,N.active(w));
  const orders=visible.flatMap(o=>{const second=forecasts.waypoints.get(o.id),waypointPreview=o.owner===k&&second&&!(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner))?{from:second.from,to:second.to,n:second.n,start:second.start,end:second.end,...(!(site[second.to]?.intelHidden&&!player(w.site[second.to]?.owner))&&forecasts.has(second.id)?{forecast:forecasts.get(second.id)}:{})}:null;const forecast=encounters.get(o.id)||(site[o.to]?.intelHidden&&!player(w.site[o.to]?.owner)?undefined:forecasts.get(o.id)),v=o.owner===k?copy(o):spottedOrder(o,w.intel[k][o.id]);return v?[{...v,...(o.sabotage?{sabotaged:true,...(o.owner===k||o.sabotage.by===k?{sabotage:copy(o.sabotage)}:{})}:{}),...(o.owner!==k?{sabotageAvailable:!w.victory&&!o.sabotage&&!o.sabotaged&&G.sabotageEligible(o,now)}:{}),...(forecast?{forecast}:{}),...(waypointPreview?{waypointPreview}:{})}]:[];});
- return {...(N.active(w)?{ruleset:w.ruleset,militaryHistory:copy(w.militaryHistory)}:{}),version:w.version,mapVersion:w.mapVersion??2,...(w.victoryTarget?{victoryTarget:w.victoryTarget,vp:copy(w.vp),victory:copy(w.victory)}:{}),warStats:copy(warStats(w)),globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:N.active(w)?[...Q,'fieldMedics']:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries(Q.map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
+ return {...(N.active(w)?{ruleset:w.ruleset,provisioningTarget:economy(w,k).provisioning.target,militaryHistory:copy(w.militaryHistory)}:{}),version:w.version,mapVersion:w.mapVersion??2,...(w.victoryTarget?{victoryTarget:w.victoryTarget,vp:copy(w.vp),victory:copy(w.victory)}:{}),warStats:copy(warStats(w)),globalStats:globalThis.KingdomsGlobalStats.aggregate({realms:REALMS,sites:SITES,hexes:HEXES,siteState:w.site,orders:w.orders,researchKeys:N.active(w)?[...Q,'fieldMedics']:Q,researchFor:realm=>w.realms[realm].research,goldFor:realm=>{const e=economy(w,realm);return e.gold-e.upkeep},reserveFor:realm=>w.realms[realm].reserve}),layout:w.layout??{},seedSettings:w.seedSettings??null,realm:k,start:w.start,serverNow:now,nextTick:w.nextTick,revision:w.revision,site,orders,resources:{gold:a.gold,food:0,innovations:a.innovations},research:Object.fromEntries((N.active(w)?[...Q,'fieldMedics']:Q).map(key=>[key,a.research[key]||0])),council:copy(a.council),reserve:a.reserve,reports:copy(a.reports),worldEvents:copy(w.worldEvents||[]),income:economy(w,k),detectionHours:d,logistics:logistics(w,k)};
 }
 
 // The legacy engine uses static site references. Install the persisted layout only

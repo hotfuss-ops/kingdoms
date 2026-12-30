@@ -19,6 +19,13 @@ try{
   await ev('update();mapFit()');await screen('grid');
   assert.equal(await ev('document.querySelectorAll("#persistentMap .ancient-city").length'),1);
   assert.equal(await ev('vpRate(myRealm)'),1);
+  assert.equal(await ev('economy().food'),50);
+  assert.equal(await ev('economy().granary'),0);
+  assert.equal(await ev('economy().consume'),40);
+  await ev("tab('Army');setProvisioning(2)");
+  assert.equal(await ev('economy().consume'),48);
+  assert.equal(await ev("document.querySelector('#provisionSlider').value"),'2');
+  await ev("setProvisioning(1);tab('World Map')");
   await ev("report('A royal alert',world()-100,null,{site:'sol1'});report('An expired alert',world()-25*H,null,{site:'sol1'});report('500 footmen dispatched to Solgard.',world()-100,null,{site:'sol1'});update()");
   assert.equal(await ev("document.querySelector('#reports').textContent.includes('expired alert')"),false);
   assert.equal(await ev("document.querySelector('#reports').textContent.includes('footmen dispatched')"),false);
@@ -85,6 +92,9 @@ const gid=created.lobby.id,token=created.sessionToken,path='/api/games/'+gid;
 try {
  await request(path+'/claim',{kingdom:'sol'},token);await request(path+'/start',{},token);
  const command=(kind,payload)=>request(path+'/actions',{commandId:crypto.randomUUID(),kind,payload,economyVersion:57,mapVersion:21},token);
+ const chosen=await command('PROVISION_ARMY',{level:2});
+ assert.ok(chosen.outcome.ok,chosen.outcome.message);
+ assert.equal(chosen.state.income.consume,48);
  const sent=await command('TRANSFER',{from:'sol0',to:'sol1',n:10});
  assert.ok(sent.outcome.ok,sent.outcome.message);
  assert.equal(sent.state.ruleset,'next-1');

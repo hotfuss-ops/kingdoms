@@ -16,8 +16,8 @@
    if(!n)return;
    if(a?.owner===k)a.troops+=n;else{w.retreats??={};w.retreats[k]=(w.retreats[k]||0)+n;}
   }
-  function food(extra=0){const f=ctx.foodModel;if(!f)return null;const ts=[],owned=Object.values(ctx.sites).filter(s=>w.site[s.id].owner===k);let production=f.base,demand=0,troops=(w.retreats?.[k]??f.reserve)+extra;for(const s of owned){const a=w.site[s.id];troops+=a.troops||0;if(s.type==='town'){ts.push([s.id,a.pop,a.b?.granary||0]);demand+=a.pop*f.civil;production+=(a.b?.granary||0)*f.granary;if(f.palaces.includes(s.id))production+=200;}if(s.type==='farm')production+=f.pasture;}troops+=w.orders.filter(o=>own(o)&&o.type!=='build').reduce((n,o)=>n+o.n,0);demand+=troops*f.soldier;return {production:production*(1+f.steward),demand,ts};}
-  const strength=(realm,at,attack,extra=0)=>{if(realm!==k)return ctx.players.includes(realm)?null:G.neutralWarfareLevel(w.start,at);const f=food(extra);return f?(attack?ctx.foodModel.attackBase:ctx.foodModel.defenseBase)+G.provisioning(f.production,f.demand).attack:attack?ctx.attack:ctx.defense;};
+  function food(extra=0){const f=ctx.foodModel;if(!f)return null;const ts=[],owned=Object.values(ctx.sites).filter(s=>w.site[s.id].owner===k);let production=f.base,demand=0,troops=(w.retreats?.[k]??f.reserve)+extra;for(const s of owned){const a=w.site[s.id];troops+=a.troops||0;if(s.type==='town'){ts.push([s.id,a.pop,a.b?.granary||0]);demand+=a.pop*f.civil;production+=(a.b?.granary||0)*f.granary;if(f.palaces.includes(s.id))production+=200;}if(s.type==='farm')production+=f.pasture;}troops+=w.orders.filter(o=>own(o)&&o.type!=='build').reduce((n,o)=>n+o.n,0);demand+=troops*f.soldier;production*=1+f.steward;const provision=w.ruleset==='next-1'?globalThis.KingdomsNext.foodPlan(production,demand,w.provisioningTarget):null;return {production,demand:provision?.demand??demand,provision,ts};}
+  const strength=(realm,at,attack,extra=0)=>{if(realm!==k)return ctx.players.includes(realm)?null:G.neutralWarfareLevel(w.start,at);const f=food(extra);return f?(attack?ctx.foodModel.attackBase:ctx.foodModel.defenseBase)+(f.provision??G.provisioning(f.production,f.demand)).attack:attack?ctx.attack:ctx.defense;};
   function onward(o,n,at){
    if(!own(o)||!o.waypoint||!n)return;
    const a=w.site[o.to],b=w.site[o.waypoint],r=ctx.route(o.to,o.waypoint);
@@ -47,7 +47,7 @@
    recover(att,o.n-m.as);recover(defender,d-m.ds);onward(o,m.as,at);
   }
   function tick(at){
-   const f=ctx.foodModel;if(f&&at>=w.start+24*H&&Math.floor((at-w.start)/(24*H))>Math.floor((at-H-w.start)/(24*H))){const e=food(),plan=G.cityGrowthPlan(e.ts,e.production,e.demand,f.growth);for(const [id] of e.ts)w.site[id].pop+=plan.growth[id];for(const s of Object.values(ctx.sites)){const a=w.site[s.id];if(s.type==='town'&&!ctx.players.includes(a.owner))a.pop+=G.neutralGain(a.pop,f.growth,f.neutralDeficit);}}
+   const f=ctx.foodModel;if(f&&at>=w.start+24*H&&Math.floor((at-w.start)/(24*H))>Math.floor((at-H-w.start)/(24*H))){const e=food(),plan=w.ruleset==='next-1'?globalThis.KingdomsNext.growthPlan(e.ts,e.production,e.demand):G.cityGrowthPlan(e.ts,e.production,e.demand,f.growth);for(const [id] of e.ts)w.site[id].pop+=plan.growth[id];for(const s of Object.values(ctx.sites)){const a=w.site[s.id];if(s.type==='town'&&!ctx.players.includes(a.owner))a.pop+=G.neutralGain(a.pop,f.growth,f.neutralDeficit);}}
    for(const s of Object.values(ctx.sites)){
     const a=w.site[s.id];if(!known(a))continue;
     if(a.owner===k&&s.type==='town')a.troops+=(a.b?.barracks||0)*ctx.barracks;
@@ -76,6 +76,7 @@
     if(!m){w.orders=w.orders.filter(o=>o.id!==a.id&&o.id!==b.id);stop(a,at,'Mid-path battle · outcome unknown.');stop(b,at,'Mid-path battle · outcome unknown.');}
     else{const winner=m.won?a:b,loser=m.won?b:a;const al=a.n-m.as,dl=b.n-m.ds;winner.n=m.won?m.as:m.ds;w.orders=w.orders.filter(o=>o.id!==loser.id);recover(owner(a),al);recover(owner(b),dl);event(at,winner.to,'Mid-path battle · '+winner.n+' survivors continue.');}
    }else if(order){w.orders=w.orders.filter(o=>o.id!==order.id);finish(order,at);}
+   if(w.ruleset==='next-1'&&ctx.foodModel)w.provisioningTarget=food().provision.target;
    cursor=at;
   }
   return {state:w,events,at:until};

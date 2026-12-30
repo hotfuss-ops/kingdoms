@@ -82,12 +82,24 @@ function marchColumn(o){
  const report=battle?'<button class="field-waypoint" onclick="armyInfo(\''+esc(o.id)+'\')">View report</button>':'-';
  return '<span>'+report+(o.undoUntil>world()&&!state.victory?'<button class="action secondary" data-undo="'+o.undoUntil+'" onclick="undoMarch(\''+esc(o.id)+'\')">Cancel march</button>':'')+'</span>';
 }
+function provisioningPanel(e){
+ const p=e.provisioning,labels=KingdomsNext.provisioningLabels;
+ return '<section class="panel pad section"><h3>Army provisioning</h3><label for="provisionSlider">'+p.label+' · '+sign(p.attack)+' Warfare</label><input id="provisionSlider" type="range" min="0" max="3" step="1" value="'+p.level+'" '+(state.victory?'disabled':'')+' onchange="setProvisioning(Number(this.value))" aria-label="Army provisioning"><div class="provision-levels">'+labels.map((label,i)=>'<span class="'+(i>p.max||i===0&&p.max>0?'muted':'')+'">'+label.replace(' provisioned','')+'</span>').join('')+'</div><p>Base demand: '+p.base.toFixed(1)+' /h · Allocated demand: '+p.demand.toFixed(1)+' /h · Food surplus: '+sign(p.surplus)+' /h</p><p class="muted">Badly provisioned applies automatically when food is insufficient. Unsupported targets automatically downgrade.</p></section>';
+}
+function setProvisioning(level){
+ if(!nextGame()||state.victory||simulation)return;
+ if(!multiplayerRunning)process();
+ const p=economy().provisioning;
+ if(level<1||level>p.max){notify('Food production cannot support that provisioning level.');render();return;}
+ if(multiplayerRunning)return multiAction('PROVISION_ARMY',{level});
+ state.provisioningTarget=level;save();render();update();
+}
 function incomeLines(key){
  const e=economy(),palaces=own().filter(hasPalace).length;
  const trade=towns().reduce((n,s)=>n+buildingOutput('tradepost',state.site[s.id].b.tradepost),0);
  const entries={
  gold:[['Palaces',5*palaces],['Trading posts',trade],['Mines',e.mines*R('mine')],['Logging camps',e.forests*R('forestGold')],['Ports',e.harbors*R('harbor')],['Innovations',e.goldResearch],['Treasurer',e.goldCouncil],['Upkeep',-e.upkeep],['Net gold',e.gold-e.upkeep]],
- food:[['Base food',e.royalFood],['Palaces',200*palaces],['Granaries',buildingOutput('granary',e.granary)],['Pastures',e.farms*R('farm')],['Provisioning',e.foodResearch],['Royal Steward',e.foodCouncil],['Produced',e.food],['Civilians',-e.civilianFood],['Army',-e.armyFood],['Balance',e.food-e.consume]],
+ food:[['Base food',e.royalFood],['Palaces',nextGame()?0:200*palaces],['Granaries',buildingOutput('granary',e.granary)],['Pastures',e.farms*R('farm')],['Provisioning',e.foodResearch],['Royal Steward',e.foodCouncil],['Produced',e.food],['Civilians',-e.civilianFood],['Army',-e.armyFood],['Balance',e.food-e.consume]],
  innovations:[['Academies',e.innovations-e.councilInnovation],['Lore Master',e.councilInnovation],['Knowledge',e.innovations]]
  };
  return entries[key].map(([label,n])=>'<span>'+label+' <b>'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+'</b></span>').join('');

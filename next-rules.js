@@ -37,8 +37,20 @@
  }
  function recoveryRate(research,council){return Math.min(1,Math.max(0,Number(research?.fieldMedics||0))*.03+(['aldric','elara','mira'].includes(council?.seats?.cleric)? .10:0));}
  function recoveryCount(losses,research,council){return Math.min(losses,Math.round(losses*recoveryRate(research,council)+Number.EPSILON*Math.max(1,losses)));}
- function modifiers(warfare,council,food,demand){
-  const provisions=food==null?0:G.provisioning(food,demand).attack,warmaster=G.warmasterAttack(council||{seats:{}});
+ const foodRules={baseFood:0,civilFood:0,soldierFood:.1,farm:50,granaryOutput:25,startGranary:0,startBarracks:1,populationGrowth:.04};
+ const provisioningLabels=['Badly provisioned','Adequately provisioned','Well provisioned','Excellently provisioned'];
+ // Badly provisioned is a forced shortfall, not an arbitrary ration multiplier.
+ function foodPlan(production,base,target=1){
+  target=Number.isInteger(target)?Math.max(1,Math.min(3,target)):1;
+  const max=base<=0?1:production+1e-9<base?0:production+1e-9<base*1.2?1:production+1e-9<base*1.4?2:3;
+  const level=Math.min(target,max),demand=base*(level===3?1.4:level===2?1.2:1);
+  return {target:Math.max(1,level),level,max,label:provisioningLabels[level],attack:level-1,base,demand,surplus:production-demand};
+ }
+ function growthPlan(entries,production,demand){
+  return G.cityGrowthPlan(entries,0,0,.04+Math.max(0,production-demand)/10000);
+ }
+ function modifiers(warfare,council,food,demand,target=1){
+  const provisions=food==null?0:foodPlan(food,demand,target).attack,warmaster=G.warmasterAttack(council||{seats:{}});
   return {warfare,warmaster,provisions,total:warfare+warmaster+provisions};
  }
  function review(a,d,att,def,fort=0,tower=false){
@@ -58,5 +70,5 @@
   source.troops+=order.n;
   w.orders.splice(w.orders.indexOf(order),1);
  }
- globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,modifiers,review,sample,undo,palette};
+ globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,modifiers,review,sample,undo,palette};
 })();

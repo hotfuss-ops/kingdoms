@@ -21,3 +21,5 @@
 .next #battleModal .battle-columns b{color:#fff3d3}
 .next .trend svg text{font-size:15px}
 .next .hud-tooltip .income-lines{display:block;min-width:145px}
+#provisionSlider{width:100%;margin:12px 0 4px;accent-color:#b89a5c}
+.provision-levels{display:flex;justify-content:space-between;font-size:.8rem;gap:.5rem}
