@@ -78,7 +78,21 @@
   }
   return s.type==='barbarian'?1:0;
  }
- function addVictory(w,sites,players,t){if(!w.victoryTarget||w.victory)return;w.vp??=Object.fromEntries([...players].map(k=>[k,0]));const realms=new Set(players);for(const s of sites){const k=w.site[s.id]?.owner;if(Object.hasOwn(w.vp,k))w.vp[k]+=vpYield(w,s,realms);}
+ function vpBreakdown(w,sites,players,k){
+  const realms=new Set(players),b={capitals:0,circles:0,ancient:0,total:0};
+  if(!realms.has(k))return b;
+  for(const s of sites){
+   if(w.site[s.id]?.owner!==k)continue;
+   const n=vpYield(w,s,realms);
+   if(!n)continue;
+   if(w.ruleset==='next-1'&&s.ancient)b.ancient+=n;
+   else if(s.type==='town')b.capitals+=n;
+   else b.circles+=n;
+   b.total+=n;
+  }
+  return b;
+ }
+ function addVictory(w,sites,players,t){if(!w.victoryTarget||w.victory)return;w.vp??=Object.fromEntries([...players].map(k=>[k,0]));const realms=new Set(players);for(const s of sites){const k=w.site[s.id]?.owner;if(realms.has(k)&&Object.hasOwn(w.vp,k))w.vp[k]+=vpYield(w,s,realms);}
   const biggest=Math.max(...Object.values(w.vp));if(biggest>=w.victoryTarget)w.victory={winners:Object.keys(w.vp).filter(k=>w.vp[k]===biggest),at:t,points:biggest};}
  // New-layout builder: keep immutable region geometry, terrain and all player anchors.
  // Center is the graph medoid (minimum average distance to region tiles).
@@ -117,5 +131,5 @@
  }
  // The new maps use the same validated geography/art and different persisted named sites.
  if(root.KingdomsRealmAtlas)for(let v=16;v<=19;v++){const base=root.KingdomsRealmAtlas[v-4];root.KingdomsRealmAtlas[v]={...base,circleRules:true,sites:base.sites.map(s=>({...s})),hexes:base.hexes.map(h=>({...h,neighbors:[...h.neighbors]}))};}
- root.KingdomsCircles=Object.freeze({MONSTERS,enabled,target,total,spawn,reinforce,survivors,split,reinforcement,describe,dominant,adjacent,seedGroup,vpYield,addVictory,neutralLayout});
+ root.KingdomsCircles=Object.freeze({MONSTERS,enabled,target,total,spawn,reinforce,survivors,split,reinforcement,describe,dominant,adjacent,seedGroup,vpYield,vpBreakdown,addVictory,neutralLayout});
 })(globalThis);

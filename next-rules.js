@@ -5,7 +5,10 @@
  const active=w=>w?.ruleset==='next-1';
  function travel(h){
   if(['mountain','water','lake','sea'].includes(h.terrain))return Infinity;
-  return G.isRiver(h)||['hill','hills'].includes(h.terrain)?3:h.terrain==='forest'?2.5:2;
+  // Approved next-1 travel: +30 minutes on ordinary land, forests and rivers.
+  // Hills remain at the separately approved three-hour value. Cosmetic biomes
+  // never override the underlying movement terrain.
+  return G.isRiver(h)?3.5:['hill','hills','forest'].includes(h.terrain)?3:2.5;
  }
  // Minimize travel hours under a hard step budget. A cheaper prefix may use
  // more steps, so keep a separate frontier for every remaining step count.

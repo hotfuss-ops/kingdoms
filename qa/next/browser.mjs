@@ -19,6 +19,13 @@ try{
   await ev('update();mapFit()');await screen('grid');
   assert.equal(await ev('document.querySelectorAll("#persistentMap .ancient-city").length'),1);
   assert.equal(await ev('vpRate(myRealm)'),1);
+  assert.match(await ev("document.querySelector('#victoryStatus button').title"),/1 capital VP/);
+  assert.deepEqual(await ev("['grassland','forest','river','hill'].map(terrain=>travelHours({terrain,nextGrid:true}))"),[2.5,3,3.5,3]);
+  assert.ok(await ev("route('sol0','sol1').legs.every(l=>l.hours===KingdomsNext.travel(hexBy[l.hex]))"));
+  await ev("tab('Game Overview')");
+  assert.match(await ev("document.querySelector('.game-overview').textContent"),/ordinary land 2.5 hours, forests 3 hours, hills 3 hours, mountains and water impassable, and rivers 3.5 hours/);
+  await ev("tab('World Map')");
+
   assert.equal(await ev('economy().food'),50);
   assert.equal(await ev('economy().granary'),0);
   assert.equal(await ev('economy().consume'),40);

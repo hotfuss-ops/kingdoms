@@ -1,5 +1,42 @@
 # Kingdoms developer handover
 
+## V91 — Package 9 victory and base movement; Packages 1–9 audit (development only, 30 December 2026)
+
+Owner-approved Package 9 is capital VP, the central Ancient City, and base travel +30 minutes. Next-1 shared travel rules now use ordinary land **2.5h**, forest **3h**, rivers **3.5h**, hills **3h** (the separately approved hill value); mountain/water remain impassable in the existing draft implementation. Cosmetic biomes inherit underlying travel terrain. New routes, waypoint paths, raids, detection reach and movement UI all consume the shared rule; existing stored march legs/ETAs retain their timing across reload, and classic maps use their unchanged legacy costs. Movement range remains eight hexes; Logistics/sabotage are unchanged. Terrain placement, mountain passes, location balancing, and final art were deliberately not changed.
+
+The existing capital and Ancient City rules are now verified through actual captures: the current owner of each original player capital earns 1 VP per hourly tick (including the starting owner), an ordinary Circle earns 1, and the single Ancient City at the center earns 2 instead of 1. Captures change future income, not previously earned points. The existing target/tie behavior and end-of-game freeze are preserved and tested in server and read-only simulation. The score tooltip displays capital, Circle and City contributions; the City is labeled distinctly in the site popup; the overview shows current terrain costs. The central city has a draft marker only: bespoke art is Package 11. V91 release notes and asset cache keys added.
+
+**Quick audit of owner's updated request, against branch source/tests:**
+
+| Package | Scope checked | Audit |
+|---|---|---|
+| 1 | Warfare 0; eight distinct map colors; pasture count; Adequately provisioned label; Army field list first, no transfer interface; newest-first chronicles | Implemented, tested |
+| 2 | Exclude military orders; two collapsible Royal Chronicle groups, recent 24h only; relevant map hex (capital for realm-wide reports); Upcoming battle dash/report; Sabotage March confirmation, estimate from remaining travel time | Implemented, tested |
+| 3 | Larger-only relative Army Size capped +5, fixed initial size; fractional strikes with single final casualty rounding; combat/forecast/simulation; actual reports with victor and side-by-side modifiers | Implemented, tested |
+| 4 | Field Medics +3% per level, High Cleric +10%, capital recovery (reserve if capital unavailable); three simultaneous appointments | Implemented, tested |
+| 5 | Military-only 0.1 food/h per soldier; no base or Palace food, pasture 50, granary 25/lvl; 1 pasture/0 granaries/400 soldiers/1 barracks starts; funded ration slider, 0/20/40% thresholds, surplus and 4% growth +1 percentage point per 100 surplus food/h, granary allocation | Implemented, tested |
+| 6 | Farming +25 food/h per pasture/lvl; each harbor gold/food toggle and +3 Sea Trade per lvl in chosen resource; exact Gold/Food/Knowledge hover/tap breakdown | Implemented, tested |
+| 7 | Military-only 60-second cancellation and queued waypoint grace; owner/deadline validation, safe refunds/restore, immutable afterwards | Implemented, tested |
+| 8 | Daily UTC war chronicles newest first; four-hour/72-hour army-size, cumulative PvP kills/losses chart, latest default and draggable slider, eight map colors | Implemented, tested |
+| 9 | Capital +1, Ancient City +2, movement time increase | Implemented; four new focused tests pass |
+| 10 | All map-region topology, terrain access and objective travel balance, including one starting site of each economic type, impassable mountain mechanics and hill placement | Deferred final validation/rebalancing; draft starts already have one each and basic barriers |
+| 11 | Larger decorative biomes, eight home themes and original Ancient City/terrain artwork | Deferred; draft tints/marker do not constitute final artwork |
+
+### Post-travel preliminary map audit for Package 10
+Computed shortest traversable weighted times from every capital on draft maps 20–23 at seed 1234 without changing geometry. All four have the requested two shared frontiers plus one inward frontier and equal capital-to-center travel within each map, no inaccessible named locations, and the prescribed 2/1 resource advantage distribution. Some shared Circles and populated sites now fail the exact/4h fairness rules following V91:
+
+| Seats | Time to center (h) | Unequal shared Circles (largest gap h) | Village/settlement gaps >4h (largest gap h) |
+|---|---:|---|---|
+| 3 | 30 | 1 (1.5) | 3 (5) |
+| 5 | 42.5 | 2 (0.5) | 3 (5) |
+| 6 | 45 | 0 (0) | 5 (5) |
+| 8 | 55 | 0 (0) | 0 (4) |
+
+The independent strict grid gate now fails its 4h settlement assertion; it has **not** been weakened or bypassed. Package 10 must revalidate all reference seeds and revise placements/terrain as needed under the new cost table (including any legacy map comparison) before Package 11 begins. This preliminary seed test is not the final map certification.
+
+Validation: 49 focused package/native tests (45 prior, four new), full available local suite 124/125 passed with only the pre-existing five-player map-editor balance assertion failing; V91 strict grid test additionally fails as above. V90 CI [52765333492](https://github.com/hotfuss-ops/kingdoms/actions/runs/52765333492) passed isolated desktop/mobile and Worker, and 259/260 native tests (only known map editor failure); V90 grid passed before the travel increase. V91 browser checks for the movement table, actual route and score tooltip added; CI pending at commit. Main verified unchanged at b5917c11c08c31bfceb966b9afd956e359ff962f before commit; no live campaigns or deployments touched. Continue with Package 10 only after owner instruction, and validate hex grid before art.
+
+
 ## V90 — Package 8 historical records (development only, 30 December 2026)
 
 Next-1 exclusively: the server and Test Mode accumulate resolved battles and named-site transfers independently of capped private reports. Each completed UTC calendar day generates one deterministic entry, newest first; existing classic campaign's original curated chronicle is untouched. Rank the three largest battles by combined recorded losses, then initial combined strength, then occurrence time; count any further battles. Summarize every named-site ownership change, including undefended captures and repeated changes, by initial/final owner and count. Mid-path battles are identified as on the road and do not imply a capture. Quiet days are explicit. The first partial day records its coverage; a pre-existing development save starts from its known processing clock rather than inventing earlier entries. Victory closes the last partial day. Only completed entries are projected (not live accumulators); all realms receive the same public entries. No private orders, uncommitted forecasts, or invented historical events enter the chronicle.
