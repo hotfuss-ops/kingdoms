@@ -1,5 +1,7 @@
 # Operating Kingdoms from a fresh session
 
+**Owner correction (30 December 2026):** V93 artwork was rejected. Do not deploy it or treat all packages as accepted. Return to the approved five-player geography and follow the two-stage grid and artwork approvals in MAP-CREATION-STANDARD.md. Do not generate additional artwork until the data-only plan is approved.
+
 ## Before changing anything
 
 1. Read AGENTS.md, DEVELOPER-HANDOVER.md, the latest files under docs/daily and the current task. For map work read MAP-CREATION-STANDARD.md and the V93/V92 handover entries. Check the actual code and tests before answering rules questions. Separate simulation defaults, user-provided evidence and live readings.
