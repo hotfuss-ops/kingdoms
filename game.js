@@ -421,7 +421,7 @@ function renderWarStatus(){
  }).join('')+'<p class="muted war-note">Player kingdom casualties only. '+(stats.partial?'Historical totals may be incomplete: older reports have expired. ':'')+'Select a kingdom to see each opponent.</p></section>';
 }
 function renderWarChronicles(){
- const entries=multiplayerRunning&&Array.isArray(state.warChronicles)?state.warChronicles:[];
+ const entries=multiplayerRunning&&Array.isArray(state.warChronicles)?state.warChronicles.slice().sort((a,b)=>b.date.localeCompare(a.date)):[];
  if(!entries.length)return '<section class="panel pad global-stats-panel war-chronicles"><p class="muted">No chronicles have been recorded for this campaign yet.</p></section>';
  return '<section class="panel pad global-stats-panel war-chronicles" aria-label="Chronicles of War"><p class="war-chronicles-source muted">From the surviving records of the realm · Dates in UTC</p>'+entries.map(entry=>'<article class="war-chronicle-entry"><time datetime="'+esc(entry.date)+'">'+esc(new Date(entry.date+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}))+'</time><h3>'+esc(entry.title)+'</h3>'+entry.paragraphs.map(p=>'<p>'+esc(p)+'</p>').join('')+'</article>').join('')+'</section>';
 }
