@@ -25,7 +25,7 @@ try{
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
   await p.goto(base);
-  await p.evaluate(()=>startTest(27));
+  await p.evaluate(()=>startTest(31));
   assert.equal(await p.evaluate(()=>state.ruleset),'next-1');
   assert.equal(await p.evaluate(()=>state.research.warfare),0);
   await p.evaluate(()=>tab('Kingdom'));

@@ -1,5 +1,36 @@
 # Kingdoms developer handover
 
+## V93 — Package 11: illustrated atlas editions (development only, 30 December 2026)
+
+Final package of the owner's 11-package plan. New 3/5/6/8-seat lobby and Test Mode selections are versions 28/29/30/31. Each is an artwork-only clone of V92 version 24/25/26/27: exact biome-independent hex coordinates, neighbors, terrain, region ownership, location plans, seeded layouts, movement times, capitals, VP, game rules and colors are preserved. Older map readers, including the draft art of versions 20–27, remain available without reseeding or changing existing campaign state. Classic versions unchanged. This branch is not deployed.
+
+The updated metadata assigns each entire home kingdom a coherent theme and grows the main themes into adjacent neutral land using deterministic contiguous flood growth. Artwork-only patches may cover actual forest, hill, mountain or river cells, but their mechanical terrain is unchanged and remains separately illustrated. On smaller maps distribute the limited neutral land instead of encroaching on another kingdom or changing geometry. Frostmere = snowfields; Solgard = golden fields; Mirefen = magical broadleaf woodland distinct from dark conifer game forests; Alderhold = Mediterranean vineyards, olive/scrub and sandstone ledges along the existing coast; Azure Collegium = alpine meadows, crystalline outcrops and small coastal cascades; Ironcrest = rust-colored rocky foothills; Ravenhold = heather moors, dark pines and slate rock; Gilded League = dunes, miniature oases and caravans. Other regions include cornfields, jungle, marsh, Darklands and open meadows. New art is rendered beneath the interactive overlay; player colors remain visible with a lighter tint and unchanged border logic. The Ancient City has its own illustrated gatehouse/keep marker and popup icon, still at the original hex with +2 VP/tick.
+
+### Decorative biome counts (hexes; not gameplay terrain counts)
+
+| Seats | Snow | Dunes/oases | Golden fields | Enchanted woodland | Jungle | Cornfields | Open meadows |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 175 | 150 | 160 | — | 122 | 43 | 65 |
+| 5 | 201 | 214 | 200 | 200 | 160 | 155 | 130 |
+| 6 | 200 | 212 | 211 | 201 | 160 | 157 | 171 |
+| 8 | 200 | 222 | 216 | 203 | 183 | 215 | 262 |
+
+On the 3-seat atlas the separate cornfield patch is smaller (43 vs 79) while combined golden/corn fields grow from 179 to 203, snow from 100 to 175 and dunes from 90 to 150; the limited land budget precludes doubling every biome simultaneously. On larger atlases major home biomes grow from 100 to ~200 and jungle from 85 to 160–183. Biome graphics do not alter 2.5/3/3.5h travel or impassability. The old editor's 40–100 decorative-zone size cap is superseded for V93 metadata only; actual terrain/component and strict travel validation remain.
+
+### Artwork and reproducibility
+
+Original procedural pen-and-ink-style illustrations informed by the inspected owner-approved three- and five-player reference atlases, not generated from or baked over their images. Native-resolution WebP backgrounds are 3720×2790 (3p, 88.5px/hex), 4080×3060 (5p, 74.6px), 4320×3240 (6p, 75.5px) and 4800×3600 (8p, 75.5px), with a 400×400 transparent Ancient City. The custom drawing uses coherent color washes, continuously laid parcel/furrow, dune, woodland and other motifs, forest groups and mountain ranges, and actual river adjacency/shoreline. It is a simpler stylized illustration than the older bespoke hand-inked atlas, not a pixel-identical recreation. The frozen coast is not reshaped to add new bays or large rivers; tiny thematic cascades and oases are cosmetic.
+
+Reproduce from repository root with Node 24, Python Pillow, NumPy and SciPy:
+```sh
+node qa/next/export-art-grid.mjs > /tmp/kingdoms-v93-grids.json
+python qa/next/paint-atlas.py /tmp/kingdoms-v93-grids.json .
+sha256sum assets/*v93*.webp
+```
+The new asset SHA256 sums are appended to the existing manifest, not replacing classic checksums. Lobby cards now display the appropriate illustrated map; the game uses the atlas art path, the older draft rendering remains unchanged, and the Ancient City illustration is independently selectable (same target). The Worker advertises all supported preview map readers and defaults to 28–31. Browser screenshots cover the four editions and check actual image decoding and landmark presence.
+
+Verification: all 132 local native tests passed, including three Package 11 tests (V92 byte-identical hashes, equal map data/seeded layouts/rules, biome coverage, asset native pixel budget and city dimensions). Strict grid validation on versions 28–31 repeated all 136 layouts/seed draws; all direct Circle/center times, four-hour town limits, pressure and neutral topology constraints passed, including the previously documented 3p maximum four-hour staged-Circle detour. CI pending at commit. Main remains at b5917c11c08c31bfceb966b9afd956e359ff962f. No production changes. All 11 requested packages implemented on development branch; art remains subject to owner's visual approval and any release requires explicit approval.
+
 ## V92 — Package 10: frozen balanced hex grids (development only, 30 December 2026)
 
 New maps 24/25/26/27 replace 20/21/22/23 as the default next-1 choices for 3/5/6/8 seats; every previous map reader remains available. Exact saved preview layouts at 20–23 are regression-tested against their pre-change hashes. Classic versions remain unchanged. No live campaign, deployment or artwork changed. The new immutable anchor plans refine the draft geography already on the branch: capital positions, terrain, region assignments, coast, water and artwork registration were preserved. Terrain did not need to be moved: all passable tiles and named locations are connected, and mountain/water endpoints and traversals are blocked. The next terrain table is ordinary land/biomes 2.5h, forest 3h, hills 3h, river 3.5h. The eight-hex movement limit is unchanged. The editor uses the same next profile and preserves already-valid plans; its separate legacy profile is unchanged. A comparison of old classic maps under next costs found serious gaps/unreachable sites and extra/missing shared regions, notably 5p; applying the rule to old saved atlases would not be safe.

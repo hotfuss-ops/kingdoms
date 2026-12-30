@@ -2,6 +2,9 @@
 
 Read [docs/DEVELOPER-HANDOVER.md](docs/DEVELOPER-HANDOVER.md) before answering or changing this project. It is the living technical and gameplay reference. Read recent daily notes for changes after its baseline. Preserve user decisions, map art and existing worlds. Implement, test, merge, verify deployment where possible, and update the handbook in the same work session. Distinguish source, tests run and live results. Never expose credentials. This repository is exclusively the Kingdoms project.
 
+## V93 artwork amendment — 30 December 2026
+New-art editions 28–31 retain the validated V92 gameplay atlases 24–27 byte-for-byte; never repaint or reseed saved map IDs. Read V93 handover and map standard above older artwork caps; use the larger decorative biome metadata and native atlas WebP assets, independent of terrain and ownership. Build art with qa/next/export-art-grid.mjs and paint-atlas.py; check checksums, strict grid verification, and desktop/mobile screenshot QA. All 11 packages are implemented in development; owner review and release authorization still required.
+
 ## V92 new-map amendment — owner-approved rules, 30 December 2026
 New development maps only: 24–27 are the frozen balanced 3/5/6/8-seat versions. Follow the V92 amendment in docs/MAP-CREATION-STANDARD.md before the older rules below. Land/biomes 2.5h, forest/hills 3h, river 3.5h, mountain/water impassable; one shared neutral frontier per neighboring pair and one inward frontier per kingdom; equal direct travel to shared Circles, village/settlement gap ≤4h, opposite sides, alternating 2/1 economic sites. One of each economic site at home. Run qa/next/grid.mjs before artwork, including all 34 draws/map and the staged-march audit. Preserve published classic/preview identities and art; do not deploy without explicit approval. Final artwork is a separate package.
 

@@ -64,4 +64,66 @@
   const plans=Object.fromEntries(g.plans.map((a,i)=>[g.keys[i],a.map(j=>sites[j].id)]));
   atlas[v]={...base,sites,hexes,regions,centerHex:'h0_0',geometry:{...base.geometry,hexRadius:radius},art:null,plans,colors:Object.fromEntries(g.keys.map(k=>[k,P.includes(k)?KingdomsNext.palette[k]:'#9a9a96']))};
  }
+
+ // V93 artwork-only editions: preserve all V92 coordinates, gameplay
+ // terrain, sites and plans, including old map readers. Biomes are decorative.
+ const extraBiomes={
+  'Marsh':'#8caa86','Darklands':'#777380','Jungle':'#749c6c',
+  'Cornfields':'#d6b963','Open meadows':'#a7b67c','Dunes and oases':'#e0b376'
+ };
+ const biomeTint=Object.fromEntries([...Object.values(homes),...Object.entries(extraBiomes)]);
+ function expandedBiomes(hexes,P){
+  const by=Object.fromEntries(hexes.map(h=>[h.id,h]));
+  const free=new Set();
+  for(const h of hexes){delete h.biome;delete h.tint;if(P.includes(h.region)){[h.biome,h.tint]=homes[h.region]}else if(h.id!=='h0_0')free.add(h);}
+  const paint=(h,name)=>{h.biome=name;h.tint=biomeTint[name];free.delete(h)};
+  // Grow one continuous patch into unassigned neutral land; do not touch
+  // any other home region. Distance from the seed is in atlas coordinates.
+  function grow(name,initial,count,center){
+   const frontier=new Set();
+   const add=h=>{for(const id of h.neighbors){const n=by[id];if(free.has(n))frontier.add(n)}};
+   for(const h of initial)add(h);
+   for(let i=0;i<count&&frontier.size;i++){
+    const h=[...frontier].sort((a,b)=>Math.hypot(a.x-center[0],a.y-center[1])-Math.hypot(b.x-center[0],b.y-center[1])||a.id.localeCompare(b.id))[0];
+    frontier.delete(h);paint(h,name);add(h);
+   }
+  }
+  function largest(){
+   const left=new Set(free);let best=[];
+   for(const h of left){const q=[h];left.delete(h);for(const t of q)for(const id of t.neighbors)if(left.delete(by[id]))q.push(by[id]);if(q.length>best.length)best=q}
+   return best;
+  }
+  const small=P.length===3;
+  for(const k of ['frost','gild','sol','mire']){
+   if(!P.includes(k))continue;
+   const home=hexes.filter(h=>h.region===k),center=['x','y'].map(t=>home.reduce((a,h)=>a+h[t],0)/home.length);
+   grow(homes[k][0],home,small?(k==='frost'?75:60):100,center);
+  }
+  const zones=[];
+  if(!P.includes('gild'))zones.push(['Dunes and oases',small?150:200,[1500,1470]]);
+  zones.push(['Jungle',small?115:160,[1900,900]],['Cornfields',small?40:155,[780,1350]],['Marsh',small?65:120,[650,600]],['Darklands',small?30:40,[1300,500]],['Open meadows',small?90:180,[1200,900]]);
+  for(const [name,target,pos] of zones){
+   const group=largest();if(!group.length)break;
+   const h=group.sort((a,b)=>Math.hypot(a.x-pos[0],a.y-pos[1])-Math.hypot(b.x-pos[0],b.y-pos[1])||a.id.localeCompare(b.id))[0];
+   paint(h,name);grow(name,[h],target-1,[h.x,h.y]);
+  }
+  // Fill leftover pockets from adjacent artwork; never alter movement data.
+  while(free.size){
+   let changed=false;
+   for(const h of [...free]){
+    const n=h.neighbors.map(id=>by[id]).find(n=>n.biome);
+    if(n){paint(h,n.biome);changed=true}
+   }
+   if(!changed){for(const h of free)paint(h,'Open meadows')}
+  }
+  const center=by.h0_0;center.biome='Open meadows';center.tint=biomeTint['Open meadows'];
+ }
+ for(let v=28;v<=31;v++){
+  const m=JSON.parse(JSON.stringify(atlas[v-4]));
+  for(const h of m.hexes)h.nextMapVersion=v;
+  expandedBiomes(m.hexes,m.playerKeys);
+  m.art='assets/map-next-v93-'+m.playerKeys.length+'.webp';
+  m.ancientCityArt='assets/ancient-city-v93.webp';
+  atlas[v]=m;
+ }
 })();
