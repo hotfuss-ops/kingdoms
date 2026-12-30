@@ -1,7 +1,7 @@
 name: V79 State of the Realm QA
 on:
   push:
-    branches: [qa/v71-war-status, qa/v77-state-of-realm, qa/v79-kingdom-sigils, main]
+    branches: [qa/v71-war-status, qa/v77-state-of-realm, qa/v79-kingdom-sigils, qa/v82-chronicles-newest-first, main]
     paths:
       - global-stats.js
       - multiplayer/engine.mjs

@@ -57,7 +57,7 @@ try{
   assert.equal(await chronicles.locator('article').count(),5);
   assert.match(await chronicles.innerText(),/The Blackwater Massacre/);
   assert.match(await chronicles.innerText(),/727 warriors/);
-  assert.equal(await chronicles.locator('time').first().getAttribute('datetime'),'2026-12-25');
+  assert.deepEqual(await chronicles.locator('time').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('datetime'))),['2026-12-29','2026-12-28','2026-12-27','2026-12-26','2026-12-25']);
   for(const selector of ['.war-chronicles','.war-stats-nav']){
    const size=await page.locator(selector).evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(size.scroll<=size.width+2,JSON.stringify(size));
   }

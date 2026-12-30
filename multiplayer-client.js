@@ -62,7 +62,8 @@
     {version:78,date:'29 December 2026',changes:['Fixed sabotage for detected incoming enemy armies that were originally transfers or return marches. The existing price, speed penalty and one-use-per-journey limit are unchanged.']},
     {version:79,date:'29 December 2026',changes:['All eight kingdoms now have distinctive heraldic sigils in the header, State of the Realm Overview and War Casualties.','Player names now appear beside their kingdoms in Overview instead of the separate header strip, freeing up map space.']},
     {version:80,date:'29 December 2026',changes:['The main menu now has a Map Generator for designing and editing terrain-only hex maps, locations and regions. Measure routes, inspect balance and save or export a draft without changing existing campaigns.']},
-    {version:81,date:'29 December 2026',changes:['Fixed an intermittent problem where detected armies could not be sabotaged after server restarts. Army references now survive restarts; outdated references refresh safely without charging gold. Existing sabotage costs, effects and detection rules are unchanged.']}
+    {version:81,date:'29 December 2026',changes:['Fixed an intermittent problem where detected armies could not be sabotaged after server restarts. Army references now survive restarts; outdated references refresh safely without charging gold. Existing sabotage costs, effects and detection rules are unchanged.']},
+    {version:82,date:'30 December 2026',changes:['Chronicles of War now displays the newest entries at the top.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
