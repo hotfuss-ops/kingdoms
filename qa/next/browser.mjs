@@ -60,10 +60,17 @@ try{
   assert.equal(await ev('state.gold'),gold-30);
   assert.equal(await ev("state.orders.find(o=>o.id==='p2-sabotage').sabotage.cost"),30);
   await ev("state.orders=state.orders.filter(o=>o.id!=='p2-sabotage');state.gold="+gold+";tab('Army')");
-  await ev("tab('Army');transferFrom='sol0';transferTo='sol1';transferAmount=17;sendTransfer()");
+  await ev("tab('World Map');rangeOrigin='sol0';origin='sol0';target='sol1';amount=17;moveFromMap()");
+  assert.ok(await ev("state.orders.find(o=>o.type==='transfer')?.undoUntil>world()"));
+  await ev("tab('Army')");
   await screen('army');
   assert.equal(await ev("!!document.querySelector('#transferForm')"),false);
-  await p.locator('[data-undo]').first().click({timeout:4000});
+  await ev("armyInfo(state.orders.find(o=>o.type==='transfer').id)");
+  await ev("setArmyWaypoint('sol0')");
+  await p.locator('#armyInfoWaypoint [data-waypoint-undo]').click({timeout:4000});
+  assert.equal(await ev("state.orders.find(o=>o.type==='transfer').waypoint"),undefined);
+  await p.locator('#armyInfoStats [data-undo]').click({timeout:4000});
+  assert.equal(await ev("document.querySelector('#armyInfoModal').open"),false);
   assert.equal(await ev('state.site.sol0.troops'),250);
   await ev("state.offset+=28*H;state.raids={};process();update()");
   assert.ok(await ev("state.militaryHistory.length>=8"));
@@ -112,7 +119,17 @@ try {
  const sent=await command('TRANSFER',{from:'sol0',to:'sol1',n:10});
  assert.ok(sent.outcome.ok,sent.outcome.message);
  assert.equal(sent.state.ruleset,'next-1');
- const cancelled=await command('CANCEL_MARCH',{orderId:sent.state.orders.find(o=>o.type==='transfer').id});
+ const payload={orderId:sent.state.orders.find(o=>o.type==='transfer').id};
+ const queued=await command('WAYPOINT',{...payload,to:'sol0'});assert.ok(queued.outcome.ok,queued.outcome.message);
+ const unwound=await command('CANCEL_WAYPOINT',payload);assert.ok(unwound.outcome.ok,unwound.outcome.message);
+ assert.equal(unwound.state.orders.find(o=>o.id===payload.orderId).waypoint,undefined);
+ const cancelId=crypto.randomUUID();
+ const cancelRequest=()=>request(path+'/actions',{commandId:cancelId,kind:'CANCEL_MARCH',payload,economyVersion:57,mapVersion:21},token);
+ const cancelled=await cancelRequest();
  assert.ok(cancelled.outcome.ok,cancelled.outcome.message);
  assert.equal(cancelled.state.site.sol0.troops,250);
+ const retry=await cancelRequest();
+ assert.ok(retry.outcome.ok);
+ assert.equal(retry.state.site.sol0.troops,250);
+ const duplicate=await command('CANCEL_MARCH',payload);assert.equal(duplicate.outcome.ok,false);assert.equal(duplicate.state.site.sol0.troops,250);
 }finally{await request(path+'/delete',{confirm:gid},token)}

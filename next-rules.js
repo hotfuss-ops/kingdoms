@@ -100,13 +100,38 @@
   if(rows.at(-1)?.at===at)rows.pop();
   rows.push({at,data});if(rows.length>19)rows.shift();
  }
- function undo(w,order,k,now){
-  if(!active(w)||!order||!['march','transfer'].includes(order.type)||order.owner!==k||
-     !Number.isSafeInteger(order.undoUntil)||now>=order.undoUntil||now>=order.end||w.victory)throw Error('This order can no longer be cancelled.');
-  const source=w.site[order.from];
-  if(source.owner!==k)throw Error('The original garrison has fallen.');
-  source.troops+=order.n;
-  w.orders.splice(w.orders.indexOf(order),1);
+ const undoWindow=60000;
+ function undoAvailable(w,order,k,now){
+  // Deadline is assigned exactly once when the player dispatches the order.
+  // start is mutable (Logistics and sabotage reschedule the remaining path).
+  return !!(active(w)&&!w.victory&&order&&w.orders.includes(order)&&
+   ['march','transfer'].includes(order.type)&&order.owner===k&&
+   Number.isSafeInteger(order.n)&&order.n>0&&Number.isSafeInteger(order.undoUntil)&&
+   Number.isFinite(now)&&now>=order.undoUntil-undoWindow&&now<order.undoUntil&&now<order.end&&
+   w.site[order.from]?.owner===k);
  }
- globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,harborMode,siteOutput,economyFor,modifiers,review,sample,undo,palette};
+ function undo(w,order,k,now){
+  if(!undoAvailable(w,order,k,now))throw Error('This order can no longer be cancelled.');
+  const source=w.site[order.from],index=w.orders.indexOf(order);
+  if(!Number.isSafeInteger(source.troops)||source.troops<0||!Number.isSafeInteger(source.troops+order.n))throw Error('Invalid original garrison.');
+  source.troops+=order.n;
+  w.orders.splice(index,1);
+ }
+ function waypointUndoAvailable(w,o,k,now){
+  return !!(active(w)&&!w.victory&&o&&w.orders.includes(o)&&
+   ['march','transfer'].includes(o.type)&&o.owner===k&&o.waypoint&&
+   Number.isSafeInteger(o.waypointUndoUntil)&&Number.isFinite(now)&&
+   now>=o.waypointUndoUntil-undoWindow&&now<o.waypointUndoUntil&&now<o.end);
+ }
+ function undoWaypoint(w,o,k,now){
+  if(!waypointUndoAvailable(w,o,k,now))throw Error('This waypoint can no longer be cancelled.');
+  delete o.waypoint;delete o.waypointUndoUntil;
+ }
+ // Losing the departure location during the grace period makes the order final,
+ // even if the same kingdom later regains the location.
+ function closeUndoAt(w,siteId,k){
+  if(!active(w))return;
+  for(const order of w.orders)if(order.owner===k&&order.from===siteId)delete order.undoUntil;
+ }
+ globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,harborMode,siteOutput,economyFor,modifiers,review,sample,undoWindow,undoAvailable,undo,waypointUndoAvailable,undoWaypoint,closeUndoAt,palette};
 })();

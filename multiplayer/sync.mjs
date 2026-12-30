@@ -35,7 +35,8 @@ export class ProjectionCache {
  current(w,k,now,project){
   let entry=this.realms.get(k);
   const sightBucket=w.orders?.some(o=>!w.realms?.[o.owner])?Math.floor(now/900000):0;
-  if(entry&&entry.revision===w.revision&&entry.sightBucket===sightBucket)return entry;
+  const undoBucket=w.ruleset==='next-1'?(w.orders||[]).filter(o=>o.owner===k).flatMap(o=>[Number.isSafeInteger(o.undoUntil)&&now<o.undoUntil?'m:'+o.id:'',Number.isSafeInteger(o.waypointUndoUntil)&&now<o.waypointUndoUntil?'w:'+o.id:''].filter(Boolean)).join('|'):'';
+  if(entry&&entry.revision===w.revision&&entry.sightBucket===sightBucket&&entry.undoBucket===undoBucket)return entry;
   const raw=project(w,k,now);
   const {revision,serverNow,...state}=raw;
   const previousIds=entry?.ids||this.loadIds(k),ids=new Map(previousIds),used=new Set();
@@ -44,9 +45,9 @@ export class ProjectionCache {
   for(const key of ['reports','worldEvents'])state[key]=(state[key]||[]).map(r=>({...r,id:opaque(key,r.id),link:r.link?{...r.link,...(r.link.order?{order:opaque('order',r.link.order)}:{})}:null}));
   for(const key of ids.keys())if(!used.has(key))ids.delete(key);
   if(this.idStore&&(ids.size!==previousIds.size||[...ids].some(([key,value])=>previousIds.get(key)!==value)))this.idStore.save(k,[...ids]);
-  if(entry&&same(entry.state,state)){entry.revision=w.revision;entry.sightBucket=sightBucket;return entry;}
+  if(entry&&same(entry.state,state)){entry.revision=w.revision;entry.sightBucket=sightBucket;entry.undoBucket=undoBucket;return entry;}
   const token=this.makeId(),history=entry?[{token:entry.token,state:entry.state},...entry.history].slice(0,4):[];
-  entry={revision:w.revision,sightBucket,state,token,history,ids};this.realms.set(k,entry);return entry;
+  entry={revision:w.revision,sightBucket,undoBucket,state,token,history,ids};this.realms.set(k,entry);return entry;
  }
  resolveOrder(k,id){const entry=this.realms.get(k);for(const [key,value] of entry?.ids||this.loadIds(k))if(value===id&&key.startsWith('order:'))return key.slice(6);return null;}
  response(w,k,now,since,project){

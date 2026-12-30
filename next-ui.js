@@ -65,11 +65,37 @@ function nextReport(r){
  $('reportBody').querySelector('button.action').onclick=()=>{closeReport();visitSite(hex)};
  $('battleModal').showModal();
 }
-function undoMarch(id){
- if(multiplayerRunning)return multiAction('CANCEL_MARCH',{orderId:id});
- process();const o=state.orders.find(o=>o.id===id);
- try{KingdomsNext.undo(state,o,myRealm,world());save();render();update();notify('Troops returned to their garrison.')}
- catch(e){notify(e.message)}
+const undoPending=new Set();
+function cancelControl(o){
+ if(!o?.undoUntil||!KingdomsNext.undoAvailable(state,o,myRealm,world()))return '';
+ return '<button type="button" class="action secondary" data-undo="'+o.undoUntil+'" data-undo-order="'+esc(o.id)+'" onclick="undoMarch(\''+esc(o.id)+'\')" aria-label="Cancel this army order">Cancel · '+Math.ceil((o.undoUntil-world())/1000)+'s</button>';
+}
+async function undoMarch(id){
+ if(!nextGame()||simulation||undoPending.has(id))return;
+ undoPending.add(id);
+ try{
+  if(multiplayerRunning){await multiAction('CANCEL_MARCH',{orderId:id});return;}
+  process();const o=state.orders.find(o=>o.id===id);
+  KingdomsNext.undo(state,o,myRealm,world());
+  // Exclude the cancellation from the 24-hour Royal Chronicle just like dispatches.
+  report(o.n+' footmen returned to the original garrison · order cancelled.',world(),null,{site:o.from});
+  state.reports[0].category='military-order';
+  save();render();update();notify('Troops returned to their garrison.');
+ }catch(e){notify(e.message);render();update();}
+ finally{undoPending.delete(id);for(const b of document.querySelectorAll('[data-undo-order]'))if(b.dataset.undoOrder===id)b.disabled=false;}
+}
+function cancelWaypointControl(o){
+ if(!KingdomsNext.waypointUndoAvailable(state,o,myRealm,world()))return '';
+ return '<button type="button" class="action secondary" data-waypoint-undo="'+esc(o.id)+'" onclick="cancelWaypoint(\''+esc(o.id)+'\')">Cancel waypoint · '+Math.ceil((o.waypointUndoUntil-world())/1000)+'s</button>';
+}
+async function cancelWaypoint(id){
+ const key='waypoint:'+id;if(!nextGame()||simulation||undoPending.has(key))return;
+ undoPending.add(key);
+ try{
+  if(multiplayerRunning){await multiAction('CANCEL_WAYPOINT',{orderId:id});return;}
+  process();const o=state.orders.find(o=>o.id===id);KingdomsNext.undoWaypoint(state,o,myRealm,world());save();render();update();notify('Second waypoint cancelled. First march continues.');
+ }catch(e){notify(e.message);render();update();}
+ finally{undoPending.delete(key);}
 }
 function nextWaypointForecast(o,forecasts){
  if(multiplayerRunning)return o.waypointPreview?.forecast?{order:o.waypointPreview,forecast:o.waypointPreview.forecast}:null;
@@ -80,7 +106,7 @@ function marchColumn(o){
  const {forecasts}=armyArrivalForecast(o),f=forecasts.get(o.id),second=nextWaypointForecast(o,forecasts)?.forecast;
  const battle=[f,second].some(x=>['battle','encounter'].includes(x?.kind));
  const report=battle?'<button class="field-waypoint" onclick="armyInfo(\''+esc(o.id)+'\')">View report</button>':'-';
- return '<span>'+report+(o.undoUntil>world()&&!state.victory?'<button class="action secondary" data-undo="'+o.undoUntil+'" onclick="undoMarch(\''+esc(o.id)+'\')">Cancel march</button>':'')+'</span>';
+ return '<span>'+report+(o.undoUntil?cancelControl(o):'')+'</span>';
 }
 function provisioningPanel(e){
  const p=e.provisioning,labels=KingdomsNext.provisioningLabels;

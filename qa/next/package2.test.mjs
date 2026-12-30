@@ -33,7 +33,7 @@ test('Upcoming battle: follow queued leg, no hidden local forecast, no battle gi
  assert.equal(fn(o),'<span>-</span>');ctx.troopHidden=()=>false;assert.match(fn(o),/View report/);
 });
 test('Report navigation: explicit battle hex, alert location, realm-wide capital fallback',()=>{
- const body=slice(ui,'nextReport','undoMarch');
+ const body=ui.slice(ui.indexOf('function nextReport('),ui.indexOf('const undoPending'));
  const sites={a:{name:'Camp',type:'farm'},b:{name:'Open land',type:'land'},sol0:{name:'Capital',type:'town'}};
  let go=null,click=null;
  const nodes={reportTitle:{},reportBody:{querySelector:()=>({set onclick(fn){click=fn}})},battleModal:{showModal(){}}};
