@@ -48,7 +48,7 @@ function closeSimulation(){
 const M=globalThis.KingdomsCircles, circleMode=()=>M.enabled(mapVersion);
 let strategyLayout=true,chronicleCollapsed=false,mapPaintKey=null;
 try{const stored=localStorage.getItem('kingdoms-chronicle');chronicleCollapsed=stored?stored==='collapsed':!!window.matchMedia?.('(max-width: 650px)').matches;}catch{}
-const testMapCounts={2:3,3:6,4:5,5:8,6:5,7:6,8:8,9:5,10:6,11:8,12:3,13:5,14:6,15:8,16:3,17:5,18:6,19:8,20:3,21:5,22:6,23:8};
+const testMapCounts={2:3,3:6,4:5,5:8,6:5,7:6,8:8,9:5,10:6,11:8,12:3,13:5,14:6,15:8,16:3,17:5,18:6,19:8,20:3,21:5,22:6,23:8,24:3,25:5,26:6,27:8};
 const modernMap=()=>Object.hasOwn(testMapCounts,mapVersion);
 const expandedMap=()=>modernMap()&&mapVersion!==2;
 const mapIconScale=()=>expandedMap()?mapForVersion(mapVersion).geometry.hexRadius/35:1;
@@ -549,7 +549,7 @@ const provinceLinks=[['sol0','mire0'],['sol0','azure0'],['sol0','gild0'],['mire0
 const roads=provinceLinks.map(([a,b])=>route(a,b,true)).filter(Boolean);for(const r of roads)for(const id of r.hexes)hexBy[id].road=true;
 const mapClone=x=>JSON.parse(JSON.stringify(x));
 const legacyMap={regions:mapClone(regions),sites:mapClone(sites),hexes:mapClone(hexes),rules:mapClone(DEFAULT_RULES),groups:mapClone(RULE_GROUPS)};
-const mapForVersion=v=>v===3?globalThis.KingdomsSix:v===2?globalThis.KingdomsV36:v===4||v===5?globalThis.KingdomsExpanded?.[v]:v>=6&&v<=8?globalThis.KingdomsAtlas?.[v]:v>=9&&v<=23?globalThis.KingdomsRealmAtlas?.[v]:legacyMap;
+const mapForVersion=v=>v===3?globalThis.KingdomsSix:v===2?globalThis.KingdomsV36:v===4||v===5?globalThis.KingdomsExpanded?.[v]:v>=6&&v<=8?globalThis.KingdomsAtlas?.[v]:v>=9&&v<=27?globalThis.KingdomsRealmAtlas?.[v]:legacyMap;
 const standardColors={...colors};
 function switchMap(v){
  v=Object.hasOwn(testMapCounts,v)?Number(v):1;if(v===mapVersion)return;

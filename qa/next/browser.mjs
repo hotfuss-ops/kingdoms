@@ -13,7 +13,7 @@ try{
   await p.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
   await p.goto(base);
   const ev=s=>p.evaluate(s),screen=name=>p.screenshot({path:'qa-screenshots/'+width+name+'.png'});
-  await ev('startTest(21)');
+  await ev('startTest(25)');
   console.log(await ev('[mapVersion,state.ruleset,state.research.warfare,document.querySelector("#menuStatus")?.innerText]'));
   assert.equal(await ev('state.ruleset'),'next-1');
   await ev('update();mapFit()');await screen('grid');
@@ -109,7 +109,7 @@ try{
   assert.match(await ev("document.body.innerText"),/Farming/);
   assert.deepEqual(errors,[]);await p.close();
  }
- for(const v of [20,21,22,23]){
+ for(const v of [24,25,26,27]){
   const p=await browser.newPage({viewport:{width:1800,height:1350}});
   await p.goto(base);
   await p.evaluate(async version=>{await startTest(version);update();mapFit()},v);
@@ -117,11 +117,12 @@ try{
   await p.close();
  }
 }finally{await browser.close()}
-const created=await request('/api/games',{name:'Next QA',campaignName:'Next QA',mapVersion:21,temporary:true,listed:false});
+assert.deepEqual((await request('/api/health')).newMapVersions,[24,25,26,27]);
+const created=await request('/api/games',{name:'Next QA',campaignName:'Next QA',mapVersion:25,temporary:true,listed:false});
 const gid=created.lobby.id,token=created.sessionToken,path='/api/games/'+gid;
 try {
  await request(path+'/claim',{kingdom:'sol'},token);await request(path+'/start',{},token);
- const command=(kind,payload)=>request(path+'/actions',{commandId:crypto.randomUUID(),kind,payload,economyVersion:57,mapVersion:21},token);
+ const command=(kind,payload)=>request(path+'/actions',{commandId:crypto.randomUUID(),kind,payload,economyVersion:57,mapVersion:25},token);
  const chosen=await command('PROVISION_ARMY',{level:2});
  assert.ok(chosen.outcome.ok,chosen.outcome.message);
  assert.equal(chosen.state.income.consume,48);
@@ -138,7 +139,7 @@ try {
  const unwound=await command('CANCEL_WAYPOINT',payload);assert.ok(unwound.outcome.ok,unwound.outcome.message);
  assert.equal(unwound.state.orders.find(o=>o.id===payload.orderId).waypoint,undefined);
  const cancelId=crypto.randomUUID();
- const cancelRequest=()=>request(path+'/actions',{commandId:cancelId,kind:'CANCEL_MARCH',payload,economyVersion:57,mapVersion:21},token);
+ const cancelRequest=()=>request(path+'/actions',{commandId:cancelId,kind:'CANCEL_MARCH',payload,economyVersion:57,mapVersion:25},token);
  const cancelled=await cancelRequest();
  assert.ok(cancelled.outcome.ok,cancelled.outcome.message);
  assert.equal(cancelled.state.site.sol0.troops,250);

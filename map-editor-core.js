@@ -2,18 +2,19 @@
 (function(root){
 'use strict';
 const TERRAIN={
- plains:{label:'Plains',color:'#b8b07b',hours:2},forest:{label:'Forest',color:'#4c8056',hours:2.5},
+ plains:{label:'Plains',color:'#b8b07b',hours:2.5},forest:{label:'Forest',color:'#4c8056',hours:3},
  hills:{label:'Hills',color:'#a88b58',hours:3},mountain:{label:'Mountain',color:'#777c84',hours:Infinity},
- water:{label:'Water',color:'#315e82',hours:Infinity},river:{label:'River',color:'#62a6b8',hours:3},
- desert:{label:'Desert',color:'#d2ab67',hours:2},snow:{label:'Snow',color:'#d5e0e5',hours:2},
- swamp:{label:'Swamp',color:'#71805d',hours:2},darklands:{label:'Darklands',color:'#49495b',hours:2}
+ water:{label:'Water',color:'#315e82',hours:Infinity},river:{label:'River',color:'#62a6b8',hours:3.5},
+ desert:{label:'Desert',color:'#d2ab67',hours:2.5},snow:{label:'Snow',color:'#d5e0e5',hours:2.5},
+ swamp:{label:'Swamp',color:'#71805d',hours:2.5},darklands:{label:'Darklands',color:'#49495b',hours:2.5}
 };
 const SITE={ancient:{label:'The Ancient City · 2 VP',icon:'♜♜'},capital:{label:'Capital',icon:'♛'},city:{label:'City / village',icon:'⌂'},settlement:{label:'Settlement',icon:'▣'},farm:{label:'Pasture',icon:'⚘'},mine:{label:'Mine',icon:'◆'},logging:{label:'Logging camp',icon:'▲'},harbor:{label:'Harbor',icon:'⚓'},tower:{label:'Watchtower',icon:'♜'},circle:{label:'Circle of Power',icon:'◎'}};
 const PLAYERS=[['sol','Solgard','#efc33c'],['alder','Alderhold','#c95c57'],['frost','Frostmere','#77abd6'],['gild','Gilded League','#c69b58'],['mire','Mirefen','#78a76a'],['azure','Azure Collegium','#6685d9'],['raven','Ravenhold','#9e83c9'],['iron','Ironcrest','#b76c96']];
 const NEUTRALS=['Red Tusk Marches','Briar Glen','Karag-Dur','Stonemarket','Thornwood','White March','Raven Coast','Blackwater','Emberfield','Ashen Vale','Windmere','Stormhaven','Silverwood','Greyfen','Oakmarch','Evershall','Cragmoor','Moonfield','Westreach','Northwatch','Wolfswood','Duskfield','Stoneward','Hollowmere','Goldcrest','Rimewood','Cinderfall','Mistvale','Thornmere','Highmoor','Dawnwatch','Greenreach'];
 const DEFAULT_NEUTRALS={3:9,4:12,5:15,6:16,7:18,8:20},DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
 const id=(q,r)=>q+','+r, xy=t=>[t.q*1.5,(t.r+t.q/2)*Math.sqrt(3)], adjacent=t=>DIRS.map(([a,b])=>id(t.q+a,t.r+b));
-const isLand=t=>!!t&&t.terrain!=='water', hours=(t,profile='new')=>!t?Infinity:profile==='legacy'&&t.terrain==='mountain'?3:profile==='legacy'&&t.terrain==='hills'?2:TERRAIN[t.terrain]?.hours??Infinity;
+const legacyHours={plains:2,forest:2.5,hills:2,mountain:3,water:Infinity,river:3,desert:2,snow:2,swamp:2,darklands:2};
+const isLand=t=>!!t&&t.terrain!=='water', hours=(t,profile='new')=>!t?Infinity:(profile==='legacy'?legacyHours[t.terrain]:TERRAIN[t.terrain]?.hours)??Infinity;
 const pass=(m,t)=>Number.isFinite(hours(t,m.profile)), regions=m=>Object.values(m.regions), tiles=m=>Object.values(m.tiles), land=m=>tiles(m).filter(isLand);
 const clone=o=>JSON.parse(JSON.stringify(o)), clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), safeInt=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const uid=()=>root.crypto?.randomUUID?.()??'draft-'+Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -26,7 +27,7 @@ function normalized(raw){
  if(!raw||raw.version!==1||!raw.bounds||!raw.regions||!raw.tiles)throw Error('Invalid map draft (version 1 required).');
  const {q0,row0,width,height}=raw.bounds;if(!safeInt(q0,-500,500)||!safeInt(row0,-500,500)||!safeInt(width,20,100)||!safeInt(height,20,100))throw Error('Invalid grid bounds.');
  const m=create({name:raw.name,width,height});m.bounds={q0,row0,width,height};m.id=typeof raw.id==='string'&&/^[\w-]{1,100}$/.test(raw.id)?raw.id:uid();
- m.sourceVersion=safeInt(raw.sourceVersion,16,23)?raw.sourceVersion:null;m.profile=raw.profile==='legacy'?'legacy':'new';
+ m.sourceVersion=safeInt(raw.sourceVersion,16,27)?raw.sourceVersion:null;m.profile=raw.profile==='legacy'?'legacy':'new';
  m.playerTarget=safeInt(raw.playerTarget,10,500)?raw.playerTarget:100;m.neutralTarget=safeInt(raw.neutralTarget,10,500)?raw.neutralTarget:68;m.tolerance=safeInt(raw.tolerance,0,100)?raw.tolerance:20;m.override=String(raw.override??'').slice(0,1000);m.regions={};
  for(const [k,v] of Object.entries(raw.regions)){if(!/^[a-z][a-z0-9_-]{0,20}$/.test(k)||!v||!['player','neutral'].includes(v.kind))throw Error('Invalid region.');m.regions[k]={id:k,name:String(v.name??k).slice(0,100),kind:v.kind,color:/^#[0-9a-f]{6}$/i.test(v.color)?v.color:'#9ba693'};}
  const p=regions(m).filter(r=>r.kind==='player').length,n=regions(m).length-p;if(!safeInt(p,3,8)||!safeInt(n,1,32))throw Error('Invalid region counts.');
@@ -125,6 +126,7 @@ function medoid(m,usable,region){
 function capitalPlan(m,caps){
  if(!m.center)m.center=pickCenter(m);if(!pass(m,m.tiles[m.center]))throw Error('Set a traversable geographic center first.');
  const c=m.tiles[m.center],rad=paths(m,m.center,false).dist,radHours=paths(m,m.center).dist;let all=land(m),players=caps.map(x=>x.region),cache=new Map();
+ if(caps.every(t=>compatible(m,t,'capital')&&radHours.has(key(t)))&&new Set(caps.map(t=>radHours.get(key(t)))).size===1)return new Map(caps.map(t=>[t.region,key(t)]));
  const list=players.map(k=>all.filter(t=>t.region===k&&compatible(m,t,'capital')&&rad.has(key(t))));if(list.some(l=>!l.length))throw Error('A player region has no reachable capital candidate.');
  const upper=list.map(l=>Math.max(...l.map(t=>rad.get(key(t))))),goal=Math.min(...upper)*.9;
  const candidates=list.map((l,i)=>{let q=l.reduce((a,t)=>a+t.q,0)/l.length,r=l.reduce((a,t)=>a+t.r,0)/l.length,theta=angle({q,r},c);return l.sort((a,b)=>Math.abs(rad.get(key(a))-goal)+angleDiff(angle(a,c),theta)*3-(Math.abs(rad.get(key(b))-goal)+angleDiff(angle(b,c),theta)*3)).slice(0,16);});
@@ -152,6 +154,9 @@ function frontierPlayers(m,k){
 function balance(m,{generate=false}={}){
  const by=Object.fromEntries(regions(m).map(r=>[r.id,land(m).filter(t=>t.region===r.id)])),warnings=[],moved=[];const backup=clone(m.tiles);
  if(!m.center)m.center=pickCenter(m);if(!m.center||!pass(m,m.tiles[m.center]))throw Error('Add land and set a traversable geographic center first.');
+ // A plan already satisfying every grid constraint needs no destructive
+ // reroll. Moving its capitals independently can invalidate shared objectives.
+ if(!generate){const d=validate(m);if(!d.issues.length&&new Set(d.radial.map(x=>x.hours)).size===1)return {moved,warnings};}
  if(generate){for(const reg of regions(m)){const existing=by[reg.id].filter(t=>t.site);if(existing.length)continue;
    const canLog=by[reg.id].some(t=>compatible(m,t,'logging')),canPort=by[reg.id].some(t=>compatible(m,t,'harbor'));const types=reg.kind==='player'?['capital','city','settlement','farm','tower','tower','tower','mine','logging','harbor']:['circle','city','settlement','mine',canLog?'logging':'mine','farm'];if(by[reg.id].length<types.length){warnings.push(reg.name+': too few assigned hexes to place standard sites.');continue;}
    const targets=by[reg.id].filter(t=>key(t)!==m.center);

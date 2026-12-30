@@ -7,7 +7,7 @@ const siteSignature=m=>C.land(m).filter(t=>t.site).map(t=>[t.region,t.site.type,
 test('new terrain costs, blockers and exact weighted routes',()=>{
  const m=C.create({players:3,neutrals:9,width:20,height:20});
  for(const [q,type] of ['plains','forest','hills','river','plains'].entries())C.paint(m,q,0,type);
- let route=C.route(m,'0,0','4,0');assert.equal(route.hours,10.5);assert.equal(route.steps,4);assert.equal(route.shortestHexes,4);
+ let route=C.route(m,'0,0','4,0');assert.equal(route.hours,12);assert.equal(route.steps,4);assert.equal(route.shortestHexes,4);
  C.paint(m,2,0,'mountain');assert.equal(C.route(m,'0,0','4,0'),null);
  m.profile='legacy';assert.equal(C.route(m,'0,0','4,0').hours,10.5);
  C.paint(m,2,0,'water');assert.equal(C.route(m,'0,0','4,0'),null);
@@ -25,10 +25,10 @@ test('official current templates import correct counts and fresh immutable copie
   assert.equal(JSON.stringify(atlas),before);assert.equal(C.validate(m).budget,count);
  }
 });
-test('balance preserves geography and names/types and improves five-player radial spread',()=>{
+test('balance preserves classic geography and names/types; impossible new-rule placement is explicitly warned',()=>{
  const m=C.fromAtlas(globalThis.KingdomsRealmAtlas[17],17),before=terrainSignature(m),sites=siteSignature(m),center=m.center,radial=()=>C.validate(m).radial.map(x=>x.hours);
  const spread=a=>Math.max(...a)-Math.min(...a),initial=spread(radial()),result=C.balance(m);
- assert.equal(terrainSignature(m),before);assert.deepEqual(siteSignature(m),sites);assert.equal(m.center,center);assert.ok(result.moved.length>0);assert.ok(spread(radial())<=initial);assert.equal(result.warnings.length,0);
+ assert.equal(terrainSignature(m),before);assert.deepEqual(siteSignature(m),sites);assert.equal(m.center,center);assert.ok(result.moved.length>0);assert.ok(spread(radial())<=initial);assert.ok(result.warnings.some(w=>w.includes("no compatible Circle placement")));
  const d=C.validate(m);assert.equal(d.pairs.length,10);assert.equal(d.neighbors.length,5);assert.equal(d.centerRoutes.length,5);assert.equal(d.neighborRoutes.length,5);assert.ok(d.pairs.every(p=>Number.isFinite(p.hours)&&Number.isFinite(p.frontierGap)));
 });
 test('auto divide and standard placement preserve land, create connected regions and correct site count',()=>{

@@ -7,7 +7,7 @@
   const JOIN_KEY='kingdoms-pending-join-v1';
   const pendingJoins=new Map();
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere',azure:'Azure Collegium',gild:'Gilded League',mire:'Mirefen',raven:'Ravenhold',iron:'Ironcrest'};
-  const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player',20:'3-player',21:'5-player',22:'6-player',23:'8-player'};
+  const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player',20:'3-player',21:'5-player',22:'6-player',23:'8-player',24:'3-player',25:'5-player',26:'6-player',27:'8-player'};
   function campaignPreview(version){
     const preview=el('img','','campaign-preview');
     preview.alt='';
@@ -21,7 +21,7 @@
     preview.hidden=Number(version)>=20;if(preview.hidden)return;const players=parseInt(mapLabel[version],10);
     preview.src=[5,6,8].includes(players)?'assets/map-realm-'+players+'-ink.webp':'assets/map.jpg';
   }
-  const newMaps=[20,21,22,23];
+  const newMaps=[24,25,26,27];
   const availableKingdoms=lobby=>Array.isArray(lobby?.kingdoms)?lobby.kingdoms:['sol','alder','frost'];
   const maxPlayers=lobby=>lobby?.maxPlayers??3;
   const campaignTitle=lobby=>lobby?.campaignName||(lobby?.invitation?.code?'Campaign '+lobby.invitation.code:'Campaign '+(lobby?.id||'').slice(0,8));
@@ -72,7 +72,8 @@
     {version:88,date:'30 December 2026',changes:['Development preview: Farming adds 25 food/hour per pasture each level. Switch each harbor between gold and food; Sea Trade adds 3 per level to the selected output.','Hover over or tap Gold, Food or Knowledge for an exact hourly breakdown of building, site, innovation, council and military consumption contributions.']},
     {version:89,date:'30 December 2026',changes:['Development preview: cancel a new attack or transfer in Army or its army-details popup for 60 seconds after dispatch. Troops return to the original garrison if still eligible.','Cancel a newly queued second waypoint within its own 60-second window, without interrupting the first march. Combat, arrival, expiry or loss of the original garrison closes the applicable dispatch cancellation window. Military orders only.']},
     {version:90,date:'30 December 2026',changes:['Development preview: Chronicles of War now record each completed UTC day automatically, with the largest battles and changes of control, newest first.','Military history shows four-hour army size, kills and losses samples for the preceding 72 hours, with a draggable timestamp and no invented historical values.']},
-    {version:91,date:'30 December 2026',changes:['Development preview: ordinary land now takes 2.5 hours per hex, forests 3 hours and rivers 3.5 hours; hills remain 3 hours. New marches use the new timings, while existing marching orders retain their scheduled paths.','Hold any capital for 1 VP per hour, any Circle of Power for 1 VP per hour, or the Ancient City for 2 VP per hour. The score tooltip shows the sources of your hourly VP.']}
+    {version:91,date:'30 December 2026',changes:['Development preview: ordinary land now takes 2.5 hours per hex, forests 3 hours and rivers 3.5 hours; hills remain 3 hours. New marches use the new timings, while existing marching orders retain their scheduled paths.','Hold any capital for 1 VP per hour, any Circle of Power for 1 VP per hour, or the Ancient City for 2 VP per hour. The score tooltip shows the sources of your hourly VP.']},
+    {version:92,date:'30 December 2026',changes:['Development preview: four newly balanced 3-, 5-, 6- and 8-player maps use the revised travel costs. Neighboring kingdoms share exactly one neutral region, with a third inward region per kingdom. Shared Circles are equidistant and village/settlement travel gaps stay within four hours on the traversable terrain.','Mountains and water block army paths, hills take three hours and each kingdom starts with one mine, logging camp, harbor and pasture. Older map versions and campaigns retain their saved layouts. Artwork remains pending.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){

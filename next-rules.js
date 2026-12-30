@@ -13,6 +13,7 @@
  // Minimize travel hours under a hard step budget. A cheaper prefix may use
  // more steps, so keep a separate frontier for every remaining step count.
  function fastest(by,a,b,limit){
+  if(!by[a]||!by[b]||a===b||!Number.isFinite(travel(by[a]))||!Number.isFinite(travel(by[b])))return null;
   const reverse=a>b;if(reverse)[a,b]=[b,a];
   let front=new Map([[a,{cost:0,path:[a]}]]),best;
   for(let i=0;i<limit&&front.size;i++){
