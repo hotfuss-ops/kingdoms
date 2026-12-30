@@ -55,7 +55,8 @@ function nextReport(r){
     [armySizeA+att.total,'Attack before defense',armySizeD+def.total],
     [0,tower?'Watchtower':'Fortifications',armor],[Math.max(0,attDamage-(armySizeA+att.total-armor)),'Minimum damage adjustment',Math.max(0,defDamage-(armySizeD+def.total))],[attDamage,'Damage per strike',defDamage]);
   }
-  rows.push([b.al,'Lost',b.dl],[b.as,'Survivors',b.ds]);
+  rows.push([b.al,'Battle casualties',b.dl],[b.as,'Survivors',b.ds]);
+  if(b.recovery){const recovered=r=>r.count?r.count+' ('+(r.site?'capital':'reserve')+')':'0';rows.push([recovered(b.recovery.att),'Recovered troops',recovered(b.recovery.def)],[b.al-b.recovery.att.count,'Net losses',b.dl-b.recovery.def.count]);}
   html='<section class="battle-preview">'+rows.map(([a,title,d])=>'<div class="battle-columns"><b>'+esc(typeof a==='number'?a.toLocaleString('en-US',{maximumFractionDigits:4}):String(a))+'</b><small>'+title+'</small><b>'+esc(typeof d==='number'?d.toLocaleString('en-US',{maximumFractionDigits:4}):String(d))+'</b></div>').join('')+'</section>'+
    '<p>'+esc(b.gain||'')+' · '+esc(b.army||b.retreat||'')+'</p>'+
    (Object.keys(b.delta||{}).length?table(['Hourly change','Net'],Object.entries(b.delta).map(([k,n])=>[esc(k),sign(n)])):'');

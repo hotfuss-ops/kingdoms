@@ -138,7 +138,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function cleanCouncil(c){c.seats??={};c.partners??={};c.locks??={};delete c.seats.provisioner;delete c.locks.provisioner;retireAmbassadors(c);return c;}
  function constructionMinutes(raw,council){return Math.max(1,Math.round(raw*(1-(council?.seats?.architect?architectReduction:0))));}
  function councilLocked(c,role,now){return !!c.seats?.[role]&&(c.locks?.[role]??0)>now;}
- function councilAppointment(c,role,id,now){if(!councilRoles.includes(role))throw Error('Invalid council appointment.');cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
+ function councilAppointment(c,role,id,now,next=false){if(!councilRoles.includes(role)&&!(next&&role==='cleric'))throw Error('Invalid council appointment.');cleanCouncil(c);if((c.seats[role]||'')===id)return false;const source=id&&Object.keys(c.seats).find(k=>c.seats[k]===id);if(councilLocked(c,role,now)||source&&councilLocked(c,source,now))throw Error('Advisor locked for 24 hours after appointment.');if(source){delete c.seats[source];delete c.locks[source];}if(id){c.seats[role]=id;c.locks[role]=now+councilLockMs;}else{delete c.seats[role];delete c.locks[role];}return true;}
  // V50: specialized research is linear; resource income uses current site ownership.
  const innovationKeys=Object.freeze(['warfare','forestry','seaTrade','mining','provisioning','logistics','intelligence']);
  const innovationSiteKeys=Object.freeze({forest:'forestry',harbor:'seaTrade',mine:'mining'});
@@ -162,6 +162,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    a.innovations=(a.innovations??a.knowledge??0)+refund;delete q.defensiveTactics;changed=true;
   }
   for(const k of innovationKeys)if(!Object.hasOwn(q,k)){q[k]=k==='warfare'&&!next?1:0;changed=true;}
+  if(next&&!Object.hasOwn(q,'fieldMedics')){q.fieldMedics=0;changed=true;}
   if(!(q.warfare>=(next?0:1))){q.warfare=next?0:1;changed=true;}
   if(Object.hasOwn(q,'prosperity')){delete q.prosperity;changed=true;}
   return changed;
@@ -322,7 +323,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  // Chronological arrival projection: a successful first leg creates a real timed
  // second leg in this private shadow timeline. Never mutate the live orders or sites.
  // Only callers' permitted forecast summaries are serialized, not this timeline.
- function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,recruitFor,modern=true,routeFor,now=-Infinity,relative=false}){
+ function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,recruitFor,modern=true,routeFor,now=-Infinity,relative=false,recoverFor}){
   const result=new Map(),waypoints=new Map(),shadow=new Map(),pending=orderList.map(o=>({...o})),H=3600000;
   result.waypoints=waypoints;
   function siteState(id){if(shadow.has(id))return shadow.get(id);const site=siteFor(id),v=stateFor(id);if(!site||!v)return null;
@@ -331,6 +332,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
   function recruit(a,at){const ticks=Math.max(0,Math.floor((at-a.tick)/H)+1);if(!ticks)return;
    const recruited=(recruitFor?recruitFor(a.site,a.owner,a.level,a.tick,ticks):ticks*rateFor(a.site,a.owner,a.level))+a.carry,added=Math.floor(recruited+1e-9);a.troops+=added;a.carry=recruited-added;a.tick+=ticks*H;
   }
+  function recovered(k,losses){if(!recoverFor)return;const n=recoverFor(k,losses),a=siteState(k+'0');if(n&&a?.owner===k)a.troops+=n;}
   function onward(o,a,n){
    if(!o.waypoint||!n||!routeFor)return;const r=routeFor(o),dest=siteState(o.waypoint);if(!r?.hours||!dest||a.troops<n)return;
    a.troops-=n;
@@ -342,18 +344,18 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    // Stable sorting preserves dispatch order at equal timestamps; new legs append,
    // so an already committed arrival at the same instant resolves first.
    pending.sort((a,b)=>a.end-b.end);const o=pending[0],meet=Number.isFinite(cursor)?nextEncounter(pending,cursor):null;
-   if(meet&&meet.at<=o.end){const a=meet.attacker,d=meet.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,meet.at,true),strength(d.owner,meet.at,false),0,false,relative),winner=m.won?a:d,loser=m.won?d:a;winner.n=m.won?m.as:m.ds;pending.splice(pending.indexOf(loser),1);cursor=meet.at;continue;}
+   if(meet&&meet.at<=o.end){const a=meet.attacker,d=meet.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,meet.at,true),strength(d.owner,meet.at,false),0,false,relative),winner=m.won?a:d,loser=m.won?d:a;winner.n=m.won?m.as:m.ds;pending.splice(pending.indexOf(loser),1);recovered(a.owner,m.al);recovered(d.owner,m.dl);cursor=meet.at;continue;}
    pending.shift();cursor=Math.max(cursor,o.end);const a=siteState(o.to);if(!a)continue;recruit(a,o.end);const site=a.site;
    if(o.type==='build'){if(!a.ownershipChanged&&a.owner===o.owner){if(o.building==='barracks')a.level++;if(o.building==='fortification')a.fort++;}continue;}
    const raid=o.type==='raid';
    if(a.owner===o.owner){a.troops+=o.n;result.set(o.id,{kind:'reinforce',owner:a.owner,...(!player(a.owner)||a.owner===realm?{troops:a.troops}:{})});onward(o,a,o.n);continue;}
    const defender=a.owner,visibleDefense=!player(defender)||defender===realm,m=deterministicBattle(o.n,a.troops,strength(o.owner,o.end,true),strength(defender,o.end,false),site.type==='town'?a.fort:0,site.type==='watchtower',relative);
    result.set(o.id,{kind:'battle',attacker:o.owner,defender,won:m.won,as:m.as,ds:m.ds,...(visibleDefense?{defenders:a.troops,fort:site.type==='town'?a.fort:0}:{}),tower:site.type==='watchtower'});
-   if(m.won&&!raid){a.owner=o.owner;a.troops=modern||site.type==='town'?m.as:0;a.ownershipChanged=true;a.carry=0;onward(o,a,m.as);}else a.troops=m.ds;
+   if(m.won&&!raid){a.owner=o.owner;a.troops=modern||site.type==='town'?m.as:0;a.ownershipChanged=true;a.carry=0;}else a.troops=m.ds;recovered(o.owner,m.al);recovered(defender,m.dl);if(m.won&&!raid)onward(o,a,m.as);
   }
   return result;
  }
- function warmasterAttack(council){return ['aldric','elara'].includes(council?.seats?.marshal)?1:0;}
+ function warmasterAttack(council){return ['aldric','elara','mira'].includes(council?.seats?.marshal)?1:0;}
 
  function campaignLayout(sites,hexes,regions,input={},random=Math.random,options={}){
   const original=sites,realms=options.realms??playerKeys;sites=options.preserveGeography?sites.map(s=>({...s})):balancedCampaignSites(sites,hexes,regions);

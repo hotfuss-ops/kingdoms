@@ -61,7 +61,16 @@ try{
   await ev("tab('Game Overview');incomeDialog('food')");
   console.log(await ev('document.querySelector("#reportBody").innerText'));
   await ev("closeReport();tab('World Map');nextReport({t:world(),msg:'Test',battle:{site:'sol0',attacker:'Solgard',defender:'Mirefen',a:100,d:30,al:12,dl:30,as:88,ds:0,victorSide:'attacker',review:localReview(100,30,'sol','mire',world(),byId('sol0'))}})");
-  await screen('report');assert.deepEqual(errors,[]);await p.close();
+  await screen('report');
+  await ev("closeReport();tab('Kingdom Council')");
+  assert.equal(await ev("document.querySelector('.council-capacity b').textContent.trim()"),'0 / 3');
+  await ev("councilToggle('cleric')");
+  assert.match(await ev("document.querySelector('#councilConfirmName').textContent"),/High Cleric/);
+  await ev("confirmCouncilAppointment()");
+  assert.equal(await ev("state.council.seats.cleric"),'aldric');
+  await ev("tab('Innovations')");
+  assert.match(await ev("document.body.innerText"),/Field Medics/);
+  assert.deepEqual(errors,[]);await p.close();
  }
  for(const v of [20,21,22,23]){
   const p=await browser.newPage({viewport:{width:1800,height:1350}});

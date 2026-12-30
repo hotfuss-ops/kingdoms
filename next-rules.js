@@ -35,6 +35,8 @@
   const remaining=end-at, revised=Math.round(remaining/G.sabotageSpeed);
   return {remaining,revised,previousEnd:end,newEnd:at+revised,delay:revised-remaining};
  }
+ function recoveryRate(research,council){return Math.min(1,Math.max(0,Number(research?.fieldMedics||0))*.03+(['aldric','elara','mira'].includes(council?.seats?.cleric)? .10:0));}
+ function recoveryCount(losses,research,council){return Math.min(losses,Math.round(losses*recoveryRate(research,council)+Number.EPSILON*Math.max(1,losses)));}
  function modifiers(warfare,council,food,demand){
   const provisions=food==null?0:G.provisioning(food,demand).attack,warmaster=G.warmasterAttack(council||{seats:{}});
   return {warfare,warmaster,provisions,total:warfare+warmaster+provisions};
@@ -56,5 +58,5 @@
   source.troops+=order.n;
   w.orders.splice(w.orders.indexOf(order),1);
  }
- globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,modifiers,review,sample,undo,palette};
+ globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,modifiers,review,sample,undo,palette};
 })();
