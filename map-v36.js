@@ -162,7 +162,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    a.innovations=(a.innovations??a.knowledge??0)+refund;delete q.defensiveTactics;changed=true;
   }
   for(const k of innovationKeys)if(!Object.hasOwn(q,k)){q[k]=k==='warfare'&&!next?1:0;changed=true;}
-  if(next&&!Object.hasOwn(q,'fieldMedics')){q.fieldMedics=0;changed=true;}
+  if(next)for(const k of ['fieldMedics','farming'])if(!Object.hasOwn(q,k)){q[k]=0;changed=true;}
   if(!(q.warfare>=(next?0:1))){q.warfare=next?0:1;changed=true;}
   if(Object.hasOwn(q,'prosperity')){delete q.prosperity;changed=true;}
   return changed;

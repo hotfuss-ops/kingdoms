@@ -23,3 +23,6 @@
 .next .hud-tooltip .income-lines{display:block;min-width:145px}
 #provisionSlider{width:100%;margin:12px 0 4px;accent-color:#b89a5c}
 .provision-levels{display:flex;justify-content:space-between;font-size:.8rem;gap:.5rem}
+.next .compact-line.harbor-line{grid-template-columns:minmax(0,1fr) max-content max-content max-content}
+.next .map-popup .harbor-switch{display:block;width:100%;margin:5px 0}
+@media(max-width:530px){.next .compact-line.harbor-line{grid-template-columns:minmax(0,1fr) max-content}.next .compact-line.harbor-line .harbor-switch{grid-column:1;justify-self:start}}

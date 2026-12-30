@@ -94,8 +94,18 @@ function setProvisioning(level){
  if(multiplayerRunning)return multiAction('PROVISION_ARMY',{level});
  state.provisioningTarget=level;save();render();update();
 }
+function harborControl(id){
+ const mode=KingdomsNext.harborMode(state.site[id]),other=mode==='gold'?'food':'gold';
+ return '<button class="action secondary harbor-switch" '+(state.victory?'disabled':'')+' onclick="setHarborOutput(\''+esc(id)+'\',\''+other+'\')" aria-label="Switch harbor to '+other+'">Produce '+(other==='food'?'food':'gold')+'</button>';
+}
+async function setHarborOutput(id,mode){
+ if(!nextGame()||state.victory||simulation||byId(id)?.type!=='harbor'||state.site[id]?.owner!==myRealm||!['gold','food'].includes(mode))return;
+ if(multiplayerRunning){const ok=await multiAction('HARBOR_OUTPUT',{siteId:id,mode});if(ok&&popupSite===id)renderMapPopup();return;}
+ process();if(state.victory||state.site[id]?.owner!==myRealm)return;
+ state.site[id].harborMode=mode;state.provisioningTarget=economy().provisioning.target;save();render();update();if(popupSite===id)renderMapPopup();
+}
 function incomeLines(key){
- const e=economy(),palaces=own().filter(hasPalace).length;
+ const e=economy();if(e.incomeBreakdown?.[key])return Object.entries(e.incomeBreakdown[key]).map(([label,n])=>'<span>'+esc(label)+' <b>'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+'</b></span>').join('');const palaces=own().filter(hasPalace).length;
  const trade=towns().reduce((n,s)=>n+buildingOutput('tradepost',state.site[s.id].b.tradepost),0);
  const entries={
  gold:[['Palaces',5*palaces],['Trading posts',trade],['Mines',e.mines*R('mine')],['Logging camps',e.forests*R('forestGold')],['Ports',e.harbors*R('harbor')],['Innovations',e.goldResearch],['Treasurer',e.goldCouncil],['Upkeep',-e.upkeep],['Net gold',e.gold-e.upkeep]],

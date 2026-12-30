@@ -25,7 +25,15 @@ try{
   await ev("tab('Army');setProvisioning(2)");
   assert.equal(await ev('economy().consume'),48);
   assert.equal(await ev("document.querySelector('#provisionSlider').value"),'2');
-  await ev("setProvisioning(1);tab('World Map')");
+  await ev("setProvisioning(1);tab('Kingdom')");
+  const harbor=await ev("own().find(s=>s.type==='harbor').id");
+  await ev("setHarborOutput('"+harbor+"','food')");
+  assert.equal(await ev('economy().food'),53);
+  assert.equal(await ev('economy().gold'),18);
+  await ev("incomeDialog('food')");
+  assert.match(await ev("document.querySelector('#reportBody').textContent"),/Food harbors 3/);
+  await ev("closeReport();setHarborOutput('"+harbor+"','gold')");
+  await ev("tab('World Map')");
   await ev("report('A royal alert',world()-100,null,{site:'sol1'});report('An expired alert',world()-25*H,null,{site:'sol1'});report('500 footmen dispatched to Solgard.',world()-100,null,{site:'sol1'});update()");
   assert.equal(await ev("document.querySelector('#reports').textContent.includes('expired alert')"),false);
   assert.equal(await ev("document.querySelector('#reports').textContent.includes('footmen dispatched')"),false);
@@ -77,6 +85,7 @@ try{
   assert.equal(await ev("state.council.seats.cleric"),'aldric');
   await ev("tab('Innovations')");
   assert.match(await ev("document.body.innerText"),/Field Medics/);
+  assert.match(await ev("document.body.innerText"),/Farming/);
   assert.deepEqual(errors,[]);await p.close();
  }
  for(const v of [20,21,22,23]){
@@ -95,6 +104,11 @@ try {
  const chosen=await command('PROVISION_ARMY',{level:2});
  assert.ok(chosen.outcome.ok,chosen.outcome.message);
  assert.equal(chosen.state.income.consume,48);
+ const harbor=Object.keys(chosen.state.site).find(id=>chosen.state.site[id].owner==='sol'&&chosen.state.site[id].harborMode==='gold');
+ assert.ok(harbor);
+ const switched=await command('HARBOR_OUTPUT',{siteId:harbor,mode:'food'});
+ assert.ok(switched.outcome.ok,switched.outcome.message);
+ assert.equal(switched.state.income.food,53);
  const sent=await command('TRANSFER',{from:'sol0',to:'sol1',n:10});
  assert.ok(sent.outcome.ok,sent.outcome.message);
  assert.equal(sent.state.ruleset,'next-1');
