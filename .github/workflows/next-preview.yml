@@ -19,6 +19,8 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock wrangler playwright
           npx playwright install chromium
+      - name: Package 1 desktop and mobile checks (isolated static server)
+        run: node qa/next/package1-browser.mjs
       - name: Local campaigns and desktop and mobile
         run: |
           mkdir -p qa-screenshots

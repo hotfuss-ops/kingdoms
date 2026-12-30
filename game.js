@@ -358,7 +358,7 @@ function localGlobalStats(){
 }
 const globalStatFields=[['controlledHexes','land','Hexes','Controlled hexes'],['innovationLevels','innovations','Innovations','Total completed research levels'],['goldPerTurn','gold','Gold / turn','Net gold production per hourly turn'],['population','population','Population','Total civilian population'],['troops','footmen','Troops','Garrisoned, travelling and reserve troops']];
 function globalStatValue(value,key){return Number.isFinite(value)?key==='goldPerTurn'?value.toLocaleString('en-US',{maximumFractionDigits:2}):fmt(value):'—'}
-function realmResourceCounts(){return '<div class="realm-resource-counts" aria-label="Controlled economic sites">'+[['mine','Mines'],['harbor','Ports'],['forest','Logging camps']].map(([type,label])=>'<div class="realm-site-count" title="'+label+'" aria-label="'+label+': '+own().filter(s=>s.type===type).length+'">'+siteMiniArt(type)+'<b>'+fmt(own().filter(s=>s.type===type).length)+'</b><small>'+label+'</small></div>').join('')+'</div>';}
+function realmResourceCounts(){return '<div class="realm-resource-counts" aria-label="Controlled economic sites">'+[['mine','Mines'],['harbor','Ports'],['forest','Logging camps'],['farm','Pastures']].map(([type,label])=>'<div class="realm-site-count" title="'+label+'" aria-label="'+label+': '+own().filter(s=>s.type===type).length+'">'+siteMiniArt(type)+'<b>'+fmt(own().filter(s=>s.type===type).length)+'</b><small>'+label+'</small></div>').join('')+'</div>';}
 function renderGameOverview(){
  const num=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2}),pct=v=>num(v*100)+'%',icon=(k,t)=>metricIcon(k)+' '+t;
  const tbl=(label,heads,rows,extra='')=>`<table class="overview-table ${extra}" aria-label="${esc(label)}"><thead><tr>${heads.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((v,i)=>i===0?`<th scope="row">${v}</th>`:`<td>${v}</td>`).join('')+'</tr>').join('')}</tbody></table>`;
@@ -428,7 +428,7 @@ function renderWarStatus(){
  }).join('')+'<p class="muted war-note">Player kingdom casualties only. '+(stats.partial?'Historical totals may be incomplete: older reports have expired. ':'')+'Select a kingdom to see each opponent.</p>'+(nextGame()?militaryChart():'')+'</section>';
 }
 function renderWarChronicles(){
- const entries=multiplayerRunning&&Array.isArray(state.warChronicles)?state.warChronicles:[];
+ const entries=multiplayerRunning&&Array.isArray(state.warChronicles)?[...state.warChronicles].sort((a,b)=>b.date.localeCompare(a.date)):[];
  if(!entries.length)return '<section class="panel pad global-stats-panel war-chronicles"><p class="muted">No chronicles have been recorded for this campaign yet.</p></section>';
  return '<section class="panel pad global-stats-panel war-chronicles" aria-label="Chronicles of War"><p class="war-chronicles-source muted">From the surviving records of the realm · Dates in UTC</p>'+entries.map(entry=>'<article class="war-chronicle-entry"><time datetime="'+esc(entry.date)+'">'+esc(new Date(entry.date+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}))+'</time><h3>'+esc(entry.title)+'</h3>'+entry.paragraphs.map(p=>'<p>'+esc(p)+'</p>').join('')+'</article>').join('')+'</section>';
 }

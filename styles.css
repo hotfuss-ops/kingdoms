@@ -689,7 +689,7 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 }
 
 /* Compact resource ownership counts and the concise in-game reference. */
-.realm-resource-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px;padding:5px 0 8px;border-top:1px solid var(--line);margin:0 0 5px}
+.realm-resource-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:4px;padding:5px 0 8px;border-top:1px solid var(--line);margin:0 0 5px}
 .realm-site-count{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 5px}
 .realm-site-count .site-mini-art{width:26px;height:26px;flex-shrink:0}
 .realm-site-count b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -834,3 +834,5 @@ header.topchrome{display:grid;grid-template-columns:1fr;gap:4px;padding:7px 16px
 .global-stats-table .kingdom-player-name{display:block}
 .war-opponent-row .kingdom-sigil{width:16px;height:20px}
 @media(max-width:650px){.header-main .kingdom-crest{width:20px;height:25px}}
+
+@media(max-width:480px){.realm-resource-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
