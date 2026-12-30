@@ -40,7 +40,7 @@ test('battle captures both modifier sets at resolution',()=>{
  E.apply(w,'sol','ATTACK',{from:'sol0',to:'sol1',n:101},1234);
  E.advance(w,w.orders[0].end);
  const b=w.realms.sol.reports.find(r=>r.battle).battle;
- assert.equal(b.review.armor,2);assert.equal(b.review.armySizeA,2);assert.equal(b.review.att.warfare,0);
+ assert.equal(b.review.armor,2);assert.equal(b.review.armySizeA,Math.min(5,b.a/b.d-1));assert.equal(b.review.att.warfare,0);
  assert.equal(b.review.att.warmaster,1);
  assert.deepEqual(b.review,w.realms.mire.reports.find(r=>r.battle).battle.review);
 });

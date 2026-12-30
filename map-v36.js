@@ -87,10 +87,10 @@ function nextEncounter(orders,fromTime=-Infinity){
  }
  return best;
 }
-function encounterForecasts(orders,now,strength){
+function encounterForecasts(orders,now,strength,relative=false){
  const result=new Map(),remaining=orders.filter(isAttack).slice();
  // Forecast the first visible encounter for each march. Future actions can change it.
- while(true){const e=nextEncounter(remaining,now);if(!e)break;const a=e.attacker,d=e.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,e.at,true),strength(d.owner,e.at,false));
+ while(true){const e=nextEncounter(remaining,now);if(!e)break;const a=e.attacker,d=e.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,e.at,true),strength(d.owner,e.at,false),0,false,relative);
  const f={kind:'encounter',at:e.at,attacker:a.owner,defender:d.owner,attackingTroops:a.n,defenders:d.n,won:m.won,as:m.as,ds:m.ds,tower:false};
  result.set(a.id,f);result.set(d.id,f);remaining.splice(remaining.indexOf(a),1);remaining.splice(remaining.indexOf(d),1);}
  return result;
@@ -322,7 +322,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  // Chronological arrival projection: a successful first leg creates a real timed
  // second leg in this private shadow timeline. Never mutate the live orders or sites.
  // Only callers' permitted forecast summaries are serialized, not this timeline.
- function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,recruitFor,modern=true,routeFor,now=-Infinity}){
+ function committedForecasts({realm,orderList,siteFor,stateFor,player,strength,nextTick,rateFor,recruitFor,modern=true,routeFor,now=-Infinity,relative=false}){
   const result=new Map(),waypoints=new Map(),shadow=new Map(),pending=orderList.map(o=>({...o})),H=3600000;
   result.waypoints=waypoints;
   function siteState(id){if(shadow.has(id))return shadow.get(id);const site=siteFor(id),v=stateFor(id);if(!site||!v)return null;
@@ -342,12 +342,12 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
    // Stable sorting preserves dispatch order at equal timestamps; new legs append,
    // so an already committed arrival at the same instant resolves first.
    pending.sort((a,b)=>a.end-b.end);const o=pending[0],meet=Number.isFinite(cursor)?nextEncounter(pending,cursor):null;
-   if(meet&&meet.at<=o.end){const a=meet.attacker,d=meet.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,meet.at,true),strength(d.owner,meet.at,false)),winner=m.won?a:d,loser=m.won?d:a;winner.n=m.won?m.as:m.ds;pending.splice(pending.indexOf(loser),1);cursor=meet.at;continue;}
+   if(meet&&meet.at<=o.end){const a=meet.attacker,d=meet.defender,m=deterministicBattle(a.n,d.n,strength(a.owner,meet.at,true),strength(d.owner,meet.at,false),0,false,relative),winner=m.won?a:d,loser=m.won?d:a;winner.n=m.won?m.as:m.ds;pending.splice(pending.indexOf(loser),1);cursor=meet.at;continue;}
    pending.shift();cursor=Math.max(cursor,o.end);const a=siteState(o.to);if(!a)continue;recruit(a,o.end);const site=a.site;
    if(o.type==='build'){if(!a.ownershipChanged&&a.owner===o.owner){if(o.building==='barracks')a.level++;if(o.building==='fortification')a.fort++;}continue;}
    const raid=o.type==='raid';
    if(a.owner===o.owner){a.troops+=o.n;result.set(o.id,{kind:'reinforce',owner:a.owner,...(!player(a.owner)||a.owner===realm?{troops:a.troops}:{})});onward(o,a,o.n);continue;}
-   const defender=a.owner,visibleDefense=!player(defender)||defender===realm,m=deterministicBattle(o.n,a.troops,strength(o.owner,o.end,true),strength(defender,o.end,false),site.type==='town'?a.fort:0,site.type==='watchtower');
+   const defender=a.owner,visibleDefense=!player(defender)||defender===realm,m=deterministicBattle(o.n,a.troops,strength(o.owner,o.end,true),strength(defender,o.end,false),site.type==='town'?a.fort:0,site.type==='watchtower',relative);
    result.set(o.id,{kind:'battle',attacker:o.owner,defender,won:m.won,as:m.as,ds:m.ds,...(visibleDefense?{defenders:a.troops,fort:site.type==='town'?a.fort:0}:{}),tower:site.type==='watchtower'});
    if(m.won&&!raid){a.owner=o.owner;a.troops=modern||site.type==='town'?m.as:0;a.ownershipChanged=true;a.carry=0;onward(o,a,m.as);}else a.troops=m.ds;
   }
@@ -471,20 +471,26 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function armySize(n){return Math.min(5,Math.ceil(Math.max(0,Math.floor(Number(n)||0))/100));}
  function fortificationBonus(level=0){return Math.max(0,Math.floor(Number(level)||0));}
  function combatAttack(warfare,council,food,demand){return Math.max(1,Math.floor(Number(warfare)||0))+warmasterAttack(council)+provisioning(food,demand).attack;}
- function battleDamage(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false){
+ function battleDamage(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false,relative=false){
   const armor=fortificationBonus(fortificationLevel)+(tower?1:0);
-  return {armySizeA:armySize(a),armySizeD:armySize(d),armor,attDamage:Math.max(1,armySize(a)+Math.trunc(attBonus)-armor),defDamage:Math.max(1,armySize(d)+Math.trunc(defBonus))};
+  const size=(n,other)=>relative?(n>other&&other>0?Math.min(5,n/other-1):0):armySize(n);
+  const armySizeA=size(a,d),armySizeD=size(d,a);
+  return {armySizeA,armySizeD,armor,attDamage:Math.max(1,armySizeA+Math.trunc(attBonus)-armor),defDamage:Math.max(1,armySizeD+Math.trunc(defBonus))};
  }
  // Fixed damage, defender strikes first. Compute alternating strikes in O(1).
  // The defender's armor is subtracted only after Army Size and all attack bonuses.
- function deterministicBattle(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false){
+ function deterministicBattle(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false,relative=false){
   a=Math.max(0,Math.floor(a));d=Math.max(0,Math.floor(d));
   if(!a)return {won:false,al:0,dl:0,as:0,ds:d,rounds:0};
   if(!d)return {won:true,al:0,dl:0,as:a,ds:0,rounds:0};
-  const {attDamage:ap,defDamage:dp}=battleDamage(a,d,attBonus,defBonus,fortificationLevel,tower);
-  const ra=Math.ceil(d/ap),rd=Math.ceil(a/dp),won=ra<rd;
-  const as=won?a-ra*dp:0,ds=won?0:d-(rd-1)*ap;
-  return {won,al:a-as,dl:d-ds,as,ds,rounds:won?ra*2:rd*2-1};
+  const {attDamage:ap,defDamage:dp}=battleDamage(a,d,attBonus,defBonus,fortificationLevel,tower,relative);
+  // No strike rounding. Tolerate only floating-point noise around exact integer strike counts.
+  const strikes=q=>relative?Math.ceil(q-Number.EPSILON*Math.max(1,q)*4):Math.ceil(q);
+  const ra=strikes(d/ap),rd=strikes(a/dp),won=ra<rd;
+  const rawAL=won?ra*dp:a,rawDL=won?d:(rd-1)*ap;
+  const finalLoss=(raw,n,victor)=>relative?Math.min(n-(victor?1:0),Math.max(0,Math.round(raw+Number.EPSILON*Math.max(1,raw)*4))):raw;
+  const al=finalLoss(rawAL,a,won),dl=finalLoss(rawDL,d,!won);
+  return {won,al,dl,as:a-al,ds:d-dl,rounds:won?ra*2:rd*2-1};
  }
 
 globalThis.KingdomsV36={...MAP,riverCrossingHours,isRiver,movementTerrain,tagOriginalRivers,hasPalace,borderChain,placeBorderWatchtowers,warmasterAttack,loggingSiteName,destroyCapturedEconomy,accelerateMarch,sabotageSpeed,sabotageRate,shadowDiscount,sabotageCost,sabotageEligible,sabotageMarch,sabotageCalculation,committedForecasts,cityBuildingLevels,cityDevelopmentCost,neutralWarfareLevel,armySize,fortificationBonus,combatAttack,battleDamage,deterministicBattle,paths,pathTo,capturePlan,symmetricPath,UNCLAIMED,resetPressureGeometry,pressureOwners,repaintTerritory,encounterPair,nextEncounter,encounterForecasts,intelligenceOrigin,intelligenceReach,neutralMarchInSight,provisioning,settlementTier,armyCount,goldSites,goldRules,goldLocal,goldWorld,goldReports,populationRules,foodGrowthRate,populationGain,growthByTown,cityGrowthPlan,foodLocal,foodWorld,innovationKeys,innovationSiteKeys,innovationMultiplier,innovationSiteGold,innovationFood,innovationGold,migrateInnovations,migrateWorldInnovations,playerPopulationSeeds,seedSettlements,neutralGain,migrateSettlements,campaignSeedDefaults,campaignPopulationAllocation,campaignSettlementCount,campaignSeedFields,validateCampaignSettings,campaignLayout,balancedRegions,balancedCampaignSites,cleanCouncil,councilLocked,councilAppointment,councilRoles,architectReduction,constructionMinutes,migrateCouncilWorld};

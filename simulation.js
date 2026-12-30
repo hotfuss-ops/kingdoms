@@ -31,7 +31,7 @@
    let m;
    if(serverBattle)m=f;
    else if(A===null||D===null){if(f?.kind==='battle'&&f.attacker===att&&f.defender===a.owner&&f.defenders===d&&o.end===at)m=f;else{stop(o,at,'Battle at '+s.name+' · insufficient intelligence.');return;}}
-   else m=G.deterministicBattle(o.n,d,A,D,s.type==='town'?(a.b?.fortification||0):0,s.type==='watchtower');
+   else m=G.deterministicBattle(o.n,d,A,D,s.type==='town'?(a.b?.fortification||0):0,s.type==='watchtower',w.ruleset==='next-1');
    event(at,s.id,(m.won?'Attacker wins':'Defender wins')+' at '+s.name+' · '+(m.won?m.as:m.ds)+' survivors.');
    if(raid||!m.won){setCount(a,m.ds);if(a.monsters&&M.total(a.monsters)>=m.ds)a.monsters=M.survivors(a.monsters,m.ds);return;}
    if(s.type==='town'&&ctx.players.includes(a.owner))G.destroyCapturedEconomy(a.b);
@@ -65,7 +65,7 @@
    else if(meet?.at===at){
     const a=w.orders.find(o=>o.id===meet.attacker.id),b=w.orders.find(o=>o.id===meet.defender.id);
     const A=strength(owner(a),at,true),D=strength(owner(b),at,false),f=a.forecast;
-    const m=A!==null&&D!==null?G.deterministicBattle(a.n,b.n,A,D):f?.kind==='encounter'&&f.at===at?f:null;
+    const m=A!==null&&D!==null?G.deterministicBattle(a.n,b.n,A,D,0,false,w.ruleset==='next-1'):f?.kind==='encounter'&&f.at===at?f:null;
     if(!m){w.orders=w.orders.filter(o=>o.id!==a.id&&o.id!==b.id);stop(a,at,'Mid-path battle · outcome unknown.');stop(b,at,'Mid-path battle · outcome unknown.');}
     else{const winner=m.won?a:b,loser=m.won?b:a;winner.n=m.won?m.as:m.ds;w.orders=w.orders.filter(o=>o.id!==loser.id);event(at,winner.to,'Mid-path battle · '+winner.n+' survivors continue.');}
    }else if(order){w.orders=w.orders.filter(o=>o.id!==order.id);finish(order,at);}

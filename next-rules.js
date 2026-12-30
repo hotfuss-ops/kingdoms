@@ -40,7 +40,7 @@
   return {warfare,warmaster,provisions,total:warfare+warmaster+provisions};
  }
  function review(a,d,att,def,fort=0,tower=false){
-  return {att,def,fort,tower,...G.battleDamage(a,d,att.total,def.total,fort,tower)};
+  return {att,def,fort,tower,...G.battleDamage(a,d,att.total,def.total,fort,tower,true)};
  }
  function sample(w,at,realms,stats,troops){
   const keys=[...realms],kills=stats.kills,rows=w.militaryHistory??=[];
