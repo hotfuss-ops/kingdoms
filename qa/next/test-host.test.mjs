@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+test('Test site builds only solo browser assets and blocks live APIs', () => {
+  const env = {...process.env, CF_PAGES:'1', CF_PAGES_BRANCH:'kingdoms-next', CF_PAGES_COMMIT_SHA:'1234567890abcdef'};
+  execFileSync(process.execPath,['scripts/build-test-site.mjs'],{env});
+  const html=readFileSync('test-dist/index.html','utf8');
+  assert.match(html,/startTest\(32\)/);
+  assert.match(html,/Return to live game/);
+  assert.match(html,/game.js\?build=1234567890/);
+  assert.doesNotMatch(html,/<script src="multiplayer-client/);
+  assert.doesNotMatch(html,/Host game <span>|Join game <span>/);
+  assert.equal(existsSync('test-dist/multiplayer'),false);
+  assert.equal(existsSync('test-dist/docs'),false);
+  assert.equal(existsSync('test-dist/assets/map-next-7.webp'),true);
+  assert.match(readFileSync('test-dist/_headers','utf8'),/connect-src 'none'/);
+  assert.match(readFileSync('test-dist/game.js','utf8'),/async function fetchCampaignSettings\(\)\{return campaignSettings;\}/);
+  assert.deepEqual(JSON.parse(readFileSync('test-dist/build.json','utf8')),{branch:'kingdoms-next',commit:'1234567890abcdef',mode:'solo-test'});
+  execFileSync(process.execPath,['--check','test-dist/game.js']);
+  assert.notEqual(spawnSync(process.execPath,['scripts/build-test-site.mjs'],{env:{...env,CF_PAGES_BRANCH:'main'}}).status,0);
+});
