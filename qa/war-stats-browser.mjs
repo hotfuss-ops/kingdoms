@@ -54,10 +54,11 @@ try{
   const entries=warChroniclesFor({status:'running',campaignName:'FEMBOY 5P INVITATIONAL',mapVersion:17,players:Array(5),startedAt:Date.parse('2026-12-22T10:00:00Z')});
   w.revision++;
   await page.evaluate(s=>window.KingdomsLive.receive(s),{...view(w,'sol',w.processedThrough),warChronicles:entries});
-  assert.equal(await chronicles.locator('article').count(),5);
+  assert.equal(await chronicles.locator('article').count(),6);
   assert.match(await chronicles.innerText(),/The Blackwater Massacre/);
+  assert.equal(await chronicles.locator('article h3').first().innerText(),'The War of the Shifting Banners');
   assert.match(await chronicles.innerText(),/727 warriors/);
-  assert.deepEqual(await chronicles.locator('time').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('datetime'))),['2026-12-29','2026-12-28','2026-12-27','2026-12-26','2026-12-25']);
+  assert.deepEqual(await chronicles.locator('time').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('datetime'))),['2026-12-30','2026-12-29','2026-12-28','2026-12-27','2026-12-26','2026-12-25']);
   for(const selector of ['.war-chronicles','.war-stats-nav']){
    const size=await page.locator(selector).evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(size.scroll<=size.width+2,JSON.stringify(size));
   }
