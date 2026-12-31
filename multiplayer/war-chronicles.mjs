@@ -46,6 +46,16 @@ const entries=Object.freeze([
       "Elsewhere, Frostmere reclaimed the Circle of Raven Coast from Alderhold, whilst the Gilded League seized Westwatch from Mirefen.",
       "And so the eighth day of the campaign dawned upon a realm consumed by war."
     ]
+  },
+  {
+    "date": "2026-12-30",
+    "title": "The War of the Shifting Banners",
+    "paragraphs": [
+      "Upon the ninth day of war, Thornwood knew no peace. Six times its Circle of Power passed between the banners of Solgard and Alderhold. By evening the men of Solgard had won back the sacred ground, though Alderhold held the logging camp against repeated assaults.",
+      "At Blackwater, the field of the previous day's slaughter, Solgard met an equal host of 250 warriors of Alderhold. The Circle was won, yet of the victorious company only sixteen remained. Later that day Solgard repelled another assault and wrested Blackwater's logging camp from Frostmere.",
+      "Farther afield, Frostmere reclaimed the Circle of Greenreach from Alderhold. The Gilded League and Frostmere contended four times for Greyfen's Circle, which returned to Frostmere as night drew on. The League also took the Circle of Silver Hills and a camp at Westwatch from Mirefen.",
+      "Mirefen and Solgard fought over the mines of Mirefen and the settlements of the borderlands. Solgard recovered the disputed mine, seized a watchtower at Briar Glen, and reclaimed Ashen Downs Settlement from Frostmere. Thus the crowns waged war on every side, and the ancient Circles remained the prizes for which the realm bled."
+    ]
   }
 ]);
 // Only the original five-player campaign, observed on day 8 at 2026-12-29 12:19 UTC.
