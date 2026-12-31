@@ -1,5 +1,13 @@
 # Kingdoms developer handover
 
+## V96 — Direct reconnect, Suggestion Box and Back navigation (31 December 2026)
+
+- Running campaign Reconnect now requests and enters the authoritative game projection immediately; waiting games still open their lobby. The old review screen remains only as an explicit retry if loading fails. No change to world, account or campaign mechanics.
+- Main menu shows Suggestion Box after Tools and Testing. Select an existing saved multiplayer campaign to open its unchanged authenticated board; no entry or world load is needed. Suggestions, author identity, filters, permissions and storage remain campaign-scoped. Board Back returns to the campaign selector, then main menu.
+- Back from lobby/reconnect returns to the source Continue/Host/Join screen; Host/Join return to New Game. Map Generator draft Back returns to the map library, then Tools and Testing, preserving unsaved-change confirmation. Admin and local test panels retain their parent menus. Test Mode and Combat Calculator links launched from live preserve a fixed return target across origins; the isolated test site keeps its local navigation and no multiplayer/API access. No gameplay or production campaign state changes.
+- Five mocked client/navigation regressions pass on each branch; standalone dev build isolation test passes. V96 release note and cache keys updated on both branches. Live browser verification is separate from these tests.
+
+
 ## 2026-12-31 — Menu and testing tools
 
 - Main menu: Continue (multiplayer only), New Game (Host/Join), Tools and Testing (Test Mode, Map Generator, Admin, Combat Calculator). The multiplayer list separates save names, details, participant kingdom sigils and names, and actions; campaign deletion explicitly requires confirmation.

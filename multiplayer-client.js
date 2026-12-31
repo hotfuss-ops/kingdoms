@@ -65,6 +65,8 @@
     {version:81,date:'29 December 2026',changes:['Fixed an intermittent problem where detected armies could not be sabotaged after server restarts. Army references now survive restarts; outdated references refresh safely without charging gold. Existing sabotage costs, effects and detection rules are unchanged.']},
     {version:82,date:'30 December 2026',changes:['Chronicles of War now displays the newest entries at the top.']},
     {version:83,date:'31 December 2026',changes:['Added the 30 December Chronicles of War entry for the original five-player invitational campaign.']}
+,
+    {version:96,date:'31 December 2026',changes:['Reconnect now opens running campaigns directly. Find campaign suggestions under Suggestion Box on the main menu. Back buttons return to the menu you came from.','Continue shows multiplayer only. Host and Join are under New Game; Test Mode, Map Generator, Admin and the Combat Calculator are under Tools and Testing.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
@@ -102,7 +104,7 @@
     finally{patchSaving=false;by('whatsNewContinue').disabled=false;by('whatsNewDismiss').disabled=false;}
   }
   const isKey=k=>typeof k==='string'&&/^[a-z0-9_-]{3,32}$/.test(k);
-  let afterAccount=null;
+  let afterAccount=null, resumePurpose='continue', resumeParent=null, lobbySource=null;
   let accountKey=null;
   try{const k=localStorage.getItem(ACCOUNT_KEY);if(isKey(k))accountKey=k;}catch{}
   function loadSessions(key){
@@ -327,7 +329,12 @@
     return (Array.isArray(lobby?.players)?lobby.players:[]).filter(p=>p&&Object.hasOwn(kingdoms,p.kingdom)&&typeof p.name==='string').map(p=>({kingdom:p.kingdom,name:p.name}));
   }
   function stop(){closeSuggestions();generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
-  function back(){const target=afterAccount||['host','join'].includes(mode)?'new':'home';afterAccount=null;stop();panel.hidden=true;mode='';menuPage(target);}
+  function back(){
+    if(['lobby','review','entering','removed'].includes(mode)&&lobbySource){const source=lobbySource;return show(source.which,source.id,source.parent);}
+    if(mode==='resume'&&resumeParent){const source=resumeParent;return show(source.which,source.id);}
+    const target=afterAccount||['host','join'].includes(mode)?'new':'home';
+    afterAccount=null;resumeParent=null;lobbySource=null;stop();panel.hidden=true;mode='';menuPage(target);
+  }
   function showTestSaves(){afterAccount=null;stop();mode='';panel.hidden=true;menuPage('continue-tests');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
@@ -335,10 +342,13 @@
     const note=el('p','Checking server campaign slots…','menu-note');body.append(note);
     request('/api/capacity').then(v=>{if(!note.isConnected)return;const n=Object.values(v.cleaned||{}).reduce((a,b)=>a+b,0);note.textContent=v.used+' / '+v.max+' server campaign slots occupied · '+v.available+' available.'+(n?' Automatically cleared '+n+' unused or test campaign slot'+(n===1?'':'s')+'.':'')+(v.counts?' '+v.counts.running+' running · '+v.counts.lobby+' waiting lobbies.':'')+' Continue lists only campaigns linked to your username.';}).catch(()=>{if(note.isConnected)note.textContent='Server capacity could not be checked. The four-slot limit is server-wide.';});
   }
-  function show(which,id=''){
+  function show(which,id='',parent=null){
+    resumePurpose=which==='suggestions'?'suggestions':'continue';
+    if(which==='suggestions')which='resume';
+    afterAccount=null;resumeParent=parent;lobbySource={which,id,parent};
     if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
     stop();mode=which;menuPage('multiplayer');panel.hidden=false;body.replaceChildren();message('');
-    by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Continue campaign';
+    by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':resumePurpose==='suggestions'?'Suggestion Box':'Continue campaign';
     if(which==='resume'){const g=generation;renderSessions();void refreshAccount().then(()=>{if(g===generation&&mode==='resume'&&validId(id)&&validSession(sessions[id]))void resume(id);});return;}
     if(which==='host')capacityNotice();
     const form=el('form');form.className='menu-actions';form.noValidate=true;
@@ -378,9 +388,9 @@
         if(accountKey){try{await saveAccountSession(s);saved=true;}catch{saved=false;}}
         if(attemptKey&&saved)clearPending(attemptKey);
         if(g!==generation)return;
-        active=s;view=result.lobby;mode='lobby';renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Account or browser could not save your session. Keep this tab open and use Sync under Continue Game.');
+        active=s;view=result.lobby;mode='lobby';if(view.status!=='running')renderLobby();message(saved?(which==='join'?'Joined campaign. Choose your kingdom.':'Campaign created. Share your invitation code.'):'Account or browser could not save your session. Keep this tab open and use Sync under Continue Game.');
         busy=false;poll();if(view.status==='running')await enterLive();else{await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
-      }catch(e){if(g===generation){if(e.code==='KICKED'&&attemptKey)clearPending(attemptKey);message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume'));b.id='manageCampaigns';body.append(b);}}}
+      }catch(e){if(g===generation){if(e.code==='KICKED'&&attemptKey)clearPending(attemptKey);message(e.message==='Failed to fetch'?'Cannot connect to the multiplayer API. Check the Worker deployment and CORS settings.':e.message);if(e.code==='CAMPAIGN_LIMIT'&&!by('manageCampaigns')){const b=action('Manage campaigns',()=>show('resume','',{which,id}));b.id='manageCampaigns';body.append(b);}}}
       finally{if(g===generation){busy=false;submit.disabled=false;submit.textContent=which==='host'?'Create lobby':'Join game';}}
     };
     form.addEventListener('submit',submitJoin);
@@ -450,6 +460,7 @@
   }
   function renderSessions(){
     renderAccount();renderBrowserRecovery();
+    if(resumePurpose==='suggestions'){renderSuggestionCampaigns();return;}
     const items=Object.values(sessions).filter(validSession);
     if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns linked to this username. On the device where you can enter your campaign, open Continue, check the account username and click Sync. Then Sync here.':'No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
@@ -493,12 +504,30 @@
     }
   }
   async function resume(id){
-    if(busy||accountBusy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
-    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode=view.status==='running'?'review':'lobby';renderLobby();message('Reconnected.');busy=false;if(mode==='lobby'){poll();await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}}
+    if(busy||!validSession(sessions[id]))return;const g=generation;busy=true;message('Reconnecting…');
+    try{const s=sessions[id];const next=await request('/api/games/'+id,{token:s.token});if(g!==generation)return;active=s;view=next;mode='lobby';if(view.status==='running'){await enterLive();return;}renderLobby();message('Reconnected.');busy=false;poll();await checkHealth();if(g===generation&&mode==='lobby')renderLobby();}
     catch(e){if(g===generation){if(e.code==='KICKED')await handleKicked(sessions[id],g);else message(e.message);}}
     finally{if(g===generation)busy=false;}
   }
-  // Full-page board; independent of lobby roster rerenders and world state.
+  // Suggestions remain scoped to the existing campaign and its authenticated player.
+  function renderSuggestionCampaigns(){
+    body.append(el('p','Choose a campaign to read or submit suggestions.','menu-note'));
+    const items=Object.values(sessions).filter(validSession);
+    if(!items.length){body.append(el('p','No multiplayer campaigns saved. Connect your username to find linked campaigns.','muted'));return;}
+    for(const s of items){
+      const row=el('div','','save-row'),detail=el('div','','save-detail');
+      const title=el('strong',campaignTitle(s)),info=el('small','Checking campaign…');detail.append(title,info);
+      const open=action('Open suggestions',()=>{},true);row.append(detail,open);body.append(row);
+      const g=generation;
+      request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
+        if(g!==generation||!row.isConnected||resumePurpose!=='suggestions')return;
+        title.textContent=campaignTitle(lobby);info.textContent=lobby.status==='running'?'Running':'Waiting in lobby';
+        open.disabled=false;
+        open.addEventListener('click',()=>{if(busy||g!==generation||mode!=='resume')return;active=s;view=lobby;mode='suggestions-board';openSuggestions();});
+      }).catch(e=>{if(g===generation&&row.isConnected)info.textContent=e.message;});
+    }
+  }
+  // Full-page board, independent of lobby roster rerenders and world state.
   let suggestionRequest=null;
   function closeSuggestions(){
     const page=by('suggestionPage');if(page.hidden)return;
@@ -506,7 +535,7 @@
     window.scrollTo(0,0);
   }
   function openSuggestions(){
-    if(!active||!['lobby','review'].includes(mode))return;
+    if(!active||mode!=='suggestions-board')return;
     const page=by('suggestionPage');if(!page.hidden)return;
     const form=by('suggestionForm'),input=by('suggestionText'),submit=by('suggestionSubmit'),refresh=by('suggestionRefresh'),list=by('suggestionList'),feedback=by('suggestionFeedback'),filter=by('suggestionFilter'),add=by('suggestionAdd');
     const session=active,g=generation,path='/api/games/'+session.id+'/suggestions';
@@ -553,11 +582,10 @@
     }
     form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text||pending||!valid())return;if(retry?.text!==text)retry={id:crypto.randomUUID(),text};void load(retry);};
     add.onclick=()=>setComposer(form.hidden);by('suggestionCancel').onclick=()=>setComposer(false);
-    by('suggestionBack').onclick=()=>{closeSuggestions();body.querySelector('.suggestion-open')?.focus();};
+    by('suggestionBack').onclick=()=>show('suggestions');
     filter.onchange=display;refresh.onclick=()=>void load();suggestionRequest=load;
     updateFilter();by('mainMenu').hidden=true;page.hidden=false;window.scrollTo(0,0);void load();
   }
-  function suggestionButton(){const b=action('Suggestion Box',openSuggestions);b.className='menu-button suggestion-open';return b;}
   function renderLobby(){
     if(!active||!view||!['lobby','review'].includes(mode))return;
     by('multiplayerTitle').textContent=campaignTitle(view);body.replaceChildren();
@@ -568,7 +596,7 @@
       const list=el('div','','menu-actions');
       for(const player of campaignPlayerSummary(view))list.append(el('p',player));
       body.append(el('h3','Campaign players'),list);
-      const enter=action('Enter campaign',()=>enterLive());enter.className='menu-button primary';body.append(enter,suggestionButton());
+      const enter=action('Enter campaign',()=>enterLive());enter.className='menu-button primary';body.append(enter);
       return;
     }
     const info=view.invitation;
@@ -600,7 +628,6 @@
     }
     body.append(el('h3','Players'),list);
     if(view.me===view.hostId){const start=action(gameplay?'Start campaign ('+view.players.length+' '+(view.players.length===1?'player':'players')+')':(checkedHealth?'Start campaign — server not enabled':'Start campaign — checking server'),()=>command('start',{}),!gameplay||!view.canStart);start.className='menu-button primary';body.append(start);}
-    body.append(suggestionButton());
     body.append(el('p',gameplay?'Start with 1–'+maxPlayers(view)+' players. Every joined player must choose a different kingdom. Empty kingdoms remain passive; no new players can join after start.':(checkedHealth?'The deployed server has not enabled gameplay yet.':'Could not verify the deployed gameplay API.'),'menu-note'));
   }
   async function command(kind,data){

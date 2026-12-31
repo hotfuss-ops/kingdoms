@@ -826,8 +826,16 @@ function showCampaignFields(cfg){const el=$('campaignSettingsFields');el.innerHT
 async function openCampaignSettings(){menuPage('admin');$('campaignSettingsSave').disabled=true;try{showCampaignFields(await fetchCampaignSettings());menuStatus('');$('campaignSettingsSave').disabled=false;}catch(e){showCampaignFields(campaignSettings);menuStatus(e.message+' Reopen Admin to retry.');}}
 async function saveCampaignSettings(){const button=$('campaignSettingsSave');button.disabled=true;try{const draft={};for(const k of Object.keys(KingdomsV36.campaignSeedFields)){const el=$('cfg-'+k);if(!el.value.trim())throw Error('Enter '+campaignLabels[k]);draft[k]=Number(el.value);}const valid=KingdomsV36.validateCampaignSettings(draft);let r=await fetch(SETTINGS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(valid)});if(r.status===403){const key=prompt('Server admin key:');if(!key)throw Error('Settings not saved.');r=await fetch(SETTINGS_API,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(valid)});}const data=await r.json();if(!r.ok)throw Error(data.error?.message||'Settings not saved.');showCampaignFields(rememberCampaignSettings(data));menuStatus('Saved on the server. All future campaigns use these settings.');}catch(e){menuStatus(e.message);}finally{button.disabled=false;}}
 function applyCampaignLayout(layout={}){if(!modernMap())return;const base=Object.fromEntries(mapForVersion(mapVersion).sites.map(s=>[s.id,s]));for(const site of sites){const b=base[site.id];if(!b)continue;site.type=b.type;site.name=b.name;site.r=b.r;site.border=b.border;site.neutralResource=false;const patch=layout?.[site.id];const allowed=['town','land','mine','harbor','forest','farm','barbarian','watchtower'];if(patch&&allowed.includes(patch.type)&&(patch.r?Object.hasOwn(regions,patch.r):!playerRealms.has(b.r))){site.type=patch.type;site.name=String(patch.name).slice(0,120);site.r=patch.r??b.r;site.border=Object.hasOwn(patch,'border')?patch.border:b.border;site.neutralResource=patch.neutralResource===true;}if(site.type==='forest')site.name=KingdomsV36.loggingSiteName(site.name);hexBy[site.hex].region=site.r;}}
+let menuCurrent='home',testHubParent='tools';
+function menuBack(fallback){
+ if(window.menuExternalBack?.(menuCurrent))return;
+ menuPage(menuCurrent==='test-hub'?testHubParent:fallback);
+}
 function menuPage(page){
  if(page==='continue'&&window.Multiplayer){window.Multiplayer.show('resume');return;}
+ if(menuCurrent===window.menuExternalEntry&&page!==menuCurrent){delete window.menuExternalBack;delete window.menuExternalEntry;}
+ if(page==='test-hub'&&['home','tools'].includes(menuCurrent))testHubParent=menuCurrent;
+ menuCurrent=page;
  const pages={home:'menuHome',new:'menuNew',tools:'menuTools','test-hub':'menuTestHub','continue-tests':'menuContinue',admin:'menuAdmin',test:'menuTest',multiplayer:'menuMultiplayer',combat:'menuCombat'};
  for(const id of Object.values(pages)){const el=$(id);if(el)el.hidden=id!==pages[page];}
  menuStatus('');
