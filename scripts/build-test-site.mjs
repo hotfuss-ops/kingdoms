@@ -17,23 +17,19 @@ const replaceRequired = (source, pattern, replacement) => {
   if (!pattern.test(source)) throw new Error('Test site integration point missing: ' + pattern);
   return source.replace(pattern, replacement);
 };
-html = replaceRequired(html, /<div id="menuHome" class="menu-actions">[\s\S]*?<\/div><div id="menuTest"/,
-  '<div id="menuHome" class="menu-actions">' +
-  '<button class="menu-button primary" onclick="menuPage(\'test\')">Test Mode <span>Latest development build · solo play</span></button>' +
-  '<button class="menu-button" onclick="menuPage(\'continue-tests\')">Continue test game <span>Test saves on this device</span></button>' +
-  '<button class="menu-button" onclick="KingdomsMapEditor.open()">Map Generator <span>Create, edit and balance hex maps</span></button>' +
-  '<button class="menu-button" onclick="location.assign(\'' + live + '\')">Return to live game <span>Stable multiplayer</span></button>' +
-  '<p class="menu-note">Development version. Test saves are separate from live campaigns.</p></div><div id="menuTest"');
-html = replaceRequired(html, /<div class="continue-tabs" role="group" aria-label="Campaign type">[\s\S]*?<\/div>/, '');
-html = replaceRequired(html, /<small>Import a Kingdoms Test Mode JSON save\. Multiplayer campaigns will resume from the server\.<\/small>/,
-  '<small>Import a downloaded Test Mode JSON save. Live campaigns are never loaded here.</small>');
+// The hosted build never shows server-backed modes. Preserve panel IDs used by menuPage.
+html = replaceRequired(html, /<div id="menuHome" class="menu-actions">[\s\S]*?<\/div><div id="menuNew"/,
+  '<div id="menuHome" class="menu-actions"><button class="menu-button primary" onclick="menuPage(\'test-hub\')">Test Mode</button><button class="menu-button" onclick="menuPage(\'tools\')">Tools and Testing</button><button class="menu-button" onclick="location.assign(\'' + live + '\')">Return to live game</button></div><div id="menuNew"');
+html = replaceRequired(html, /<div id="menuNew" hidden>[\s\S]*?<div id="menuTools"/,
+  '<div id="menuNew" hidden></div><div id="menuTools"');
+html = replaceRequired(html, /<button class="menu-button" onclick="openCampaignSettings\(\)">Admin<\/button>/, '');
 html = replaceRequired(html, /<script src="multiplayer-client\.js[^"]*"><\/script>/, '');
 html = replaceRequired(html, /<title>[^<]+<\/title>/, '<title>Kingdoms · Development Test Mode</title>');
 const build = process.env.CF_PAGES_COMMIT_SHA || createHash('sha256').update(html).update(read('game.js')).digest('hex');
 if (!/^[a-f0-9]{7,64}$/i.test(build)) throw new Error('Invalid build identity');
 const short = build.slice(0, 10);
 html = replaceRequired(html, /<div class="menu-version">[^<]*<\/div>/, '<div class="menu-version">Development · ' + short + '</div>');
-html = replaceRequired(html, /<\/body>/, '<script>menuPage(new URLSearchParams(location.search).get("view")==="saves"?"continue-tests":"test");</script></body>');
+html = replaceRequired(html, /<\/body>/, '<script>const requestedView=new URLSearchParams(location.search).get("view");menuPage(({new:"test",saves:"continue-tests",combat:"combat"})[requestedView]||"test-hub");</script></body>');
 const game = replaceRequired(read('game.js'), /^async function fetchCampaignSettings\(\)\{.*\}$/m, 'async function fetchCampaignSettings(){return campaignSettings;}');
 const files = new Set();
 html = html.replace(/(?:src|href)="([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g, (match, file) => {

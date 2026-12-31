@@ -338,7 +338,7 @@
     return (Array.isArray(lobby?.players)?lobby.players:[]).filter(p=>p&&Object.hasOwn(kingdoms,p.kingdom)&&typeof p.name==='string').map(p=>({kingdom:p.kingdom,name:p.name}));
   }
   function stop(){closeSuggestions();generation++;syncEpoch++;synced=null;syncToken=null;localRevision=0;failures=0;syncMono=0;clearTimeout(timer);timer=null;busy=false;commandBusy=false;pollInFlight=false;active=null;view=null;gameplay=false;checkedHealth=false;}
-  function back(){afterAccount=null;stop();panel.hidden=true;mode='';menuPage('home');}
+  function back(){const target=afterAccount||['host','join'].includes(mode)?'new':'home';afterAccount=null;stop();panel.hidden=true;mode='';menuPage(target);}
   function showTestSaves(){afterAccount=null;stop();mode='';panel.hidden=true;menuPage('continue-tests');}
   function leaveGame(){stop();panel.hidden=true;mode='';}
   async function checkHealth(){const g=generation;try{const health=await request('/api/health');if(g!==generation)return;gameplay=health.gameplay===true;checkedHealth=true;}catch{if(g===generation){gameplay=false;checkedHealth=false;}}}
@@ -348,7 +348,7 @@
   }
   function show(which,id=''){
     if((which==='host'||which==='join')&&!accountKey){afterAccount={which,id};which='resume';}
-    stop();mode=which;home.hidden=true;cont.hidden=true;by('menuTest').hidden=true;by('menuAdmin').hidden=true;panel.hidden=false;body.replaceChildren();message('');
+    stop();mode=which;menuPage('multiplayer');panel.hidden=false;body.replaceChildren();message('');
     by('multiplayerTitle').textContent=which==='host'?'Host game':which==='join'?'Join game':'Continue campaign';
     if(which==='resume'){const g=generation;renderSessions();void refreshAccount().then(()=>{if(g===generation&&mode==='resume'&&validId(id)&&validSession(sessions[id]))void resume(id);});return;}
     if(which==='host')capacityNotice();
@@ -460,20 +460,21 @@
       (Object.hasOwn(kingdoms,p.kingdom)?kingdoms[p.kingdom]:'Selecting kingdom')+': '+p.name+(p.id===lobby.me?' (you)':'')+(p.id===lobby.hostId?' · host':''));
   }
   function renderSessions(){
-    const tabs=el('div','','continue-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Campaign type');const multi=action('Multiplayer',()=>show('resume'));multi.classList.add('continue-active');multi.setAttribute('aria-pressed','true');const tests=action('Test games',showTestSaves);tests.setAttribute('aria-pressed','false');tabs.append(multi,tests);body.append(tabs);
     renderAccount();renderBrowserRecovery();
     const items=Object.values(sessions).filter(validSession);
     if(!items.length){body.append(el('p',accountKey?'No multiplayer campaigns linked to this username. On the device where you can enter your campaign, open Continue, check the account username and click Sync. Then Sync here.':'No multiplayer campaigns saved in this browser.','muted'));return;}
     for(const s of items){
-      const row=el('div','','save-row'), detail=el('div','','save-detail');
-      const title=el('strong',campaignTitle(s));detail.append(title,el('small','Playing as '+(s.name||'Player')+(s.invitation?.code?' · Code '+s.invitation.code:'')+(s.syncConflict?' · Account conflict (local copy retained)':s.unsynced?' · Not synced':'')));
-      const roster=el('small','Loading players…');detail.append(roster);
-      row.append(detail,action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
+      const row=el('div','','save-row campaign-save-row'), detail=el('div','','save-detail campaign-save-title');
+      const title=el('strong',campaignTitle(s));detail.append(title);
+      const meta=el('div','','campaign-save-meta'),status=el('span','Loading…','campaign-save-status');
+      meta.append(status,el('small',s.invitation?.code?'Code '+s.invitation.code:''),el('small',s.syncConflict?'Account conflict · local copy retained':s.unsynced?'Not synced':''));
+      const roster=el('div','Loading players…','campaign-save-roster'),actions=el('div','','campaign-save-actions');
+      row.append(detail,meta,roster,actions);actions.append(action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
       // Old saved sessions do not include host metadata; verify with the server.
       const addDelete=()=>{
         if(!row.isConnected)return;
         const remove=action('Delete campaign',async()=>{
-          if(busy||accountBusy||!confirm('Permanently delete this campaign for ALL players? Its world, armies, and progress will be lost. This cannot be undone.'))return;
+          if(busy||accountBusy||!confirm('Are you sure you want to permanently delete this campaign for ALL players? Its world, armies, and progress will be lost. This cannot be undone.'))return;
           busy=true;remove.disabled=true;
           try{
             const result=await request('/api/games/'+s.id+'/delete',{method:'POST',token:s.token,data:{confirm:s.id}});
@@ -483,11 +484,23 @@
             if(row.isConnected){body.replaceChildren();renderSessions();message('Campaign deleted for all players.');}
           }catch(e){if(row.isConnected)message(e.message);}
           finally{busy=false;remove.disabled=false;}
-        });row.append(remove);
+        });remove.classList.add('campaign-delete');actions.append(remove);
       };
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
-        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;s.campaignName=lobby.campaignName??null;title.textContent=campaignTitle(lobby);persist();const players=campaignPlayerSummary(lobby);roster.textContent=(lobby.status==='running'?'Running':'Waiting in lobby')+' · '+players.length+'/'+maxPlayers(lobby)+' players · '+(mapLabel[lobby.mapVersion??2]||'Campaign')+' map'+(players.length?' — '+players.join(' | '):'');if(lobby.temporaryExpiresAt)detail.append(el('small','Temporary · auto-deletes '+new Date(lobby.temporaryExpiresAt).toLocaleString()));if(s.host)addDelete();
-      }).catch(e=>{if(!row.isConnected)return;roster.textContent=e.code==='KICKED'?'Removed by the host.':e.status===404?'Campaign no longer exists.':'Player list unavailable.';if(e.status===404&&s.host)addDelete();});
+        if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;s.campaignName=lobby.campaignName??null;title.textContent=campaignTitle(lobby);persist();const players=Array.isArray(lobby.players)?lobby.players:[];
+        status.textContent=lobby.status==='running'?'Running':'Waiting in lobby';
+        meta.append(el('small',(mapLabel[lobby.mapVersion??2]||'Campaign')+' map · '+players.length+'/'+maxPlayers(lobby)+' players'));
+        if(lobby.temporaryExpiresAt)meta.append(el('small','Expires '+new Date(lobby.temporaryExpiresAt).toLocaleString()));
+        roster.replaceChildren();
+        for(const player of players){
+          if(!player||typeof player.name!=='string')continue;
+          const item=el('div','','campaign-roster-player'),crest=el('img');
+          if(Object.hasOwn(kingdoms,player.kingdom)){crest.src='assets/sigil-'+player.kingdom+'.webp';crest.alt=kingdoms[player.kingdom];crest.title=kingdoms[player.kingdom];item.append(crest);}
+          const name=el('span',player.name+(player.id===lobby.me?' (you)':''));if(player.id===lobby.hostId)name.title='Host';item.append(name);roster.append(item);
+        }
+        if(!roster.children.length)roster.textContent='No players yet.';
+        if(s.host)addDelete();
+      }).catch(e=>{if(!row.isConnected)return;status.textContent=e.status===404?'Unavailable':'Could not load';roster.textContent=e.code==='KICKED'?'Removed by the host.':e.status===404?'Campaign no longer exists.':'Player list unavailable.';if(e.status===404&&s.host)addDelete();});
     }
   }
   async function resume(id){

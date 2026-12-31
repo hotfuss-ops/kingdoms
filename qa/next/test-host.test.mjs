@@ -8,6 +8,9 @@ test('Test site builds only solo browser assets and blocks live APIs', () => {
   const html=readFileSync('test-dist/index.html','utf8');
   assert.match(html,/startTest\(32\)/);
   assert.match(html,/Return to live game/);
+  assert.match(html,/new:"test",saves:"continue-tests",combat:"combat"/);
+  assert.match(html,/combat-calculator.js/);
+  assert.match(html,/menuTestHub/);
   assert.match(html,/game.js\?build=1234567890/);
   assert.doesNotMatch(html,/<script src="multiplayer-client/);
   assert.doesNotMatch(html,/Host game <span>|Join game <span>/);
