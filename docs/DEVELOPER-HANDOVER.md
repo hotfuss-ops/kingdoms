@@ -1,5 +1,12 @@
 # Kingdoms developer handover
 
+## 2026-12-31 — Menu and testing tools
+
+- Main menu: Continue (multiplayer only), New Game (Host/Join), Tools and Testing (Test Mode, Map Generator, Admin, Combat Calculator). The multiplayer list separates save names, details, participant kingdom sigils and names, and actions; campaign deletion explicitly requires confirmation.
+- Test Mode New/Continue and the dual-ruleset Combat Calculator open the isolated development site at `https://kingdoms-test.pages.dev/`. Legacy local saves remain exportable from the tools menu. Test saves expire after 48 hours since actual local activity, pruned while the browser is running or when next opened; no multiplayer campaigns are pruned. Autosaves do not reset inactivity.
+- Calculator is hosted on `kingdoms-next` (2599c6c811), compares the stable and experimental deterministic engines, and displays modifiers, result, casualties and survivors. Verified stable equivalence across 5,184 scenarios, and both toggles in the hosted browser. No multiplayer mechanics, API, or campaign state changes on main.
+
+
 ## Test Mode development hosting — 31 December 2026
 Owner approved a separate, automatically updated solo Test Mode. Main remains the stable multiplayer and spectator build. The only live frontend change is the Test Mode menu button opening https://kingdoms-test.pages.dev/ and a link in Continue → Test games to development saves; old local Test Mode saves remain accessible/exportable there. Cloudflare Pages project kingdoms-test tracks kingdoms-next only, automatic production-branch builds enabled and all other branch previews disabled, build command `node scripts/build-test-site.mjs`, output test-dist. No database or Worker bindings; multiplayer client excluded, connect-src 'none'. Test settings and saves are local to the separate origin. The test site's first deployment was ebd6e5871c1a169dab124d1e3ac7b7fff522aff3; browser verified 7-player map, 400 starting troops, 50/40 food, capital VP, +1h and a saved local campaign. The initial 522 during propagation cleared on reload. No development rule, terrain, database, or Worker configuration change on main. Keep the stable menu redirect when eventually merging a reviewed release; continue to use kingdoms-next for subsequent changes. Test build displays the source commit and loads newest successfully deployed branch assets on a fresh page; an open test tab does not hot-swap. Old saves can be exported from main and imported into compatible development builds; no automatic migration between origins.
 

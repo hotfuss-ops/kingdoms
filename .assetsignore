@@ -24,3 +24,5 @@
 !/assets/*.webp
 !/assets/*.png
 
+
+!/menu-tools.css
