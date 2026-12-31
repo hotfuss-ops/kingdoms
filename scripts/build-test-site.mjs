@@ -29,7 +29,7 @@ const build = process.env.CF_PAGES_COMMIT_SHA || createHash('sha256').update(htm
 if (!/^[a-f0-9]{7,64}$/i.test(build)) throw new Error('Invalid build identity');
 const short = build.slice(0, 10);
 html = replaceRequired(html, /<div class="menu-version">[^<]*<\/div>/, '<div class="menu-version">Development · ' + short + '</div>');
-html = replaceRequired(html, /<\/body>/, '<script>const requestedView=new URLSearchParams(location.search).get("view");menuPage(({new:"test",saves:"continue-tests",combat:"combat"})[requestedView]||"test-hub");</script></body>');
+html = replaceRequired(html, /<\/body>/, '<script>const testParams=new URLSearchParams(location.search),requestedView=testParams.get("view"),entry=({new:"test",saves:"continue-tests",combat:"combat"})[requestedView];if(testParams.get("from")==="live"&&entry){window.menuExternalEntry=entry;window.menuExternalBack=page=>{if(page!==entry)return false;location.assign("https://kingdoms.swkraths89.workers.dev/?menu="+(entry==="combat"?"tools":"test-hub"));return true;};}menuPage(entry||"test-hub");</script></body>');
 const game = replaceRequired(read('game.js'), /^async function fetchCampaignSettings\(\)\{.*\}$/m, 'async function fetchCampaignSettings(){return campaignSettings;}');
 const files = new Set();
 html = html.replace(/(?:src|href)="([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g, (match, file) => {
