@@ -10,7 +10,7 @@ const G=globalThis.KingdomsV36,M=globalThis.KingdomsCircles;
 export const H=3600000;
 const baseMap={rules:baseRules,sites:baseSites,hexes:baseHexes,playerKeys:baseRealms,regions:baseRegions};
 export function campaignMap(v=2){if(v===2)return baseMap;const m=globalThis.KingdomsRealmAtlas?.[v];if(!m)throw Error('Unsupported campaign map');return m;}
-const contexts=new Map([2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31].map(v=>{const m=campaignMap(v);return [v,{m,S:Object.fromEntries(m.sites.map(s=>[s.id,s])),X:Object.fromEntries(m.hexes.map(h=>[h.id,h]))}];}));
+const contexts=new Map([2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32].map(v=>{const m=campaignMap(v);return [v,{m,S:Object.fromEntries(m.sites.map(s=>[s.id,s])),X:Object.fromEntries(m.hexes.map(h=>[h.id,h]))}];}));
 let R,SITES,HEXES,REALMS,REGIONS,S,X,activeMapVersion;
 function setMap(v){const c=contexts.get(v);if(!c)throw Error('Unsupported campaign map');({rules:R,sites:SITES,hexes:HEXES,playerKeys:REALMS,regions:REGIONS}=c.m);({S,X}=c);activeMapVersion=v;}
 setMap(2);

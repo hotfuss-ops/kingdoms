@@ -7,7 +7,7 @@
   const JOIN_KEY='kingdoms-pending-join-v1';
   const pendingJoins=new Map();
   const kingdoms = {sol:'Solgard',alder:'Alderhold',frost:'Frostmere',azure:'Azure Collegium',gild:'Gilded League',mire:'Mirefen',raven:'Ravenhold',iron:'Ironcrest'};
-  const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player',20:'3-player',21:'5-player',22:'6-player',23:'8-player',24:'3-player',25:'5-player',26:'6-player',27:'8-player',28:'3-player',29:'5-player',30:'6-player',31:'8-player'};
+  const mapLabel={2:'3-player',9:'5-player',10:'6-player',11:'8-player',12:'3-player',13:'5-player',14:'6-player',15:'8-player',16:'3-player',17:'5-player',18:'6-player',19:'8-player',20:'3-player',21:'5-player',22:'6-player',23:'8-player',24:'3-player',25:'5-player',26:'6-player',27:'8-player',28:'3-player',29:'5-player',30:'6-player',31:'8-player',32:'7-player'};
   function campaignPreview(version){
     const preview=el('img','','campaign-preview');
     preview.alt='';
@@ -19,10 +19,10 @@
   }
   function updatePreview(preview,version){
     preview.hidden=Number(version)>=20&&Number(version)<28;if(preview.hidden)return;const players=parseInt(mapLabel[version],10);
-    if(Number(version)>=28){preview.src='assets/map-next-v93-'+players+'.webp';return;}
+    if(Number(version)===32){preview.src='assets/map-next-7.webp';return;}if(Number(version)>=28){preview.src='assets/map-next-v93-'+players+'.webp';return;}
     preview.src=[5,6,8].includes(players)?'assets/map-realm-'+players+'-ink.webp':'assets/map.jpg';
   }
-  const newMaps=[28,29,30,31];
+  const newMaps=[28,29,30,32,31];
   const availableKingdoms=lobby=>Array.isArray(lobby?.kingdoms)?lobby.kingdoms:['sol','alder','frost'];
   const maxPlayers=lobby=>lobby?.maxPlayers??3;
   const campaignTitle=lobby=>lobby?.campaignName||(lobby?.invitation?.code?'Campaign '+lobby.invitation.code:'Campaign '+(lobby?.id||'').slice(0,8));

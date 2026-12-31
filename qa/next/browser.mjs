@@ -109,19 +109,20 @@ try{
   assert.match(await ev("document.body.innerText"),/Farming/);
   assert.deepEqual(errors,[]);await p.close();
  }
- for(const v of [28,29,30,31]){
+ for(const v of [28,29,30,31,32]){
   const p=await browser.newPage({viewport:{width:1800,height:1350}});
   await p.goto(base);
   await p.evaluate(async version=>{await startTest(version);update();mapFit()},v);
   const paths=await p.evaluate(()=>[currentTerrainArt(),mapForVersion(mapVersion).ancientCityArt]);
-  assert(paths[0].includes('map-next-v93-'));assert(paths[1].includes('ancient-city-v93'));
+  assert(paths[0].includes(v===32?'map-next-7.webp':'map-next-v93-'));assert(paths[1].includes(v===32?'ancient-city-7.webp':'ancient-city-v93'));
   await p.evaluate(async urls=>{for(const url of urls){const img=new Image();img.src=url;await img.decode();if(img.naturalWidth<128)throw Error('Missing artwork '+url)}},paths);
   assert.equal(await p.locator('#persistentMap [data-site-art="ancient-city"]').count(),1);
+  if(v===32)assert.match(await p.locator('#persistentMap .ancient-city').textContent(),/The Ancient City/);
   await p.locator('#persistentMap svg[aria-label="Hex territory map"]').first().screenshot({path:'qa-screenshots/grid-'+v+'.png',timeout:8000});
   await p.close();
  }
 }finally{await browser.close()}
-assert.deepEqual((await request('/api/health')).newMapVersions,[28,29,30,31]);
+assert.deepEqual((await request('/api/health')).newMapVersions,[28,29,30,32,31]);
 const created=await request('/api/games',{name:'Next QA',campaignName:'Next QA',mapVersion:29,temporary:true,listed:false});
 const gid=created.lobby.id,token=created.sessionToken,path='/api/games/'+gid;
 try {

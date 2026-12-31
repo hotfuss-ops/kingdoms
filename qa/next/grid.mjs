@@ -13,7 +13,7 @@ function distances(by,start,travel){
  }
  return d;
 }
-for(const v of [16,17,18,19,28,29,30,31]){
+for(const v of [16,17,18,19,28,29,30,31,32]){
  const m=E.campaignMap(v),P=m.clockwise,by=Object.fromEntries(m.hexes.map(h=>[h.id,h]));
  const caps=P.map(k=>m.sites.find(s=>s.id===k+'0').hex);
  const travel=h=>N.travel(h);
@@ -67,7 +67,7 @@ for(const v of [16,17,18,19,28,29,30,31]){
  }
  // All direct Circles are exactly equal above; the small three-player
  // draft has a documented additional detour of at most 4h via staging.
- assert(stageCircle<=(v===28?4:0));assert(stageTown<=4);
+ if(v===32){assert(staged.every(d=>d[m.centerHex]===52.5));assert(D.every((d,i)=>d[caps[(i+P.length-1)%P.length]]===45));}assert(stageCircle<=(v===28?4:0));assert(stageTown<=4);
  console.log('staged circle/town gap',stageCircle,stageTown,'center hours',staged.map(d=>d[m.centerHex]));
  let maxSpread=0,split=0,minPaint=Infinity,maxPaint=0,minGap=Infinity,maxGap=0;
  const anchors=new Set(loc.map(s=>s.id));

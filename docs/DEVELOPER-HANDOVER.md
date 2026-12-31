@@ -1,5 +1,9 @@
 # Kingdoms developer handover
 
+## Seven-player atlas — owner-approved development registration, 31 December 2026
+The owner approved incorporating the reviewed seven-player map and requested a white-and-gold recolor of the same Ancient City illustration. Map version 32 is now registered for next-1 on kingdoms-next, selectable in Test Mode, the draft editor and new preview multiplayer lobbies with NEXT_PREVIEW. Main, all prior map identities/artwork, and current campaigns are untouched; this is not production release authorization for the entire patch or the rejected V93 maps. The 4096×3072 terrain artwork is byte-identical to qa/next/seven/seven.webp; only the separate 400×400 transparent city asset is recolored, enlarged and labeled. It remains at the fixed center with 2 VP/hour; capitals grant 1 VP/hour under next-1. All 135 automated tests passed, including three dedicated version-32 tests (rechecked after asset creation), all 34 layouts per map in qa/next/grid.mjs passed, with 45h adjacent capital routes, 52.5h direct and staged city travel for all seven kingdoms, 0h shared-Circle disparity and max 2.5h direct/1h staged town disparity. Desktop and mobile SVGs rendered using a mocked DOM; actual browser/hosted multiplayer visual QA remains pending. Seven previously documented coastline artwork flags are unchanged; no geography was moved to fit art. Use registered assets rather than the historical temporary preview builder. For future maps the geography-first workflow and separate approval gates remain binding.
+
+
 ## Seven-player development review — 31 December 2026
 See [the isolated test build and balance report](../qa/next/seven/README.md). Temporary ID 32 exists only in the generated review copy. Full art approval and browser verification remain pending. No changes to existing world IDs or deployment.
 
