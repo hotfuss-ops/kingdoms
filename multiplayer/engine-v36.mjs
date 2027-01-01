@@ -144,7 +144,7 @@ function battle(w,o,raid){
  const t=w.site[o.to],s=S[o.to],old=t.owner;if(old===o.owner){t.troops+=o.n;if(o.monsters)(t.monsters??=[]).push(...o.monsters);report(w,o.owner,o.n+' troops reinforced '+s.name+'.',o.end,null,{site:s.id});continueWaypoint(w,o,o.n);return;}
  const beforeA=balance(w,o.owner),beforeD=balance(w,old);
  const a=o.n,d=t.troops,{won,al,dl,as,ds}=globalThis.KingdomsV36.deterministicBattle(a,d,strength(w,o.owner,o.end,true,o.n),strength(w,old,o.end),s.type==='town'?(t.b?.fortification??0):0,s.type==='watchtower',N.active(w)),p=won?1:0;let loot=0;
- const review=N.active(w)?N.review(a,d,factors(w,o.owner,o.end,a),factors(w,old,o.end),s.type==='town'?t.b?.fortification:0,s.type==='watchtower'):null;
+ const review=N.active(w)?{...N.review(a,d,factors(w,o.owner,o.end,a),factors(w,old,o.end),s.type==='town'?t.b?.fortification:0,s.type==='watchtower'),attackerKind:player(o.owner)?'player':'monster',defenderKind:player(old)?'player':s.type==='barbarian'||t.monsters?.length?'monster':'neutral'}:null;
  if(raid){t.troops=ds;if(t.monsters)t.monsters=M.survivors(t.monsters,ds);if(won&&player(old)){loot=Math.min(w.realms[old].gold,Math.floor(as*R.raidGold));w.realms[old].gold-=loot;}sendBack(w,o,as);}
  else if(won){N.closeUndoAt(w,o.to,old);retreat(w,old,o.to,ds);if(s.type==='town'&&player(old)){G.destroyCapturedEconomy(t.b);w.orders=w.orders.filter(x=>x.type!=='build'||x.to!==s.id);t.recruitCarry=0;}t.owner=o.owner;t.troops=as;if(o.monsters)t.monsters=M.survivors(o.monsters,as);else delete t.monsters;const changed=refreshTerritory(w);worldNews(w,o,s,old,1+changed.filter(id=>w.site[id].owner===o.owner).length);}else{t.troops=ds;if(t.monsters)t.monsters=M.survivors(t.monsters,ds);sendBack(w,o,as);}
  recordWarBattle(w,o.owner,old,al,dl);

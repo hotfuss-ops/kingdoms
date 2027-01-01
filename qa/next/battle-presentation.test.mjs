@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const game=readFileSync('game.js','utf8'), ui=readFileSync('next-ui.js','utf8');
+const helpers=game.slice(game.indexOf('function battleFactionSigil'),game.indexOf('function battlePreviewCard'));
+const render=ui.slice(ui.indexOf('function nextReport'),ui.indexOf('const undoPending'));
+test('development report shares battle layout, preserves historical values and hides detail by default',()=>{
+ const nodes={reportTitle:{},reportBody:{querySelector:()=>({})},battleModal:{classList:{toggle(){}},showModal(){}}};
+ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;');
+ const context={nextGame:()=>true,kingdomSigilPath:k=>k==='sol'?'assets/sigil-sol.webp':'',esc,fmt:String,metricIcon:()=>'',regions:{sol:{name:'Solgard'},gold:{name:'Goldmeadow'}},myRealm:'sol',state:{site:{gold1:{}},orders:[]},byId:()=>({type:'farm',name:'Goldmeadow Pasture'}),chronicleReference:()=>({}),reportVictor:()=>({name:'Solgard',side:'attacker',survivors:246}),$:id=>nodes[id],table:()=>'',sign:String,visitSite(){},closeReport(){}};
+ vm.runInNewContext(helpers+render,context);
+ const report={msg:'Victory',t:0,battle:{site:'gold1',attacker:'Solgard',defender:'Goldmeadow',a:250,d:20,al:4,dl:20,as:246,ds:0,review:{att:{warfare:1,warmaster:0,provisions:0,total:1},def:{warfare:1,warmaster:0,provisions:0,total:1},armySizeA:5,armySizeD:0,armor:1,tower:false},recovery:{att:{count:1,site:'sol0'},def:{count:0}},delta:{}}};
+ context.nextReport(report);
+ const html=nodes.reportBody.innerHTML;
+ assert.match(html,/Defender.*sigil-neutral\.webp.*Goldmeadow.*Attacker.*sigil-sol\.webp.*Solgard/);
+ assert.match(html,/<small>Victor<\/small>/);
+ assert.equal((html.match(/<details class="battle-bonus">/g)||[]).length,2);
+ assert.doesNotMatch(html,/<details[^>]*\bopen\b/);
+ assert.match(html,/Total attack bonus.*<b>\+6<\/b>/);
+ assert.match(html,/<b>\+2<\/b><small>Total defense bonus/);
+ assert.match(html,/Army Size/);assert.match(html,/Fortifications/);
+ assert.match(html,/Troops recovered at capital/);
+ assert.doesNotMatch(html,/Damage per strike|Minimum damage adjustment|Attack before defense|Net losses/);
+ assert.match(context.battleFactionSigil('', 'monster'),/sigil-monster\.webp/);
+ assert.equal(report.battle.review.armySizeA,5);
+});

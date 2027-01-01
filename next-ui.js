@@ -12,7 +12,7 @@ function localReview(a,d,att,def,t,s,extra=0){
   const total=combatStrength(k,t,attack,attack?extra:0);
   return {warfare,warmaster,total,provisions:total-warfare-warmaster};
  }
- return KingdomsNext.review(a,d,side(att,true),side(def,false),s?fortificationLevel(s):0,s?.type==='watchtower');
+ return {...KingdomsNext.review(a,d,side(att,true),side(def,false),s?fortificationLevel(s):0,s?.type==='watchtower'),attackerKind:playerRealms.has(att)?'player':'monster',defenderKind:playerRealms.has(def)?'player':s?.type==='barbarian'||state.site[s?.id]?.monsters?.length?'monster':'neutral'};
 }
 function nextRoyalEvents(reports,now,battle){
  const military=/^\s*(?:\d[\d,.]*\s+(?:footmen|troops|soldiers)\s+(?:dispatched|continued|reinforced|arrived|returned)\b|(?:military order|march order|garrison transfer)\b)/i;
@@ -43,21 +43,31 @@ function nextReport(r){
  const located=eventSite&&byId(eventSite)&&state.site[eventSite];
  const hex=located?eventSite:myRealm+'0';
  const locationLabel=!located?'Royal capital (realm-wide event)':b?.encounter&&!r.link?.battleSite?'March destination (older report; exact battle hex unavailable)':byId(hex).type==='land'?'Battlefield hex':byId(hex).name;
- $('reportTitle').textContent=v&&!v.aborted?v.name+' Victory':b?'No battle fought':'Royal news & alerts';
+ $('battleModal').classList.toggle('battle-report-dialog',!!b);
+ $('reportTitle').textContent=b?(b.encounter?'Mid-path battle':b.raid?'Raid on '+locationLabel:'Battle of '+locationLabel):'Royal news & alerts';
  const review=b?.review;
  let html='<p>'+esc(r.msg)+'</p>';
  if(b){
-  const rows=[[b.attacker,'vs',b.defender],[b.a,'Starting strength',b.d]];
-  if(review){
-   const {att,def,armySizeA,armySizeD,attDamage,defDamage,armor,tower}=review;
-   rows.push([armySizeA,'Army Size',armySizeD],[att.warfare,'Warfare',def.warfare],
-    [att.provisions,'Provisions',def.provisions],[att.warmaster,'Warmaster',def.warmaster],
-    [armySizeA+att.total,'Attack before defense',armySizeD+def.total],
-    [0,tower?'Watchtower':'Fortifications',armor],[Math.max(0,attDamage-(armySizeA+att.total-armor)),'Minimum damage adjustment',Math.max(0,defDamage-(armySizeD+def.total))],[attDamage,'Damage per strike',defDamage]);
-  }
-  rows.push([b.al,'Battle casualties',b.dl],[b.as,'Survivors',b.ds]);
-  if(b.recovery){const recovered=r=>r.count?r.count+' ('+(r.site?'capital':'reserve')+')':'0';rows.push([recovered(b.recovery.att),'Recovered troops',recovered(b.recovery.def)],[b.al-b.recovery.att.count,'Net losses',b.dl-b.recovery.def.count]);}
-  html='<section class="battle-preview">'+rows.map(([a,title,d])=>'<div class="battle-columns"><b>'+esc(typeof a==='number'?a.toLocaleString('en-US',{maximumFractionDigits:4}):String(a))+'</b><small>'+title+'</small><b>'+esc(typeof d==='number'?d.toLocaleString('en-US',{maximumFractionDigits:4}):String(d))+'</b></div>').join('')+'</section>'+
+  const key=name=>Object.keys(regions).find(k=>regions[k].name===name)||'';
+  const ak=key(b.attacker),dk=key(b.defender);
+  const aKind=review?.attackerKind||'monster',dKind=review?.defenderKind||(byId(b.site)?.type==='barbarian'?'monster':'neutral');
+  const val=n=>typeof n==='number'?n.toLocaleString('en-US',{maximumFractionDigits:4}):esc(String(n));
+  const bonus=n=>n>0?'+'+val(n):val(n);
+  const row=(d,label,a,cls='')=>'<div class="battle-columns '+cls+'"><b>'+val(d)+'</b><small>'+esc(label)+'</small><b>'+val(a)+'</b></div>';
+  const breakdown=(label,side,size,armor=0,tower=false,attacking=false)=>{
+   const items=[['Warfare',side.warfare],['Provisioning',side.provisions],['Warmaster',side.warmaster]];
+   if(size)items.push(['Army Size',size]);
+   if(!attacking){if(armor-(tower?1:0)>0)items.push(['Fortifications',armor-(tower?1:0)]);if(tower)items.push(['Watchtower',1]);}
+   const total=bonus(side.total+size+armor);
+   return '<details class="battle-bonus"><summary class="battle-columns"><b>'+(attacking?'—':total)+'</b><small>'+label+' <span aria-hidden="true">▾</span></small><b>'+(attacking?total:'—')+'</b></summary><div class="battle-bonus-items">'+items.map(([name,n])=>row(attacking?'—':bonus(n),name,attacking?bonus(n):'—')).join('')+'</div></details>';
+  };
+  const recovered=side=>side?side.count+(side.count&&!side.site?' (reserve)':''):'—';
+  html='<section class="battle-preview battle-report-card"><div class="battle-columns battle-heading">'+battleFactionHeading('Defender',b.defender,dk,dKind)+'<div class="battle-emblem">'+metricIcon('battle')+'</div>'+battleFactionHeading('Attacker',b.attacker,ak,aKind)+'</div>'+
+   row(b.d,'Starting troops',b.a,'battle-arrival')+
+   (v&&!v.aborted?battleVictorSummary(v.name,v.survivors,'Victor',v.side==='attacker'?ak:dk,v.side==='attacker'?aKind:dKind):'<div class="battle-victor-summary"><strong>No battle fought</strong></div>')+
+   (review&&!v?.aborted?breakdown('Total attack bonus',review.att,review.armySizeA,0,false,true)+breakdown('Total defense bonus',review.def,review.armySizeD,review.armor,review.tower):'')+
+   row(b.dl,'Losses',b.al,'battle-loss')+row(b.ds,'Survivors',b.as,'battle-loss')+
+   row(recovered(b.recovery?.def),'Troops recovered at capital',recovered(b.recovery?.att))+'</section>'+
    '<p>'+esc(b.gain||'')+' · '+esc(b.army||b.retreat||'')+'</p>'+
    (Object.keys(b.delta||{}).length?table(['Hourly change','Net'],Object.entries(b.delta).map(([k,n])=>[esc(k),sign(n)])):'');
  }

@@ -5,7 +5,7 @@ const G=globalThis.KingdomsV36,N=globalThis.KingdomsNext;
 test('Relative damage, defender-first fractional resolution, fortification and cap',()=>{
  const damage=(a,d,ab=1,db=1,fort=0)=>G.battleDamage(a,d,ab,db,fort,false,true);
  assert.equal(damage(180,100).armySizeA,.8);assert.equal(damage(100,180).armySizeD,.8);
- assert.equal(damage(100,100).armySizeA,0);assert.equal(damage(900,100).armySizeA,5);
+ assert.equal(damage(100,100).armySizeA,0);assert.equal(damage(900,100).armySizeA,2);assert.equal(damage(100,900).armySizeD,2);assert.equal(damage(300,100).armySizeA,2);assert.equal(G.battleDamage(900,100).armySizeA,5);
  assert.ok(Math.abs(damage(180,100,2,1,1).attDamage-1.8)<1e-12);
  assert.deepEqual(G.deterministicBattle(180,100,1,1,0,false,true),{won:true,al:56,dl:100,as:124,ds:0,rounds:112});
  assert.equal(G.deterministicBattle(100,100,1,1,0,false,true).won,false);

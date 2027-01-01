@@ -16,9 +16,6 @@
 .trend-values i{width:12px;height:12px;border:1px solid #ffffff66;margin:auto 0}
 .trend-values b{margin-left:auto}
 @media(max-width:600px){.next .field-line,.next .march-head{grid-template-columns:1fr .65fr .85fr 1fr 27px;font-size:10px;gap:3px}.next .field-line button{font-size:10px}.next .field-line .compact-metric{display:block}}
-.next #battleModal #reportTitle{font-weight:800;color:#f6d991}
-.next #battleModal .battle-columns small{color:#d7d9d3;font-size:12px}
-.next #battleModal .battle-columns b{color:#fff3d3}
 .next .trend svg text{font-size:15px}
 .next .hud-tooltip .income-lines{display:block;min-width:145px}
 #provisionSlider{width:100%;margin:12px 0 4px;accent-color:#b89a5c}
@@ -30,3 +27,30 @@
 .trend input[type=range]{width:100%;accent-color:#e0cd9d;touch-action:pan-y}
 
 .ancient-city-popup-art{width:44px;height:44px;object-fit:contain}
+
+/* Shared parchment battle language. Applies only to the development ruleset. */
+.next .battle-faction-sigil{display:block;width:40px;height:50px;object-fit:contain;align-self:center;flex:none}
+.next .battle-victor-summary .battle-faction-sigil{width:26px;height:32px}
+.next #armyInfoModal .committed-battle,.next #battleModal.battle-report-dialog{
+ color:#46301d;background:radial-gradient(ellipse at 2% 5%,#a87a4260,transparent 35%),radial-gradient(ellipse at 96% 95%,#a87a4250,transparent 40%),linear-gradient(90deg,#d9b77d,#f9e9c5 12%,#f9eac9 85%,#d8b27b);border:1px solid #87603a;border-radius:6px;box-shadow:inset 0 0 14px #9a6d3930}
+.next #armyInfoModal .committed-battle{padding:9px}
+.next #battleModal.battle-report-dialog{width:min(460px,calc(100% - 24px));max-height:88vh;overflow:auto;padding:16px}
+.next #battleModal.battle-report-dialog #reportTitle,.next #armyInfoModal .committed-battle .battle-heading strong,.next #armyInfoModal .committed-battle .battle-victor-summary>strong{color:#573c27}
+.next #battleModal.battle-report-dialog .heading{gap:8px;align-items:flex-start}
+.next #battleModal.battle-report-dialog .heading h3{overflow-wrap:anywhere;min-width:0}
+.next #battleModal.battle-report-dialog .action{background:#78522e;color:#fff4d8;border:1px solid #765231}
+.next #battleModal.battle-report-dialog .muted,.next #battleModal.battle-report-dialog th,.next #armyInfoModal .committed-battle .battle-columns small,.next #armyInfoModal .committed-battle .battle-victor-summary small{color:#755733}
+.next #battleModal.battle-report-dialog td,.next #battleModal.battle-report-dialog th{border-color:#aa855c55;color:#46301d}
+.next #armyInfoModal .committed-battle .battle-victor-summary{background:transparent;border-color:#a68b5555}
+.next .battle-report-card .battle-columns,.next #armyInfoModal .committed-battle .battle-columns{border-color:#aa855c40}
+.next .battle-report-card .battle-columns>small{font-size:11px}
+.next .battle-report-card .battle-bonus{border-bottom:1px solid #aa855c55}
+.next .battle-report-card .battle-bonus summary{cursor:pointer;list-style:none;border:0}
+.next .battle-report-card .battle-bonus summary::-webkit-details-marker{display:none}
+.next .battle-report-card .battle-bonus summary:focus-visible{outline:2px solid #78522e;outline-offset:1px}
+.next .battle-report-card .battle-bonus summary small{font-weight:600}
+.next .battle-report-card .battle-bonus[open] summary span{display:inline-block;transform:rotate(180deg)}
+.next .battle-report-card .battle-bonus-items{background:#aa855c18;padding:2px 0}
+.next .battle-report-card .battle-bonus-items .battle-columns{font-size:11px;border:0;padding:4px 0}
+.next .battle-report-card .battle-bonus-items .battle-columns>small{font-weight:400}
+@media(max-width:360px){.next #battleModal.battle-report-dialog{padding:10px}.next .battle-faction-sigil{width:32px;height:40px}}

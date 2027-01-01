@@ -475,7 +475,7 @@ function goldWorld(w){for(const a of Object.values(w.realms||{})){goldBalance(a)
  function combatAttack(warfare,council,food,demand){return Math.max(1,Math.floor(Number(warfare)||0))+warmasterAttack(council)+provisioning(food,demand).attack;}
  function battleDamage(a,d,attBonus=1,defBonus=1,fortificationLevel=0,tower=false,relative=false){
   const armor=fortificationBonus(fortificationLevel)+(tower?1:0);
-  const size=(n,other)=>relative?(n>other&&other>0?Math.min(5,n/other-1):0):armySize(n);
+  const size=(n,other)=>relative?(n>other&&other>0?Math.min(2,n/other-1):0):armySize(n);
   const armySizeA=size(a,d),armySizeD=size(d,a);
   return {armySizeA,armySizeD,armor,attDamage:Math.max(1,armySizeA+Math.trunc(attBonus)-armor),defDamage:Math.max(1,armySizeD+Math.trunc(defBonus))};
  }

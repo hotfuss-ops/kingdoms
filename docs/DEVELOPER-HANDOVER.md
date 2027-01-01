@@ -1,5 +1,10 @@
 # Kingdoms developer handover
 
+## V97 — Consistent battle presentation and relative army cap (1 January 2027)
+- Development branch only: attack previews, committed battle forecasts and actual battle outcomes share the parchment layout with Defender left and Attacker right, existing faction sigils and new neutral castle / monster skull sigils. Actual reports use Victor, expandable attack/defense modifier totals (defense total includes fortification, which still blocks incoming damage separately), losses, survivors and troops recovered at capital (reserve marked when applicable). Historical report review values remain as recorded. No hidden forecast modifiers are exposed.
+- Experimental size bonus remains larger/smaller − 1 with a maximum of +2 (3:1 ratio); stable calculator and legacy mechanics retain +5. Shared engine, forecasts and calculator use the same function. The new cap applies to battles resolved in the development ruleset, including existing local test saves.
+
+
 ## V96 — Direct reconnect, Suggestion Box and Back navigation (31 December 2026)
 
 - Running campaign Reconnect now requests and enters the authoritative game projection immediately; waiting games still open their lobby. The old review screen remains only as an explicit retry if loading fails. No change to world, account or campaign mechanics.

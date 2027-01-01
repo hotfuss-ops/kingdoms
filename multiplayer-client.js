@@ -78,6 +78,8 @@
     {version:93,date:'30 December 2026',changes:['Development preview: enlarged illustrated biome landscapes and eight distinctive kingdom home themes, including golden fields, enchanted woodland, snowy tundra, Mediterranean vineyards, Sapphire Highlands, rust foothills, heather moors and desert oases.','The Ancient City has its own illustrated landmark. All art is decorative: terrain, capital and site positions, movement and balance remain the same. Previous map versions remain available to their saved campaigns.']}
 ,
     {version:96,date:'31 December 2026',changes:['Reconnect now opens running campaigns directly. Find campaign suggestions under Suggestion Box on the main menu. Back buttons return to the menu you came from.','Continue shows multiplayer only. Host and Join are under New Game; Test Mode, Map Generator, Admin and the Combat Calculator are under Tools and Testing.']}
+,
+    {version:97,date:'1 January 2027',changes:['Development preview: battle previews, predictions and reports share the parchment layout with faction sigils. Battle reports show expandable modifier totals, survivors and recovered troops.','Development combat: the relative Army Size bonus is capped at +2 rather than +5. Stable multiplayer rules remain unchanged.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
