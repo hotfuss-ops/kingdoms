@@ -42,12 +42,13 @@
  function recoveryRate(research,council){return Math.min(1,Math.max(0,Number(research?.fieldMedics||0))*.03+(['aldric','elara','mira'].includes(council?.seats?.cleric)? .10:0));}
  function recoveryCount(losses,research,council){return Math.min(losses,Math.round(losses*recoveryRate(research,council)+Number.EPSILON*Math.max(1,losses)));}
  const foodRules={baseFood:0,civilFood:0,soldierFood:.1,farm:50,granaryOutput:25,startGranary:0,startBarracks:1,populationGrowth:.04};
+ const provisioningMultipliers=Object.freeze([1,1,1.25,1.5]);
  const provisioningLabels=['Badly provisioned','Adequately provisioned','Well provisioned','Excellently provisioned'];
  // Badly provisioned is a forced shortfall, not an arbitrary ration multiplier.
  function foodPlan(production,base,target=1){
   target=Number.isInteger(target)?Math.max(1,Math.min(3,target)):1;
-  const max=base<=0?1:production+1e-9<base?0:production+1e-9<base*1.2?1:production+1e-9<base*1.4?2:3;
-  const level=Math.min(target,max),demand=base*(level===3?1.4:level===2?1.2:1);
+  const max=base<=0?1:production+1e-9<base?0:production+1e-9<base*provisioningMultipliers[2]?1:production+1e-9<base*provisioningMultipliers[3]?2:3;
+  const level=Math.min(target,max),demand=base*provisioningMultipliers[level];
   return {target:Math.max(1,level),level,max,label:provisioningLabels[level],attack:level-1,base,demand,surplus:production-demand};
  }
  function growthPlan(entries,production,demand){
@@ -187,5 +188,5 @@
   if(!active(w))return;
   for(const order of w.orders)if(order.owner===k&&order.from===siteId)delete order.undoUntil;
  }
- globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,harborMode,siteOutput,economyFor,modifiers,review,sample,militaryData,historyRows,chronicleInit,chronicleAdvance,chronicleRecord,undoWindow,undoAvailable,undo,waypointUndoAvailable,undoWaypoint,closeUndoAt,palette};
+ globalThis.KingdomsNext={active,travel,fastest,encounterSite,sabotagePreview,recoveryRate,recoveryCount,foodRules,foodPlan,growthPlan,provisioningLabels,provisioningMultipliers,harborMode,siteOutput,economyFor,modifiers,review,sample,militaryData,historyRows,chronicleInit,chronicleAdvance,chronicleRecord,undoWindow,undoAvailable,undo,waypointUndoAvailable,undoWaypoint,closeUndoAt,palette};
 })();

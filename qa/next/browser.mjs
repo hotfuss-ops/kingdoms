@@ -30,7 +30,8 @@ try{
   assert.equal(await ev('economy().granary'),0);
   assert.equal(await ev('economy().consume'),40);
   await ev("tab('Army');setProvisioning(2)");
-  assert.equal(await ev('economy().consume'),48);
+  assert.equal(await ev('economy().consume'),50);
+  assert.match(await ev("document.querySelector('.provision-levels').textContent"),/125%.*150%/);
   assert.equal(await ev("document.querySelector('#provisionSlider').value"),'2');
   await ev("setProvisioning(1);tab('Kingdom')");
   const harbor=await ev("own().find(s=>s.type==='harbor').id");
@@ -130,7 +131,7 @@ try {
  const command=(kind,payload)=>request(path+'/actions',{commandId:crypto.randomUUID(),kind,payload,economyVersion:57,mapVersion:29},token);
  const chosen=await command('PROVISION_ARMY',{level:2});
  assert.ok(chosen.outcome.ok,chosen.outcome.message);
- assert.equal(chosen.state.income.consume,48);
+ assert.equal(chosen.state.income.consume,50);
  const harbor=Object.keys(chosen.state.site).find(id=>chosen.state.site[id].owner==='sol'&&chosen.state.site[id].harborMode==='gold');
  assert.ok(harbor);
  const switched=await command('HARBOR_OUTPUT',{siteId:harbor,mode:'food'});

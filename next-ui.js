@@ -119,8 +119,8 @@ function marchColumn(o){
  return '<span>'+report+(o.undoUntil?cancelControl(o):'')+'</span>';
 }
 function provisioningPanel(e){
- const p=e.provisioning,labels=KingdomsNext.provisioningLabels;
- return '<section class="panel pad section"><h3>Army provisioning</h3><label for="provisionSlider">'+p.label+' · '+sign(p.attack)+' Warfare</label><input id="provisionSlider" type="range" min="0" max="3" step="1" value="'+p.level+'" '+(state.victory?'disabled':'')+' onchange="setProvisioning(Number(this.value))" aria-label="Army provisioning"><div class="provision-levels">'+labels.map((label,i)=>'<span class="'+(i>p.max||i===0&&p.max>0?'muted':'')+'">'+label.replace(' provisioned','')+'</span>').join('')+'</div><p>Base demand: '+p.base.toFixed(1)+' /h · Allocated demand: '+p.demand.toFixed(1)+' /h · Food surplus: '+sign(p.surplus)+' /h</p><p class="muted">Badly provisioned applies automatically when food is insufficient. Unsupported targets automatically downgrade.</p></section>';
+ const p=e.provisioning,labels=KingdomsNext.provisioningLabels,multipliers=KingdomsNext.provisioningMultipliers;
+ return '<section class="panel pad section"><h3>Army provisioning</h3><label for="provisionSlider">'+p.label+' · '+sign(p.attack)+' Warfare</label><input id="provisionSlider" type="range" min="0" max="3" step="1" value="'+p.level+'" '+(state.victory?'disabled':'')+' onchange="setProvisioning(Number(this.value))" aria-label="Army provisioning"><div class="provision-levels">'+labels.map((label,i)=>'<span class="'+(i>p.max||i===0&&p.max>0?'muted':'')+'">'+label.replace(' provisioned','')+'<br><small>'+(i===0?'Below 100%':(multipliers[i]*100)+'%')+'</small></span>').join('')+'</div><p>Base demand: '+p.base.toFixed(1)+' /h · Allocated demand: '+p.demand.toFixed(1)+' /h · Food surplus: '+sign(p.surplus)+' /h</p><p class="muted">Badly provisioned applies automatically when food is insufficient. Unsupported targets automatically downgrade.</p></section>';
 }
 function setProvisioning(level){
  if(!nextGame()||state.victory||simulation)return;

@@ -44,7 +44,7 @@ test('All breakdown sources sum to the actual economy, including council and pro
  assert.equal(sum(d.food,['Produced','Surplus / deficit','Base military demand','Extra provisioning']),e.food);
  assert.equal(sum(d.food,['Produced','Surplus / deficit']),e.food-e.consume);
  assert.equal(sum(d.innovations,['Knowledge']),e.innovations);
- assert.equal(e.consume,56);assert.equal(d.food['Extra provisioning'],-16);
+ assert.equal(e.consume,60);assert.equal(d.food['Extra provisioning'],-20);
  assert.equal(d.food['Royal Steward'],(50+75+3+6+50)*.2);
  const js=readFileSync(new URL('../../next-ui.js',import.meta.url),'utf8'),fn=js.slice(js.indexOf('function incomeLines('),js.indexOf('function incomeDialog('));
  const result=runInNewContext(fn+'\nincomeLines("food")',{economy:()=>e,esc:String});

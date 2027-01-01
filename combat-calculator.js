@@ -10,7 +10,7 @@
    const warfare=clamp(s.warfare,100),level=clamp(s.provisioning??1,3),council={seats:s.warmaster?{marshal:'aldric'}:{}};
    // Use representative food production/demand at the chosen status. Actual
    // combat only consumes the resulting modifier, not the kingdom economy.
-   const food=(experimental?[90,100,120,140]:[90,100,110,120])[level];
+   const food=experimental?(level===0?90:100*N.provisioningMultipliers[level]):[90,100,110,120][level];
    if(experimental)return N.modifiers(warfare,council,food,100,Math.max(1,level));
    return {warfare:Math.max(1,warfare),warmaster:G.warmasterAttack(council),provisions:G.provisioning(food,100).attack,total:G.combatAttack(warfare,council,food,100)};
   };
@@ -32,7 +32,12 @@
   const plus=n=>n>=0?'+'+fmt(n):fmt(n);
   function render(){
    const experimental=$('combatVersion').value==='experimental';
-   for(const p of ['calcA','calcD'])$(p+'Provision').options[1].textContent=experimental?'Adequately provisioned':'Normally provisioned';
+   for(const p of ['calcA','calcD']){
+    const opts=$(p+'Provision').options;
+    opts[1].textContent=experimental?'Adequately provisioned (100%)':'Normally provisioned';
+    opts[2].textContent=experimental?'Well provisioned ('+(N.provisioningMultipliers[2]*100)+'%)':'Well provisioned';
+    opts[3].textContent=experimental?'Excellently provisioned ('+(N.provisioningMultipliers[3]*100)+'%)':'Excellently provisioned';
+   }
    try{
     const r=calculate({experimental,attacker:read('calcA'),defender:read('calcD'),fortification:number('calcFort'),tower:$('calcTower').checked});
     const rows=[['Starting troops',fmt(r.a),fmt(r.d)],['Army size',plus(r.armySizeA),plus(r.armySizeD)],['Warfare',plus(r.attack.warfare),plus(r.defense.warfare)],['Provisioning',plus(r.attack.provisions),plus(r.defense.provisions)],['Warmaster',plus(r.attack.warmaster),plus(r.defense.warmaster)],['Fortifications','—',plus(r.armor)],['Damage per strike',fmt(r.attDamage),fmt(r.defDamage)],['Casualties',fmt(r.al),fmt(r.dl)],['Surviving troops',fmt(r.as),fmt(r.ds)]];

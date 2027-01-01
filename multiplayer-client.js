@@ -80,6 +80,8 @@
     {version:96,date:'31 December 2026',changes:['Reconnect now opens running campaigns directly. Find campaign suggestions under Suggestion Box on the main menu. Back buttons return to the menu you came from.','Continue shows multiplayer only. Host and Join are under New Game; Test Mode, Map Generator, Admin and the Combat Calculator are under Tools and Testing.']}
 ,
     {version:97,date:'1 January 2027',changes:['Development preview: battle previews, predictions and reports share the parchment layout with faction sigils. Battle reports show expandable modifier totals, survivors and recovered troops.','Development combat: the relative Army Size bonus is capped at +2 rather than +5. Stable multiplayer rules remain unchanged.']}
+,
+    {version:98,date:'1 January 2027',changes:['Development preview: Adequately provisioned requires 100% of base military food demand, Well requires 125%, and Excellent requires 150%. Combat bonuses stay 0, +1 and +2; shortages still automatically downgrade. Stable campaigns are unchanged.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
