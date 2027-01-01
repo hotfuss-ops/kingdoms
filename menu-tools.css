@@ -8,8 +8,13 @@
 .campaign-save-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0;font-size:12px;color:#b9b5a6}
 .campaign-roster-player{display:flex;align-items:center;gap:5px;min-width:0;color:#e5dfcd;overflow-wrap:anywhere}
 .campaign-roster-player img{width:24px;height:30px;object-fit:contain;flex:none}
-.campaign-save-actions{display:grid;gap:5px;align-items:center}
-.campaign-save-actions .campaign-delete{color:#efb3a5;border-color:#94675a}
+#menuMultiplayer .campaign-save-actions{display:grid;gap:4px;align-items:center;min-width:0}
+#menuMultiplayer .campaign-save-actions .campaign-reconnect{background:#b89a5c;color:#24271f;border:1px solid #d5bd85;font-size:12px;font-weight:700;min-height:36px;padding:8px 12px;width:100%}
+#menuMultiplayer .campaign-save-actions .campaign-reconnect:hover{background:#d2b778}
+#menuMultiplayer .campaign-save-management{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
+#menuMultiplayer .campaign-save-management .campaign-management-action{background:transparent;color:#a9ada2;border:1px solid transparent;font-size:10px;font-weight:400;padding:4px;min-height:28px;line-height:1.2}
+#menuMultiplayer .campaign-save-management .campaign-management-action:hover{background:#ffffff08;color:#d9dbd1;border-color:#484e40}
+#menuMultiplayer .campaign-save-actions button:focus-visible{outline:2px solid #d9c491;outline-offset:2px}
 #menuMultiplayer .account-row{margin-bottom:18px}
 #menuCombat{text-align:left}
 .combat-version,.combat-fort{margin:12px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -26,4 +31,4 @@
 .combat-results th,.combat-results td{padding:7px 8px;border-bottom:1px solid #484e40;text-align:right}
 .combat-results th:first-child{text-align:left;font-weight:normal}
 .combat-results tbody tr:nth-last-child(-n+2){font-weight:bold;color:#f0d7a3}
-@media(max-width:720px){#menuMultiplayer .campaign-save-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.campaign-save-roster{grid-column:1/-1}.campaign-save-actions{grid-column:1/-1;display:flex;flex-wrap:wrap}.combat-inputs{gap:7px}.combat-inputs fieldset{padding:7px}.combat-results th,.combat-results td{padding:6px 4px;font-size:12px}}
+@media(max-width:720px){#menuMultiplayer .campaign-save-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.campaign-save-roster{grid-column:1/-1}#menuMultiplayer .campaign-save-actions{grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto;gap:8px}#menuMultiplayer .campaign-save-management .campaign-management-action{min-height:36px}.combat-inputs{gap:7px}.combat-inputs fieldset{padding:7px}.combat-results th,.combat-results td{padding:6px 4px;font-size:12px}}

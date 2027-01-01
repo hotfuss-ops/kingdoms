@@ -1,5 +1,9 @@
 # Kingdoms Agent
 
+## V99 — Continue campaign action hierarchy (1 January 2027)
+
+- Reconnect is the prominent gold primary action. Forget and host-only Delete campaign are smaller, muted secondary controls grouped together. Delete confirmation, account permissions and campaign state behavior are unchanged. Responsive layout keeps controls distinct. V99 client and menu CSS cache keys updated.
+
 ## V96 — Direct reconnect, Suggestion Box and Back navigation (31 December 2026)
 
 - Running campaign Reconnect now requests and enters the authoritative game projection immediately; waiting games still open their lobby. The old review screen remains only as an explicit retry if loading fails. No change to world, account or campaign mechanics.

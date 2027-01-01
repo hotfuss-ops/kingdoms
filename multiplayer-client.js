@@ -66,7 +66,8 @@
     {version:82,date:'30 December 2026',changes:['Chronicles of War now displays the newest entries at the top.']},
     {version:83,date:'31 December 2026',changes:['Added the 30 December Chronicles of War entry for the original five-player invitational campaign.']}
 ,
-    {version:96,date:'31 December 2026',changes:['Reconnect now opens running campaigns directly. Find campaign suggestions under Suggestion Box on the main menu. Back buttons return to the menu you came from.','Continue shows multiplayer only. Host and Join are under New Game; Test Mode, Map Generator, Admin and the Combat Calculator are under Tools and Testing.']}
+    {version:96,date:'31 December 2026',changes:['Reconnect now opens running campaigns directly. Find campaign suggestions under Suggestion Box on the main menu. Back buttons return to the menu you came from.','Continue shows multiplayer only. Host and Join are under New Game; Test Mode, Map Generator, Admin and the Combat Calculator are under Tools and Testing.']},
+    {version:99,date:'1 January 2027',changes:['Continue campaign now highlights Reconnect, with discreet Forget and Delete campaign controls. Deletion still requires explicit confirmation.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){
@@ -469,7 +470,10 @@
       const meta=el('div','','campaign-save-meta'),status=el('span','Loading…','campaign-save-status');
       meta.append(status,el('small',s.invitation?.code?'Code '+s.invitation.code:''),el('small',s.syncConflict?'Account conflict · local copy retained':s.unsynced?'Not synced':''));
       const roster=el('div','Loading players…','campaign-save-roster'),actions=el('div','','campaign-save-actions');
-      row.append(detail,meta,roster,actions);actions.append(action('Reconnect',()=>resume(s.id)),action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}}));body.append(row);
+      const reconnect=action('Reconnect',()=>resume(s.id));reconnect.className='action campaign-reconnect';
+      const management=el('div','','campaign-save-management');
+      const forget=action('Forget',async()=>{if(busy||accountBusy||!confirm('Remove this saved session? This does not stop the campaign, but you may lose access to your player.'))return;busy=true;try{await forgetSession(s);if(row.isConnected){body.replaceChildren();renderSessions();}}catch(e){message(e.message);}finally{busy=false;}});forget.classList.add('campaign-management-action');management.append(forget);
+      actions.append(reconnect,management);row.append(detail,meta,roster,actions);body.append(row);
       // Old saved sessions do not include host metadata; verify with the server.
       const addDelete=()=>{
         if(!row.isConnected)return;
@@ -484,7 +488,7 @@
             if(row.isConnected){body.replaceChildren();renderSessions();message('Campaign deleted for all players.');}
           }catch(e){if(row.isConnected)message(e.message);}
           finally{busy=false;remove.disabled=false;}
-        });remove.classList.add('campaign-delete');actions.append(remove);
+        });remove.classList.add('campaign-management-action');management.append(remove);
       };
       request('/api/games/'+s.id,{token:s.token}).then(lobby=>{
         if(!row.isConnected)return;s.host=lobby.me===lobby.hostId;s.campaignName=lobby.campaignName??null;title.textContent=campaignTitle(lobby);persist();const players=Array.isArray(lobby.players)?lobby.players:[];
