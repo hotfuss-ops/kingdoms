@@ -1,5 +1,9 @@
 # Kingdoms developer handover
 
+## V99 — Continue campaign action hierarchy (1 January 2027)
+
+- Reconnect is the prominent gold primary action. Forget and host-only Delete campaign are smaller, muted secondary controls grouped together. Delete confirmation, account permissions and campaign state behavior are unchanged. Responsive layout keeps controls distinct. V99 client and menu CSS cache keys updated.
+
 ## V98 — Revised military provisioning (1 January 2027; development only)
 - Owner-approved next-1 ration requirements: Adequate 100% (+0), Well 125% (+1), Excellent 150% (+2); forced Bad (-1) if production is below base military food demand. At 400 soldiers base demand remains 40/h; the three selectable allocations require 40/50/60 food/h. Existing selection affordability, automatic downgrades and growth from remaining surplus remain unchanged. Current-classic provisioning rules are unchanged.
 - Shared `KingdomsNext.foodPlan` multipliers drive the local/server economy, growth, battle modifiers and forecasts; slider labels, overview and experimental combat calculator use the same multipliers. Existing historical battle reports are not recalculated. No map, asset or stable multiplayer changes.
