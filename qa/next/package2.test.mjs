@@ -33,14 +33,14 @@ test('Upcoming battle: follow queued leg, no hidden local forecast, no battle gi
  assert.equal(fn(o),'<span>-</span>');ctx.troopHidden=()=>false;assert.match(fn(o),/View report/);
 });
 test('Report navigation: explicit battle hex, alert location, realm-wide capital fallback',()=>{
- const body=ui.slice(ui.indexOf('function nextReport('),ui.indexOf('const undoPending'));
+ const body=slice(game,'battleFactionSigil','battlePreviewCard')+ui.slice(ui.indexOf('function nextReport('),ui.indexOf('const undoPending'));
  const sites={a:{name:'Camp',type:'farm'},b:{name:'Open land',type:'land'},sol0:{name:'Capital',type:'town'}};
  let go=null,click=null;
- const nodes={reportTitle:{},reportBody:{querySelector:()=>({set onclick(fn){click=fn}})},battleModal:{showModal(){}}};
- const ctx={reportVictor:()=>null,chronicleReference:r=>r.link||{},state:{orders:[],site:sites},byId:id=>sites[id],myRealm:'sol',esc:String,$:id=>nodes[id],closeReport(){},visitSite:id=>go=id,table:()=>'',sign:String};
+ const nodes={reportTitle:{},reportBody:{querySelector:()=>({set onclick(fn){click=fn}})},battleModal:{classList:{toggle(){}},showModal(){}}};
+ const ctx={nextGame:()=>true,kingdomSigilPath:()=>'',metricIcon:()=>'',fmt:String,regions:{sol:{name:'Solgard'},neutral:{name:'Neutral'}},reportVictor:()=>null,chronicleReference:r=>r.link||{},state:{orders:[],site:sites},byId:id=>sites[id],myRealm:'sol',esc:String,$:id=>nodes[id],closeReport(){},visitSite:id=>go=id,table:()=>'',sign:String};
  const fn=runInNewContext(body+'\nnextReport',ctx);
  fn({t:0,msg:'Alert',link:{site:'a'}});click();assert.equal(go,'a');
  fn({t:0,msg:'Realm alert'});assert.match(nodes.reportBody.innerHTML,/Go to capital on map/);click();assert.equal(go,'sol0');
- fn({t:0,msg:'Battle',battle:{site:'a',encounter:true},link:{battleSite:'b'}});click();assert.equal(go,'b');
+ fn({t:0,msg:'Battle',battle:{site:'a',encounter:true,attacker:'Solgard',defender:'Neutral',a:100,d:20,as:90,ds:0,al:10,dl:20},link:{battleSite:'b'}});click();assert.equal(go,'b');
  assert.equal(N.encounterSite([{x:0,y:0,site:'a'},{x:10,y:0,site:'b'}],[8,0]),'b');
 });

@@ -56,7 +56,7 @@
 @media(max-width:360px){.next #battleModal.battle-report-dialog{padding:10px}.next .battle-faction-sigil{width:32px;height:40px}}
 
 /* Match the parchment surface through the report header and compact the economy footer. */
-.next #battleModal.battle-report-dialog .heading{background:transparent;box-shadow:none;border-color:#aa855c55;padding:0 0 8px}
+.next #battleModal.battle-report-dialog .heading{background:#f6e5be;box-shadow:none;border-color:#aa855c55;padding:4px 0 8px;top:-16px}
 .next #battleModal.battle-report-dialog #reportTitle{color:#573c27;line-height:1.2;font-family:Georgia,serif}
 .next #battleModal.battle-report-dialog table :is(th,td){padding:5px 8px;line-height:1.25}
 .next #battleModal.battle-report-dialog .battle-emblem .metric-icon,.next #armyInfoModal .committed-battle .battle-emblem .metric-icon{width:36px;height:36px}
