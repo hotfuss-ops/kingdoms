@@ -67,7 +67,8 @@
     {version:83,date:'31 December 2026',changes:['Added the 30 December Chronicles of War entry for the original five-player invitational campaign.']}
 ,
     {version:96,date:'31 December 2026',changes:['Reconnect now opens running campaigns directly. Find campaign suggestions under Suggestion Box on the main menu. Back buttons return to the menu you came from.','Continue shows multiplayer only. Host and Join are under New Game; Test Mode, Map Generator, Admin and the Combat Calculator are under Tools and Testing.']},
-    {version:99,date:'1 January 2027',changes:['Continue campaign now highlights Reconnect, with discreet Forget and Delete campaign controls. Deletion still requires explicit confirmation.']}
+    {version:99,date:'1 January 2027',changes:['Continue campaign now highlights Reconnect, with discreet Forget and Delete campaign controls. Deletion still requires explicit confirmation.']},
+    {version:100,date:'2 January 2027',changes:['The five-player invitational Chronicles of War now includes 31 December and 1 January. New daily entries will appear after each UTC day closes, based on recorded conquests and completed battles.']}
   ];
   let patchShownFor=null,patchDialogKey=null,patchDialogVersion=0,patchSaving=false;
   function showWhatsNew(key,dismissedThrough){

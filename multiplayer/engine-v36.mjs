@@ -3,6 +3,7 @@ import '../map-realm.js';
 import '../map-symmetric.js';
 import '../circle-rules.js';
 import '../global-stats.js';
+import {archiveCapture,archiveBattle} from './war-chronicles.mjs';
 const G=globalThis.KingdomsV36,M=globalThis.KingdomsCircles;
 export const H=3600000;
 const baseMap={rules:baseRules,sites:baseSites,hexes:baseHexes,playerKeys:baseRealms,regions:baseRegions};
@@ -21,7 +22,7 @@ const warReports=w=>REALMS.map(k=>w.realms[k].reports||[]);
 const warStats=w=>globalThis.KingdomsGlobalStats.warStatsFor(w,REALMS,REGIONS,warReports(w));
 function ensureWarStats(w){return globalThis.KingdomsGlobalStats.ensureWarStats(w,REALMS,REGIONS,warReports(w));}
 function recordWarBattle(w,a,d,al,dl){if(player(a)&&player(d))globalThis.KingdomsGlobalStats.addWarBattle(ensureWarStats(w),a,d,al,dl);}
-function report(w,k,msg,t,battle=null,link=null){if(player(k)){ensureWarStats(w);w.realms[k].reports.unshift({id:id(w),msg,t,battle,link});w.realms[k].reports.splice(200);}}
+function report(w,k,msg,t,battle=null,link=null){if(player(k)){ensureWarStats(w);const entry={id:id(w),msg,t,battle,link};w.realms[k].reports.unshift(entry);archiveBattle(w,k,entry);w.realms[k].reports.splice(200);}}
 const researchMultiplier=globalThis.KingdomsV36.innovationMultiplier;
 function output(k,l){return Math.max(0,(R[k+'Output']||0)*(l||0));}
 function buildCost(level,buildings){return globalThis.KingdomsV36.cityDevelopmentCost(R.buildGold+R.buildGoldQuadratic*(level-1)**2,buildings);}
@@ -82,6 +83,7 @@ function balance(w,k){if(!player(k))return null;const e=economy(w,k);return {gol
 function delta(before,after){return before&&after?Object.fromEntries(Object.keys(before).map(k=>[k,Math.round((after[k]-before[k])*100)/100])):{};}
 function worldNews(w,o,s,old,count=1){
  (w.worldEvents??=[]).unshift({id:id(w),msg:'World event · '+REGIONS[o.owner].name+' captured '+s.name+' from '+REGIONS[old].name+' · '+count+' hex'+(count===1?'':'es')+' claimed.',t:o.end,category:'world',battle:null,link:{site:s.id}});
+ archiveCapture(w,w.worldEvents[0]);
  w.worldEvents.splice(100);
 }
 const strength=(w,k,at,attacking=false,extraTroops=0)=>{
