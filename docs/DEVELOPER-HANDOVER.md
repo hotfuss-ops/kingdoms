@@ -1,5 +1,9 @@
 # Kingdoms developer handover
 
+## V100 — Daily Chronicles of War (2 January 2027)
+- Backfilled 31 December and 1 January from the authenticated original FEMBOY 5P INVITATIONAL public conquest log and completed Solgard battle reports, retaining the existing six curated entries. UTC date convention unchanged.
+- The original campaign alone now initializes an additive archive from retained events and records future public conquests and resolved Solgard battle summaries before the rolling logs truncate. No private opponent-only reports, mid-path locations, resource deltas, or active orders enter the archive. Other campaigns and Test Mode remain unchanged. The archive persists with the existing atomic world save; no combat/economic/order changes or revision reset. Closed UTC days generate deterministic high-fantasy summaries, prioritizing Circles and repeated conquests and the largest recorded Solgard battle by total losses. Quiet fully covered days are included; the final campaign day closes at midnight. A projection cache date salt permits updates even if the campaign has ended. The first automatic day may have partial historical coverage before deployment. Health marker dailyWarChroniclesVersion:1 and V100 cache/patch note. QA/deployment verification pending.
+
 ## V99 — Continue campaign action hierarchy (1 January 2027)
 
 - Reconnect is the prominent gold primary action. Forget and host-only Delete campaign are smaller, muted secondary controls grouped together. Delete confirmation, account permissions and campaign state behavior are unchanged. Responsive layout keeps controls distinct. V99 client and menu CSS cache keys updated.

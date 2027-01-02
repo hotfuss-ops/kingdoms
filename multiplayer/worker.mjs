@@ -6,7 +6,7 @@ import {SITES as legacySites} from './world-v30.mjs';
 const engine=w=>w.version===2?modern:legacy;
 const createWorld=modern.createWorld,advance=(w,...args)=>engine(w).advance(w,...args),apply=(w,...args)=>engine(w).apply(w,...args),view=(w,...args)=>engine(w).view(w,...args),nextEvent=w=>engine(w).nextEvent(w);
 import {ProjectionCache} from './sync.mjs';
-import {warChroniclesFor} from './war-chronicles.mjs';
+import {warChroniclesFor,initializeChronicleArchive} from './war-chronicles.mjs';
 import {suggestionBox} from './suggestions.mjs';
 import {TEST_TTL,RESERVATION_GRACE,temporaryExpiry,cleanupReason} from './campaign-lifecycle.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -89,7 +89,7 @@ export default {
       const path=new URL(request.url).pathname;
       if(!path.startsWith('/api/')&&env.ASSETS)return env.ASSETS.fetch(request);
       if(path==='/'&&request.method==='GET')response=Response.redirect('https://hotfuss-ops.github.io/kingdoms/'+new URL(request.url).search,302);
-      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,sabotageCommittedOrdersVersion:1,stableProjectionOrderIdsVersion:1,globalStatsVersion:1,warStatsVersion:1,warChroniclesVersion:1,kingdomSigilsVersion:1,mapGeneratorVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1,suggestionBoxVersion:1,suggestionManagementVersion:1,committedOrdersVersion:1,waypointForecastVersion:1});
+      else if(path==='/api/health'&&request.method==='GET')response=json({lobby:true,gameplay:env.GAMEPLAY_ENABLED==='true',engine:'v1',inviteCodes:true,minimumPlayers:1,version:57,syncVersion:1,mapVersion:2,economyVersion:57,cityGrowthVersion:1,waypointVersion:1,fogOfWarVersion:1,playerGarrisonIntelVersion:1,combatModelVersion:1,neutralWarfareStart:1,neutralWarfareIntervalHours:24,campaignDirectoryVersion:1,lobbyKickVersion:1,councilVersion:2,sabotageVersion:1,sabotageCommittedOrdersVersion:1,stableProjectionOrderIdsVersion:1,globalStatsVersion:1,warStatsVersion:1,warChroniclesVersion:1,dailyWarChroniclesVersion:1,kingdomSigilsVersion:1,mapGeneratorVersion:1,multipleArmyOrdersVersion:1,fortificationVersion:1,developmentWarfareVersion:1,warlordVersion:2,mapVersions:[2,9,10,11,12,13,14,15,16,17,18,19],newMapVersions:[16,17,18,19],circleVictoryVersion:1,monsterStackVersion:1,kingdomBorderVersion:1,borderMidpointVersion:1,committedCombatVersion:1,logisticsRescheduleVersion:1,terrainTravelVersion:1,riverCrossingHours:globalThis.KingdomsV36.riverCrossingHours,movementRange:8,territorialPressureVersion:1,midPathCombatVersion:1,provisioningVersion:1,settlementTierVersion:7,maxCampaigns:MAX_CAMPAIGNS,privateAccounts:true,accountSyncVersion:1,patchNotesVersion:1,suggestionBoxVersion:1,suggestionManagementVersion:1,committedOrdersVersion:1,waypointForecastVersion:1});
       else if(path==='/api/capacity'&&request.method==='GET')response=json(await reconcileCapacity(env,resetHost(request)));
       else if(path==='/api/admin/settings'&&['GET','POST'].includes(request.method)){
         if(request.method==='POST'&&env.ADMIN_KEY&&request.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)throw new LobbyError(403,'ADMIN_REQUIRED','Admin key required.');
@@ -276,7 +276,7 @@ export class Campaign extends DurableObject {
   load(){const lobby=this.readLobby();return lobby?JSON.parse(JSON.stringify(lobby)):null;}
   save(lobby){this.lobbyCache=null;this.sql.exec('INSERT INTO lobby(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(lobby));}
   readWorld(){
-    if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=globalThis.KingdomsV36.goldWorld(JSON.parse(row.state)),councilChanged=globalThis.KingdomsV36.migrateCouncilWorld(world);globalThis.KingdomsV36.foodWorld(world);globalThis.KingdomsV36.migrateSettlements(world,world.version===2?modern.campaignMap(world.mapVersion??2).sites:legacySites,true);const researchChanged=globalThis.KingdomsV36.migrateWorldInnovations(world),pressureChanged=(world.version===2?modern:legacy).migrateTerritory(world);if(researchChanged||pressureChanged||councilChanged){if(researchChanged||councilChanged)world.revision++;this.saveWorld(world);}this.worldCache={world,due:nextEvent(world)};}
+    if(!this.worldCache){const row=[...this.sql.exec('SELECT state FROM world WHERE singleton=1')][0];if(!row)return null;const world=globalThis.KingdomsV36.goldWorld(JSON.parse(row.state)),councilChanged=globalThis.KingdomsV36.migrateCouncilWorld(world);globalThis.KingdomsV36.foodWorld(world);globalThis.KingdomsV36.migrateSettlements(world,world.version===2?modern.campaignMap(world.mapVersion??2).sites:legacySites,true);const researchChanged=globalThis.KingdomsV36.migrateWorldInnovations(world),pressureChanged=(world.version===2?modern:legacy).migrateTerritory(world);const chronicleChanged=initializeChronicleArchive(world,this.readLobby());if(researchChanged||pressureChanged||councilChanged||chronicleChanged){if(researchChanged||councilChanged)world.revision++;this.saveWorld(world);}this.worldCache={world,due:nextEvent(world)};}
     return this.worldCache;
   }
   loadWorld(){const cached=this.readWorld();return cached?JSON.parse(JSON.stringify(cached.world)):null;}
@@ -286,11 +286,12 @@ export class Campaign extends DurableObject {
     this.sql.exec('INSERT INTO world(singleton,state) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET state=excluded.state',JSON.stringify(w));
   }
   projection(w,k,now,modern,since){
-    const chronicles=warChroniclesFor(this.readLobby());
+    const chronicles=warChroniclesFor(this.readLobby(),w,now);
+    const chronicleKey=chronicles.at(-1)?.date??'';
     const project=(world,realm,at)=>({...view(world,realm,at),warChronicles:chronicles});
-    if(modern)return this.projections.response(w,k,now,since,project);
+    if(modern)return this.projections.response(w,k,now,since,project,chronicleKey);
     // Older clients can still play; never send global revision or sequential private IDs.
-    const entry=this.projections.current(w,k,now,project);
+    const entry=this.projections.current(w,k,now,project,chronicleKey);
     return {...entry.state,revision:now,serverNow:now};
   }
   async trackCampaign(){
